@@ -1,6 +1,15 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Підказка з клавішами поверх гри": "A hint with keys above the game",
+  "Увімкніть її внизу «Біндера», і поверх гри з'явиться майже прозорий список: назва бінда та його клавіша. Поки Dodatok відкрито, перетягніть список мишкою в будь-яке місце екрана. У грі він не заважає мишці.": "Turn it on at the bottom of the Binder, and an almost transparent list appears above the game: the name of a bind and its key. While Dodatok is open, drag the list with the mouse to any place on the screen. In the game it does not get in the way of the mouse.",
+  "Підказка": "Hint",
+  "Перетягніть підказку, куди зручно": "Drag the hint wherever you like",
+  "і ще {}": "and {} more",
+  "Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.": "While Dodatok is open, it can be dragged with the mouse to any place on the screen.",
+  "Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї.": "Names of the binds and their keys. While Dodatok is open, it can be dragged with the mouse to any place on the screen, and in the game the mouse goes through it.",
+  "Тло підказки": "Background of the hint",
+  "0% залишає тільки текст.": "0% leaves only the text.",
   "Перемикання між профілями біндів": "Switching between profiles of binds",
   "Угорі «Біндера» оберіть профіль, і в грі працюватимуть лише його клавіші та бінди без категорії. А можна призначити клавішу, яка вмикає наступний профіль просто під час гри.": "Choose a profile at the top of the Binder, and only its keys and the binds without a category work in the game. You can also set a key that turns on the next profile right during the game.",
   "Для перемикання потрібні хоча б два профілі біндів.": "Switching needs at least two profiles of binds.",
