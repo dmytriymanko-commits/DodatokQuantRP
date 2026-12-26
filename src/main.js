@@ -696,7 +696,7 @@ async function start() {
       return { name: basename(filePath) };
     },
     async bindsLoad() {
-      const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: T("Завантажити профіль біндів"), properties: ["openFile"], filters: setFiles("protocol", "json") });
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: T("Завантажити профіль біндів"), properties: ["openFile"], filters: setFiles("protocol", "bb", "json") });
       if (canceled || !filePaths[0]) return { canceled: true };
       let text;
       try {

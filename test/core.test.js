@@ -236,6 +236,20 @@ test("a bind may show a picture instead of writing", async () => {
   other.tidy(id); assert.ok(other.has(id)); other.tidy("nothing"); assert.ok(!other.has(id));
 });
 
+test("a .bb file of another binder becomes our binds, and what cannot is named", () => {
+  const key = (value) => ({ type: "key", payload: { value, mode: "", pause: "200" } }), say = (value) => ({ type: "text", payload: { value, speed: "", pause: "200" } }), wait = (value) => ({ type: "pause", payload: { value } });
+  const bind = (o) => ({ name: "А", shortcut: ["Num1"], isCycle: false, ...o });
+  const set = { id: "1", name: "Лікарня", color: "#333", triggers: [], binds: [
+    bind({ actions: [key("F6"), say("/me раз"), key("Enter"), wait("250"), key("F6"), say("/do два\n"), key("Enter"), wait("4000"), key("F6"), say("/try три"), key("Enter")] }),
+    bind({ name: "Б", shortcut: ["ctrl", "5"], actions: [key("F6"), say("/r ")] }),
+    bind({ name: "В", shortcut: ["Чох"], isCycle: true, actions: [key("F6"), say("так"), key("Enter"), key("E"), { type: "mouse" }] }), bind({ actions: [key("E")] }), null] };
+  const { list, left } = readBinds(JSON.stringify(set));
+  assert.deepEqual(list, [{ folder: "Лікарня", title: "А", hotkey: "num1", text: "/me раз\n/do два\n[пауза 4]\n/try три", enter: true }, { folder: "Лікарня", title: "Б", hotkey: "Ctrl+5", text: "/r", enter: false }, { folder: "Лікарня", title: "В", hotkey: "", text: "так", enter: true }]);
+  assert.deepEqual(left, ["дії невідомого виду: 1", "натискання інших клавіш: 1", "невідомі клавіші: 1", "повторення без зупинки: 1", "бінди без тексту: 2"]);
+  assert.equal(readBinds(JSON.stringify([set, set])).list.length, 6);
+  assert.equal(addBinds(list, [], { taken: {}, chatKey: "T" }).added, 3);
+});
+
 test("a .protocol file of another binder comes over whole, and what cannot is named", async () => {
   const item = (o) => ({ type: "bind", label: "А", text: "/me раз", hotkey: "", autoSend: true, trigger: "press", imageSrc: "", ...o });
   const file = JSON.stringify({ format: "protocol-binds", version: 1, triggers: [], sets: [{ name: "Патруль", items: [
