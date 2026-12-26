@@ -229,9 +229,9 @@ function flag(id) {
   svg.setAttribute("viewBox", "0 0 30 20"); svg.setAttribute("aria-hidden", "true"); svg.innerHTML = FLAGS[id];
   return svg;
 }
-let filled;
+let filled, pausing = false;
 function fillMenu() {
-  const { onTop, showKey } = state.settings, inside = state.user && !isFrozen(state.user), key = JSON.stringify([onTop, showKey, Boolean(inside), state.inStream, state.user?.admin, state.user?.pause]);
+  const { onTop, showKey } = state.settings, inside = state.user && !isFrozen(state.user), key = JSON.stringify([onTop, showKey, Boolean(inside), state.inStream, state.user?.admin, state.user?.pause, pausing]);
   if (key === filled) return;
   filled = key;
   const held = [...$("menu").querySelectorAll("button")].indexOf(document.activeElement);
@@ -241,12 +241,14 @@ function fillMenu() {
     inside && h("button.item.stream", { onclick: () => call("stream"), "aria-pressed": String(state.inStream), title: T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах.") }, icon("stream"), h("span", T("Видно на демонстрації")), h("span.switch.small", h("span"))),
     h("button.item", { onclick: go(() => call("hide")) }, icon("hide"), h("span", T("Приховати")), h("kbd.key", keyName(showKey))),
     inside && h("button.item", { onclick: go(() => open("settings")) }, icon("gear"), h("span", T("Налаштування"))),
-    state.user?.admin && h("button.item", { onclick: go(openPause) }, icon("tools"), h("span", T("Технічна перерва")), state.user.pause && h("span.key", T("триває"))),
+    state.user?.admin && h("button.item.break-switch", { onclick: () => { pausing = !pausing; fillMenu(); }, "aria-pressed": String(Boolean(state.user.pause)), "aria-expanded": String(pausing) }, icon("tools"), h("span", T("Технічна перерва")), h("span.switch.small", h("span"))),
+    state.user?.admin && pausing && h("div.confirm", { role: "group", "aria-label": T("Технічна перерва") }, h("p", state.user.pause ? T("Завершити перерву для всіх?") : T("Зупинити Dodatok для всіх, крім вас і тестувальників?")),
+      h("div.rowed", h(`button.btn${state.user.pause ? "" : ".danger"}`, { onclick: async (e) => { e.target.disabled = true; const to = !state.user.pause; pausing = false; await turnPause(to); filled = ""; fillMenu(); } }, state.user.pause ? T("Так, завершити") : T("Так, почати")), h("button.btn.second", { onclick: () => { pausing = false; fillMenu(); } }, T("Скасувати")))),
     h("div.flags", { role: "group", "aria-label": T("Мова") }, Object.entries(LANGS).map(([id, name]) => h("button", { onclick: async () => { await keep(true); showMenu(false); call("language", id); }, "aria-pressed": String(id === lang), title: name, "aria-label": name }, flag(id)))),
   ].filter(Boolean));
   if (held >= 0) $("menu").querySelectorAll("button")[held]?.focus({ focusVisible: false });
 }
-function showMenu(on) { $("menu").hidden = !on; filled = ""; bar(); if (on) $("menu").querySelector("button").focus({ focusVisible: false }); }
+function showMenu(on) { $("menu").hidden = !on; pausing = false; filled = ""; bar(); if (on) $("menu").querySelector("button").focus({ focusVisible: false }); }
 addEventListener("pointerdown", (e) => { if (!$("menu").hidden && !e.target.closest("#menu, .gear")) showMenu(false); });
 addEventListener("blur", () => { if (!$("menu").hidden) showMenu(false); });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { showMenu(false); $("tools").querySelector(".gear").focus(); } });
@@ -798,11 +800,15 @@ function noticesTab() {
 
 /** The technical break, and who tests the program through it. */
 function openPause() { at.desk = "pause"; at.block = null; open("profile"); render(true); openDesk(); }
+async function turnPause(to) {
+  if (!await ask("pause", to)) return;
+  say(to ? T("Технічну перерву почато.") : T("Технічну перерву завершено."));
+  if (at.page === "profile" && at.desk === "pause") { await openDesk(); render(true); }
+}
 function pauseTab() {
   const { testers = [] } = desk.data, on = Boolean(state.user.pause), names = h("textarea.nicks", { rows: "2", maxlength: "8000", required: true, placeholder: "nick_one, nick.two", spellcheck: "false" }); names.value = at.testers ?? ""; names.addEventListener("input", () => { at.testers = names.value; });
-  const turn = async (to) => { if (await ask("pause", to)) { say(to ? T("Технічну перерву почато.") : T("Технічну перерву завершено.")); await openDesk(); render(true); } };
   return h("div.scroll.desk", h(`div.break-card${on ? ".on" : ""}`, gears(), h("div", h("h2", on ? T("Технічна перерва триває") : T("Технічна перерва")), h("p.hint", on ? T("Dodatok зупинено для всіх, крім вас і тестувальників.") : T("Dodatok зупиниться для всіх, крім вас і тестувальників: замість нього буде напис про технічні роботи. Зміна дійде до людей приблизно за хвилину."))),
-    on ? h("button.btn", { type: "button", onclick: () => turn(false) }, T("Завершити перерву")) : sure(T("Почати перерву"), T("Зупинити для всіх?"), () => turn(true), "btn.danger")),
+    on ? sure(T("Завершити перерву"), T("Завершити для всіх?"), () => turnPause(false), "btn") : sure(T("Почати перерву"), T("Зупинити для всіх?"), () => turnPause(true), "btn.danger")),
     h("form.form", { onsubmit: async (e) => { e.preventDefault(); if (await ask("testersAdd", names.value)) { at.testers = ""; say(T("Тестувальників додано.")); await openDesk(); render(true); } } }, h("label", T("Додати тестувальників"), names),
       h("div.rowed", h("button.btn", T("Додати")), h("span.hint", T("Нік у Discord, той, що з @. Можна кілька: через кому, пробіл або з нового рядка.")))),
     testers.length ? h("ul.lines-list", testers.map((t) => h("li", t.id && t.name ? personOf({ id: t.id, name: t.name, username: t.username }) : h("div.who", h("strong", `@${t.tag}`), h("span.hint", T("ще не заходив у Dodatok"))), h("em.status.tester", "Beta-test"), sure(T("Прибрати"), T("Точно прибрати?"), () => change(T("Статус прибрано."), "testerDrop", t.tag))))) : h("p.hint", T("Тестувальників ще немає.")));
