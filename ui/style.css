@@ -10,8 +10,6 @@
 @font-face { font-family: Unbounded; src: url(fonts/unbounded-latin-400-normal.woff2); font-weight: 400; unicode-range: U+0000-02FF, U+2000-20CF, U+2122; }
 @font-face { font-family: Montserrat; src: url(fonts/montserrat-cyrillic-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: Montserrat; src: url(fonts/montserrat-latin-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0000-02FF, U+2000-20CF, U+2122; }
-@font-face { font-family: "Neucha"; src: url(fonts/neucha-cyrillic-400-normal.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491; }
-@font-face { font-family: "Neucha"; src: url(fonts/neucha-latin-400-normal.woff2); unicode-range: U+0000-02FF, U+2000-20CF; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-cyrillic-wght-normal.woff2); font-weight: 200 1000; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-latin-wght-normal.woff2); font-weight: 200 1000; unicode-range: U+0000-02FF, U+2000-20CF, U+2122; }
 html { font-size: calc(15px * var(--text, 1)); }
@@ -331,7 +329,8 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 .menu .confirm { width: 0; min-width: 100%; padding: .3rem .7rem .7rem; } .menu .confirm p { margin: 0 0 .6rem; font-size: .84rem; line-height: 1.35; color: var(--soft); } .menu .confirm .rowed { gap: .4rem; flex-wrap: wrap; } .menu .confirm .btn { flex: 1; padding: .4rem .6rem; font-size: .84rem; white-space: nowrap; }
 
 /* The author's words beside the status; the code for a phone camera drops down under the pointer. */
-.middle { display: flex; align-items: center; gap: 1.1rem; }
-.support { position: relative; z-index: 6; padding: 4px 2px; border: 0; background: none !important; box-shadow: none !important; color: var(--ink); font: 400 1rem/1.2 "Neucha", cursive; white-space: nowrap; opacity: .7; cursor: pointer; -webkit-app-region: no-drag; } .support[hidden] { display: none; }
+.middle { display: flex; align-items: center; gap: 1.1rem; white-space: nowrap; }
+[data-tight~=idea] .idea { gap: 0; font-size: 0; } [data-tight~=sign] .sign, [data-tight~=support] .support { display: none !important; }
+.support { position: relative; z-index: 6; padding: 4px 2px; border: 0; background: none !important; box-shadow: none !important; color: var(--ink); font-size: .84rem; line-height: 1.2; white-space: nowrap; opacity: .7; cursor: pointer; -webkit-app-region: no-drag; } .support[hidden] { display: none; }
 .support img { position: absolute; top: 100%; left: 50%; width: 124px; height: 124px; margin-left: -62px; border-radius: 15px; box-shadow: 0 10px 28px rgb(0 0 0 / .4); visibility: hidden; pointer-events: none; }
 .support:is(:hover, :focus-visible) { opacity: 1; } .support:is(:hover, :focus-visible) img { visibility: visible; }
