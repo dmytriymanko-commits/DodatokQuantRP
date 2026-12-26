@@ -1144,7 +1144,8 @@ function homePage() {
     render();
     if (order && held) document.querySelector(`[data-tile="${held}"] button`)?.focus({ focusVisible: false });
   });
-  return h("section.page", h("div.head", h("h1", `${hello}, ${state.user.name}!`)), tiles);
+  return h("section.page", h("div.head", h("h1", `${hello}, ${state.user.name}!`),
+    h("button.support", { type: "button", onclick: () => call("support"), title: T("Наведіть камеру телефона або натисніть") }, h("span", T("Підтримай автора")), h("img", { src: "art/support.svg", alt: "" }))), tiles);
 }
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));

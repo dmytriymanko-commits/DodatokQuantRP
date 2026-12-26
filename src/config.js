@@ -14,3 +14,6 @@ export function settingsFrom(kept = {}) {
   if ("look" in kept && !kept.look && !["wall", "pen", "font", "nav", "binds", "corners"].some((k) => kept[k]) && (kept.text ?? 1) === 1) Object.assign(all, { look, text, corners });
   return all;
 }
+
+/** Where people can thank the author; ui/art/support.svg holds the same address as a code. */
+export const SUPPORT = "https://donatello.to/Lil_Skuffff";

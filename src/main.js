@@ -10,7 +10,7 @@ import { openDoor } from "./doorway.js";
 import { LINKS_MAX, LINK_KINDS, preview, vetted } from "./stranger.js";
 import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js";
 import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank } from "./binds.js";
-import { DEFAULTS, LIMITS, SITE, settingsFrom } from "./config.js";
+import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
 import { createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
@@ -571,6 +571,7 @@ async function start() {
     cancelSignIn() { signing?.abort(); },
   };
   const closed = {
+    support: () => { shell.openExternal(SUPPORT); },
     async signOut() { const secret = secretNow(); act("signOut"); await Promise.race([journal.flush(), sleep(3000)]); leave(); if (secret) site.forget(secret); },
     power: () => power(),
     async fire(id) {

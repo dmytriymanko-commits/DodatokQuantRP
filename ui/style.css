@@ -10,6 +10,8 @@
 @font-face { font-family: Unbounded; src: url(fonts/unbounded-latin-400-normal.woff2); font-weight: 400; unicode-range: U+0000-02FF, U+2000-20CF, U+2122; }
 @font-face { font-family: Montserrat; src: url(fonts/montserrat-cyrillic-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: Montserrat; src: url(fonts/montserrat-latin-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0000-02FF, U+2000-20CF, U+2122; }
+@font-face { font-family: "Poiret One"; src: url(fonts/poiret-one-cyrillic-400-normal.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491; }
+@font-face { font-family: "Poiret One"; src: url(fonts/poiret-one-latin-400-normal.woff2); unicode-range: U+0000-02FF, U+2000-20CF; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-cyrillic-wght-normal.woff2); font-weight: 200 1000; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-latin-wght-normal.woff2); font-weight: 200 1000; unicode-range: U+0000-02FF, U+2000-20CF, U+2122; }
 html { font-size: calc(15px * var(--text, 1)); }
@@ -327,3 +329,6 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 .break-card { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; padding: 14px 18px; border-radius: calc(18px * var(--r)); background: var(--tile); } .break-card > div { flex: 1; } .break-card h2 { margin: 0 0 4px; } .break-card .hint { margin: 0; } .break-card .gears { flex: none; width: 92px; } .break-card:not(.on) .gears path { animation-play-state: paused; } .break-card .btn { flex: none; }
 @media (prefers-reduced-motion: reduce) { .gears path, .break .word span, .dots i, .tape { animation: none; } }
 .menu .confirm { width: 0; min-width: 100%; padding: .3rem .7rem .7rem; } .menu .confirm p { margin: 0 0 .6rem; font-size: .84rem; line-height: 1.35; color: var(--soft); } .menu .confirm .rowed { gap: .4rem; flex-wrap: wrap; } .menu .confirm .btn { flex: 1; padding: .4rem .6rem; font-size: .84rem; white-space: nowrap; }
+
+.support { display: flex; align-items: center; gap: .8rem; flex: none; padding: 4px 4px 4px 14px; border: 0; border-radius: calc(16px * var(--r)); background: none; color: var(--ink); font: 400 1.3rem/1.15 "Poiret One", var(--font); letter-spacing: .02em; text-align: right; cursor: pointer; }
+.support span { max-width: 6.5rem; } .support img { width: 80px; height: 80px; border-radius: 9px; }
