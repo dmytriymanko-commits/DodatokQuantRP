@@ -34,6 +34,16 @@ export function put(laws, { id, title, url, text }, now = Date.now()) {
   return old.changedAt ? "changed" : "";
 }
 
+/** Puts in a whole book from the site, read on the forum at `at`. Returns what changed, as [what, topic]. */
+export function sync(laws, topics, at) {
+  const news = [], ids = topics.map((t) => t.id), here = new Set(ids);
+  for (const t of topics) { const what = put(laws, t, at); if (what) news.push([what, t]); }
+  // The administrator's Dodatok has already made sure that a missing topic is gone.
+  for (const t of Object.values(laws.topics)) if (!here.has(t.id) && t.now.length) t.missed = 1;
+  for (const title of finish(laws, ids, at)) news.push(["gone", { title }]);
+  return news;
+}
+
 /** The books as the site has them, for a computer that has not read the forum itself yet. Returns whether something was put in. */
 export function lend(laws, topics) {
   if (laws.checkedAt || !topics.length) return false;

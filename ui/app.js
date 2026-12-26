@@ -62,8 +62,8 @@ const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), clos
 const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], code: null };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
-  laws: { count: T("Законів зі змінами"), often: T("Планшет звіряє тексти з форумом щодня о 00:01. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
-  rules: { count: T("Правил зі змінами"), often: T("Планшет звіряє правила з форумом раз на тиждень. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у правилах сервера"), choose: T("Оберіть правила зліва"), loading: T("Завантажую правила сервера"), none: T("Правил ще немає"), fresh: T("Це нові правила."), gone: T("Ці правила прибрали з форуму. Після ознайомлення вони зникнуть зі списку.") },
+  laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
+  rules: { count: T("Правил зі змінами"), often: T("Правила взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у правилах сервера"), choose: T("Оберіть правила зліва"), loading: T("Завантажую правила сервера"), none: T("Правил ще немає"), fresh: T("Це нові правила."), gone: T("Ці правила прибрали з форуму. Після ознайомлення вони зникнуть зі списку.") },
 };
 const EMPTY = { law: null, query: "", hit: -1, lawText: null, found: { found: [], counts: {}, total: 0 } }, shelf = {};
 let book = "laws", { lawText, found } = EMPTY;
@@ -666,7 +666,7 @@ function reader(L) {
     : L.problem === "offline" ? h("div.alert", h("p", T("Не вдалося прочитати форум. Планшет спробує ще раз за пів години.")), h("button.btn", { onclick: () => call("checkBook", book) }, T("Спробувати зараз")))
       : L.problem === "part" ? h("div.alert", h("p", T("Кілька тем прочитати не вдалося, для них показано попередній текст."))) : null;
   if (!lawText) return h("div.reader", h("div.blank", trouble, h("h1", L.list.length ? BOOKS[book].choose : L.busy ? BOOKS[book].loading : BOOKS[book].none),
-    h("p.hint", L.list.length ? BOOKS[book].often : T("Перше завантаження з форуму триває кілька хвилин. Планшетом уже можна користуватися."))));
+    h("p.hint", L.list.length ? BOOKS[book].often : state.user.admin ? T("Перше завантаження з форуму триває кілька хвилин. Планшетом уже можна користуватися.") : T("Тексти надходять із сайту протягом кількох хвилин. Планшетом уже можна користуватися."))));
   const text = h("div.law.scroll", lawText.paragraphs.map((p) => { const kept = p.filter(([k]) => k !== "-").map(([, v]) => v).join(""); return h("p", p.map(([k, v]) => k === "=" ? v : h(k === "+" ? "ins" : "del", v)), kept.trim() && h("span.does", sendLaw(book, lawText.id, kept), starButton(book, lawText.id, kept))); }));
   const wantedText = at.goto; at.goto = "";
   const where = h("span", { role: "status" }), finds = h("div.finds", where, h("button.tool", { onclick: () => seek(-1), title: T("Попередній збіг (Shift+Enter)"), "aria-label": T("Попередній збіг") }, icon("up")), h("button.tool", { onclick: () => seek(1), title: T("Наступний збіг (Enter)"), "aria-label": T("Наступний збіг") }, icon("down")));
@@ -877,7 +877,7 @@ function interfaceTab() {
 function forumTab() {
   const line = (name, title, often) => {
     const L = state[name], now = L.busy ? (L.total ? T`Перевіряю: ${L.done} з ${L.total}` : T("Перевіряю форум")) : L.problem ? T("Форум не прочитано, планшет спробує ще раз.") : L.checkedAt ? T`У вас звірено ${when.format(L.checkedAt)}` : T("Ще не звірено");
-    const go = h("button.btn", { type: "button", disabled: L.busy, onclick: async () => { go.disabled = true; if (await ask("refreshAll", name)) say(T("Готово. Програми всіх користувачів звіряться з форумом.")); go.disabled = false; } }, T("Оновити для всіх"));
+    const go = h("button.btn", { type: "button", disabled: L.busy, onclick: async () => { go.disabled = true; if (await ask("refreshAll", name)) say(T("Готово. Ваш Dodatok перечитає форум, а всі інші отримають тексти із сайту.")); go.disabled = false; } }, T("Оновити для всіх"));
     return row(title, `${often} ${now}`, go);
   };
   return [h("p.hint", T("Кнопка оновлює тексти в усіх користувачів: у тих, хто онлайн, приблизно за хвилину, в інших під час запуску.")),
