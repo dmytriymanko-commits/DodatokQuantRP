@@ -194,11 +194,13 @@ async function exit() {
   closing = setTimeout(() => { closing = 0; bar(); }, 4000); bar();
   $("tools").querySelector(".exit").focus({ focusVisible: false });
 }
+$("support").addEventListener("click", () => call("support"));
 function bar() {
   $("clock").replaceChildren(h("b", new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })), h("span", day.format(new Date())));
   const [dot, text] = !state.user ? ["", T("Вхід не виконано")] : state.running ? ["on", T("Надсилаю в чат")] : state.game.found ? ["on", T("Гру знайдено")] : ["wait", T("Чекаю на гру")];
   const still = isFrozen(state.user);
   $("status").replaceChildren(...still ? [] : [h(`span.dot${dot && `.${dot}`}`), text, state.user?.pause && h(state.user.admin ? "button.paused" : "span.paused", { onclick: () => state.user.admin && openPause(), title: T("Зараз Dodatok зупинено для всіх, крім адміністратора й тестувальників.") }, T("Технічна перерва"))].filter(Boolean));
+  $("support").hidden = !state.user || still || Boolean(state.user.pause) || ASK; $("support").firstChild.textContent = T("Підтримай автора");
   if (ASK) {
     $("idea").hidden = true; $("status").textContent = "";
     $("tools").replaceChildren(h("button.tool", { onclick: () => call("askClose"), title: T`Закрити (${"Esc"})`, "aria-label": T("Не надсилати") }, icon("cross")));
@@ -1144,8 +1146,7 @@ function homePage() {
     render();
     if (order && held) document.querySelector(`[data-tile="${held}"] button`)?.focus({ focusVisible: false });
   });
-  return h("section.page", h("div.head", h("h1", `${hello}, ${state.user.name}!`),
-    h("button.support", { type: "button", onclick: () => call("support"), title: T("Наведіть камеру телефона або натисніть") }, h("span", T("Підтримай автора")), h("img", { src: "art/support.svg", alt: "" }))), tiles);
+  return h("section.page", h("div.head", h("h1", `${hello}, ${state.user.name}!`)), tiles);
 }
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));

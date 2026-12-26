@@ -330,7 +330,8 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 @media (prefers-reduced-motion: reduce) { .gears path, .break .word span, .dots i, .tape { animation: none; } }
 .menu .confirm { width: 0; min-width: 100%; padding: .3rem .7rem .7rem; } .menu .confirm p { margin: 0 0 .6rem; font-size: .84rem; line-height: 1.35; color: var(--soft); } .menu .confirm .rowed { gap: .4rem; flex-wrap: wrap; } .menu .confirm .btn { flex: 1; padding: .4rem .6rem; font-size: .84rem; white-space: nowrap; }
 
-.support { display: flex; align-items: center; gap: .5rem; flex: none; padding: 2px; border: 0; background: none !important; box-shadow: none !important; color: var(--ink); font: 400 1rem/1.05 "Great Vibes", cursive; text-align: right; opacity: .5; cursor: pointer; }
-.support span { width: min-content; } .support img { width: 38px; height: 38px; border-radius: 5px; transform-origin: 100% 0; transition: transform .2s; }
-.support:is(:hover, :focus-visible) { position: relative; z-index: 3; opacity: 1; } .support:is(:hover, :focus-visible) img { transform: scale(3); }
-@media (prefers-reduced-motion: reduce) { .support img { transition: none; } }
+/* The author's words beside the status; the code for a phone camera drops down under the pointer. */
+.middle { display: flex; align-items: center; gap: 1.1rem; }
+.support { position: relative; z-index: 6; padding: 4px 2px; border: 0; background: none !important; box-shadow: none !important; color: var(--ink); font: 400 1rem/1.2 "Great Vibes", cursive; white-space: nowrap; opacity: .5; cursor: pointer; -webkit-app-region: no-drag; } .support[hidden] { display: none; }
+.support img { position: absolute; top: 100%; left: 50%; width: 124px; height: 124px; margin-left: -62px; border-radius: 15px; box-shadow: 0 10px 28px rgb(0 0 0 / .4); visibility: hidden; pointer-events: none; }
+.support:is(:hover, :focus-visible) { opacity: 1; } .support:is(:hover, :focus-visible) img { visibility: visible; }
