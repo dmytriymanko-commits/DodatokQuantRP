@@ -2,6 +2,9 @@
 import { steps } from "./binds.js";
 import { T } from "../ui/lang.js";
 
+/** Even with no pause the game needs a couple of frames to open or close its chat, or it loses the text. Nobody notices this. */
+const BREATH = 40;
+
 export function createSender({ keyboard, sleep, onState = () => {}, onSent = () => {} }) {
   let running;
   const stop = () => { if (running) running.stopped = true; };
@@ -14,16 +17,18 @@ export function createSender({ keyboard, sleep, onState = () => {}, onSent = () 
       await keyboard.releaseModifiers(job.bind.hotkey);
       if (job.stopped) return;
       keyboard.press(settings.chatKey);
-      await sleep(settings.openDelay);
+      await pause(job, Math.max(BREATH, settings.openDelay));
       if (!keyboard.inGame()) return T("Гра вже не на екрані, тож біндер зупинився.");
+      // Stopped while the chat stands open: an empty line closes it.
+      if (job.stopped) { keyboard.press("Enter"); return; }
       await keyboard.write(step.say, settings.instant);
-      await sleep(60);
+      await sleep(settings.instant ? 20 : 60);
       if (!job.bind.enter) {
         for (let i = 0; i < (step.back ?? 0); i++) { keyboard.press("Left"); if (i % 4 === 3) await sleep(8); }
         return;
       }
       keyboard.press("Enter");
-      if (job.steps.slice(i + 1).some((s) => s.say) && !job.steps[i + 1].wait) await pause(job, settings.lineDelay);
+      if (job.steps.slice(i + 1).some((s) => s.say) && !job.steps[i + 1].wait) await pause(job, Math.max(BREATH, settings.lineDelay));
       if (job.stopped) return;
     }
   }

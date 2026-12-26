@@ -35,6 +35,7 @@ const ICONS = {
   gear: "M12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6zM12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8",
   tools: "M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.3 4.9L8.5 17a2.1 2.1 0 0 1-3-3l9-7.5z",
   power: "M12 4v8M7 7.5a7 7 0 1 0 10 0", hide: "M4 4l16 16M10.5 6.2A9 9 0 0 1 12 6c4.5 0 7.5 3.5 9 6a14 14 0 0 1-2.5 3.2M6.5 8A14 14 0 0 0 3 12c1.5 2.5 4.5 6 9 6a9 9 0 0 0 3.5-.7",
+  back: "M19 12H5M11 6l-6 6 6 6", forward: "M5 12h14M13 6l6 6-6 6",
   play: "M8 5.5v13l10.5-6.5z", stop: "M7 7h10v10H7z", edit: "M5 19h3.5L18 9.5 14.5 6 5 15.5z", plus: "M12 6v12M6 12h12", refresh: "M19 12a7 7 0 1 1-2-5M19 4v4h-4", down: "M12 5v14M7 14l5 5 5-5", pin: "M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6", up: "M12 19V5M7 10l5-5 5 5", back: "M19 12H5M10 7l-5 5 5 5",
   idea: "M9.5 18h5M10.5 21h3M9.5 18c0-2.500-3.500-3.700-3.500-8a6 6 0 0 1 12 0c0 4.300-3.500 5.500-3.500 8",
   picture: "M4 5.500h16v13H4zM4 15.500l4.500-4 4 3.500 3-2.500 4.500 3.500M15.500 9.500h.01",
@@ -122,6 +123,45 @@ function open(page) {
   if (page === book) document.querySelectorAll(".note.law").forEach((n) => n.remove());
   Object.assign(at, { page, edit: null, shop: null, timer: null }); if (page === "news") call("readNews"); render(true);
 }
+
+// ---- Back and forward
+const trail = []; let step = -1;
+/** Where the person is now. An unfinished form goes along, so coming back to it loses nothing. */
+const spot = () => ({ page: at.page, folder: at.page === "binder" ? at.folder : "", tab: at.page === "settings" ? at.tab : "", desk: at.page === "profile" ? at.desk : "", talk: at.page === "profile" ? at.talk : 0, law: Object.hasOwn(BOOKS, at.page) ? at.law : null, edit: at.edit, shop: at.shop, timer: at.timer });
+const spotKey = (p) => JSON.stringify([p.page, p.folder, p.tab, p.desk, p.talk, p.law, p.edit && [p.edit.id], Boolean(p.shop), p.timer && [p.timer.id]]);
+function mark() {
+  const here = spot();
+  if (step >= 0 && spotKey(trail[step]) === spotKey(here)) trail[step] = here;
+  else { trail.splice(++step, Infinity, here); if (trail.length > 100) { trail.shift(); step--; } }
+  walkers();
+}
+/** -1 goes back, 1 goes forward. */
+function walk(by) {
+  const p = trail[step + by];
+  if (!p || !state.user || isFrozen(state.user)) return;
+  capturing?.(); step += by;
+  if (Object.hasOwn(BOOKS, p.page)) turn(p.page);
+  const { law, folder, tab, desk, ...rest } = p;
+  Object.assign(at, rest, { block: null }, p.page === "binder" && { folder }, tab && { tab }, desk && { desk });
+  if (p.page === "news") call("readNews");
+  if (p.page === "profile" && desk !== "me") openDesk();
+  if (law && law !== at.law) return openLaw(law);
+  if (Object.hasOwn(BOOKS, p.page) && !law) { at.law = null; at.hit = -1; lawText = null; }
+  render(true);
+}
+function walkers() {
+  $("walk").hidden = !state.user || ASK || isFrozen(state.user);
+  for (const [b, by, name, picture] of [[$("back"), -1, T("Назад"), "back"], [$("forward"), 1, T("Вперед"), "forward"]]) {
+    if (!b.firstChild) { b.append(icon(picture)); b.addEventListener("click", () => walk(by)); }
+    b.disabled = !trail[step + by]; b.title = `${name} (${by < 0 ? "←" : "→"})`; b.setAttribute("aria-label", name);
+  }
+}
+// The arrows belong to a field, a list or a card while one of them is in use.
+if (!WHEEL && !ASK) addEventListener("keydown", (e) => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!by || e.defaultPrevented || e.ctrlKey || e.shiftKey || e.metaKey || capturing || !$("menu").hidden || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  e.preventDefault(); walk(by);
+});
 
 // ---- Frame
 let taps = 0, tapTimer;
@@ -211,7 +251,7 @@ const fitting = new ResizeObserver(fit); for (const box of [BAR, ...BAR.children
 function bar() {
   $("clock").replaceChildren(h("b", new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })), h("span", day.format(new Date())));
   const [dot, text] = !state.user ? ["", T("Вхід не виконано")] : state.running ? ["on", T("Надсилаю в чат")] : state.game.found ? ["on", T("Гру знайдено")] : ["wait", T("Чекаю на гру")];
-  const still = isFrozen(state.user);
+  const still = isFrozen(state.user); walkers();
   $("status").replaceChildren(...still ? [] : [h(`span.dot${dot && `.${dot}`}`), text, state.user?.pause && h(state.user.admin ? "button.paused" : "span.paused", { onclick: () => state.user.admin && openPause(), title: T("Зараз Dodatok зупинено для всіх, крім адміністратора й тестувальників.") }, T("Технічна перерва"))].filter(Boolean));
   $("support").hidden = !state.user || still || ASK; $("support").firstChild.textContent = T("Підтримай автора");
   if (ASK) {
@@ -301,7 +341,7 @@ function binderPage() {
     const next = state.scheduled[b.id], timed = b.flags?.includes("schedulable") && !b.image;
     const live = state.running === b.id || state.shown === b.id, go = live ? (b.image ? T("Сховати") : T("Зупинити")) : b.image ? T("Показати поверх гри") : T("Надіслати в гру"), bad = state.failedKeys.includes(b.hotkey);
     const li = h("li.bind", { "data-id": b.id, "data-words": `${b.title}\n${b.text}\n${b.folder}\n${b.group ?? ""}\n${keysOf(b.hotkey ?? "").join(" + ")}`.toLocaleLowerCase("uk") }, h("h2", at.folder && grip(b), b.title), b.image ? h("div.thumb", h("img", { src: pictureUrl(b.image), alt: "" })) : h("p", b.text.split("\n").map((l) => l.trim()).filter(Boolean).join("  ")),
-      h("div.foot", h("div.keys", bad ? { title: T("Цю клавішу зайняла інша програма. Оберіть іншу.") } : {}, b.hotkey ? keysOf(b.hotkey).map((k) => h(`kbd.key${bad ? ".bad" : ""}`, k)) : h("span.key.none", T("Без клавіші")), next && h("span.hint", T`далі о ${clockOf(next)}`)),
+      h("div.foot", h("div.keys", bad ? { title: T("Цю клавішу зайняла інша програма. Оберіть іншу.") } : {}, keyOnCard(b, bad), next && h("span.hint", T`далі о ${clockOf(next)}`)),
         h("div.acts", timed && h("button.tool.timed", { onclick: () => ask("schedule", b.id), "aria-pressed": String(Boolean(next)), title: next ? T("Зупинити розклад") : T`Надсилати кожні ${b.every ?? 10} хв`, "aria-label": `${next ? T("Зупинити розклад") : T("Надсилати за розкладом")}: ${b.title}` }, icon("clock")), !b.image && h("button.tool.sends", { "aria-pressed": String(b.enter !== false), onclick: () => ask("bindEnter", b.id), title: b.enter !== false ? T("Надсилає одразу. Натисніть, щоб текст лишався в чаті") : T("Лишає текст у чаті. Натисніть, щоб надсилало одразу"), "aria-label": T`Надсилати одразу: ${b.title}` }, icon("enter")), h("button.tool.go", { onclick: () => ask("fire", b.id), title: go, "aria-label": `${go}: ${b.title}` }, icon(live ? "stop" : "play")),
           h("button.tool", { onclick: () => { at.edit = { ...b, wheel: b.flags?.includes("showInWheel"), scheduled: b.flags?.includes("schedulable"), shot: b.flags?.includes("screenshotAfterBind"), record: b.flags?.includes("recordAfterBind") }; render(true); }, title: T("Змінити"), "aria-label": T`Змінити: ${b.title}` }, icon("edit")), drop(b))));
     if (folded(b)) li.dataset.folded = "";
@@ -500,10 +540,10 @@ function shareForm(d, head, back) {
 let capturing;
 const MOUSE = { 1: "Mouse3", 3: "Mouse4", 4: "Mouse5" };
 /** A button that takes one pressed key or two pressed together; they count once a finger is lifted. `everywhere`: the key must work outside the game too. */
-function capture(value, except, onpick, { clear = true, everywhere = false, folder } = {}) {
+function capture(value, except, onpick, { clear = true, everywhere = false, folder, face } = {}) {
   let hotkey = value ?? "", down = [];
-  const b = h("button.capture", { type: "button" }), off = h("button.link", { type: "button", onclick: () => { hotkey = ""; draw(); onpick(""); } }, T("Прибрати"));
-  const draw = (now) => { b.classList.toggle("now", Boolean(now)); b.replaceChildren(...(now ? [everywhere ? T("Натисніть одну кнопку або дві разом") : T("Натисніть кнопку або дві разом, можна Alt і цифри")] : hotkey ? keysOf(hotkey).flatMap((k) => [h("kbd.key", k), " "]) : [T("Обрати клавішу")])); off.hidden = !hotkey || !clear; };
+  const b = h(face ? "button.on-card" : "button.capture", { type: "button", ...face && { title: T("Натисніть, щоб обрати клавішу"), "aria-label": face.name } }), off = h("button.link", { type: "button", onclick: () => { if (face) return; hotkey = ""; draw(); onpick(""); } }, T("Прибрати"));
+  const draw = (now) => { b.classList.toggle("now", Boolean(now)); b.replaceChildren(...(face && !now ? face.draw(hotkey) : now ? [everywhere === "chat" ? T("Натисніть літеру, цифру чи символ") : face ? T("Натисніть клавіші") : everywhere ? T("Натисніть одну кнопку або дві разом") : T("Натисніть кнопку або дві разом, можна Alt і цифри")] : hotkey ? keysOf(hotkey).flatMap((k) => [h("kbd.key", k), " "]) : [T("Обрати клавішу")])); off.hidden = !hotkey || !clear || (face && !now); };
   const EVENTS = { keydown: press, keyup: lift, mousedown: press, mouseup: lift, blur: stop };
   function stop() { if (capturing !== stop) return; capturing = null; for (const [name, fn] of Object.entries(EVENTS)) removeEventListener(name, fn, true); call("choosing", false); draw(); }
   function press(e) {
@@ -523,8 +563,14 @@ function capture(value, except, onpick, { clear = true, everywhere = false, fold
     if (r.hotkey) { const before = hotkey; hotkey = r.hotkey; stop(); if (await onpick(hotkey) === false) { hotkey = before; draw(); } }
   }
   b.addEventListener("click", () => { capturing?.(); down = []; capturing = stop; call("choosing", true); for (const [name, fn] of Object.entries(EVENTS)) addEventListener(name, fn, true); draw(true); });
+  // On a card the way to take the key off is there only while another one is awaited, and a press anywhere ends that.
+  if (face) off.addEventListener("pointerdown", () => { stop(); hotkey = ""; draw(); onpick(""); });
   draw();
-  return h("div.rowed", b, off);
+  return h(face ? "div.card-key" : "div.rowed", b, off);
+}
+/** The key on the card of a bind: a press on it chooses another one right there. */
+function keyOnCard(b, bad) {
+  return capture(b.hotkey, b.id, (k) => ask("bindKey", b.id, k), { folder: () => b.folder, face: { name: T`Клавіша бінда «${b.title}»`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h(`kbd.key${bad ? ".bad" : ""}`, k)) : [h("span.key.none", T("Обрати клавішу"))] } });
 }
 const ONE_OF = lang === "en" ? "{?yes|no}" : "{?так|ні}";
 const PAUSE = lang === "en" ? "[pause 2]" : "[пауза 2]";
@@ -1065,7 +1111,6 @@ function instantSwitch() { const box = h("input", { type: "checkbox", "aria-labe
 function settingsPage() {
   const s = state.settings, u = state.update;
   const seconds = (v) => T`${(v / 1000).toLocaleString(locale(), { maximumFractionDigits: 2 })} с`;
-  const chat = h("select", { onchange: () => ask("set", "chatKey", chat.value) }, [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => h("option", { value: c, selected: c === s.chatKey }, c)));
   const notify = h("input", { type: "checkbox", onchange: () => call("set", "notifyLaws", notify.checked) }); notify.checked = s.notifyLaws;
   const UPDATE = { none: T("Нові версії завантажуються самі."), latest: T("У вас найновіша версія."), loading: T`Завантажую версію ${u.version}.`, ready: T`Версія ${u.version} готова. Вона встановиться сама, коли ви не граєте.`, failed: T("Не вдалося перевірити оновлення. Планшет спробує ще раз."), elevated: T("Dodatok запущено від імені адміністратора, тож оновлення вимкнено. Закрийте його й відкрийте звичайним запуском.") };
   const add = h("button.link", { type: "button", onclick: async () => { add.textContent = T("Перейдіть у вікно гри"); const r = await ask("addGame"); if (r.name) say(T`Додано ${r.name}.`); render(true); } }, T("Додати іншу програму"));
@@ -1076,8 +1121,8 @@ function settingsPage() {
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
     !closed("binder") && row(T("Клавіша знімка екрана"), T("Та, якою робить знімок ваша програма, наприклад Steam чи NVIDIA. Dodatok натисне її після позначених біндів."), capture(s.shotKey, s.shotKey, (k) => ask("set", "shotKey", k))),
     !closed("binder") && row(T("Клавіша запису відео"), T("Так само для запису: її натискає Dodatok, а знімає ваша програма."), capture(s.recordKey, s.recordKey, (k) => ask("set", "recordKey", k))),
-    row(T("Клавіша чату в грі"), null, chat), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
-    row(T("Пауза після відкриття чату"), T("Збільште, якщо зникає початок фрази."), range("openDelay", 50, 1000, 50, seconds)), row(T("Пауза між повідомленнями"), T("Замала пауза схожа на флуд у чаті."), range("lineDelay", 300, 5000, 100, seconds)),
+    row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
+    row(T("Пауза після відкриття чату"), T("Збільште, якщо зникає початок фрази."), range("openDelay", 0, 10_000, 100, seconds)), row(T("Пауза між повідомленнями"), T("Без паузи всі рядки бінда йдуть одразу. Збільште, якщо сервер вважає це флудом."), range("lineDelay", 0, 10_000, 100, seconds)),
     row(T("Сповіщати Windows про зміни в законах і правилах"), null, notify),
     row(T("Програми гри"), T("Бінди діють лише в цих програмах. Щоб планшет був видно поверх гри, оберіть у її налаштуваннях графіки вікно без рамки."), h("div.field", s.games.map((g) => h("div.rowed", g, h("button.link", { type: "button", onclick: () => call("removeGame", g) }, T("Прибрати")))), add)),
     row(T`Версія ${state.version}`, UPDATE[u.status], u.status === "ready" ? h("button.btn", { onclick: () => call("update") }, T("Оновити зараз")) : h("button.btn.second", { onclick: () => call("checkUpdate"), disabled: u.status === "loading" || u.status === "elevated" }, T("Перевірити"))),
@@ -1323,6 +1368,7 @@ function render(force) {
   }
   if (at.page === "news" && state.newsFresh) unread = state.news[0].version; else if (at.page !== "news") unread = "";
   showNotice();
+  mark();
   const key = at.page + (closed(at.page) ? "soon" : JSON.stringify([hidden(at.page), NEEDS[at.page]()]));
   const shell = document.querySelector(".shell"), s = ALONE ? null : sidebar();
   // A tile in the hand is not taken away: the page is drawn again when it is let go.
@@ -1342,7 +1388,7 @@ onState(async (next) => {
   // Whoever comes for the first time begins by choosing a look.
   // After a technical break they go on from where they stopped, as after a new start.
   const thawed = isFrozen(state.user) && next.user && !isFrozen(next.user), came = !state.user && next.user;
-  if (came) { at.page = next.settings.look ? "home" : "settings"; at.tab = "interface"; sideKey = null; }
+  if (came) { trail.length = 0; step = -1; at.page = next.settings.look ? "home" : "settings"; at.tab = "interface"; sideKey = null; }
   state = next;
   if ((came || thawed) && !isFrozen(state.user) && !ASK && !WHEEL && !TIMERS) await restore();
   if (state.user && !isFrozen(state.user) && !WHEEL) await freshen();

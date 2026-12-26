@@ -32,7 +32,7 @@ app.whenReady().then(async () => { try {
   const sender = createSender({ keyboard, sleep });
   const say = async (lines, instant) => {
     writeFileSync(out, "");
-    assert.equal(await sender.send({ id: "1", enter: true, text: lines.join("\n") }, {}, { chatKey: "T", openDelay: 200, lineDelay: 500, instant }), undefined);
+    assert.equal(await sender.send({ id: "1", enter: true, text: lines.join("\n") }, {}, { chatKey: "T", openDelay: 0, lineDelay: 0, instant }), undefined);
     await sleep(800);
     assert.deepEqual(readFileSync(out, "utf8").trim().split("\n"), lines);
   };

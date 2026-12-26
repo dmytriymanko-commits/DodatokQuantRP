@@ -13,7 +13,7 @@ import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
-import { byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
+import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
@@ -650,6 +650,15 @@ async function start() {
       }
       store.save(); hotkeys(true); push();
     },
+    /** A key chosen right on the card of a bind; "" takes it away. */
+    bindKey(id, hotkey) {
+      const b = mine().binds.find((x) => x.id === id), key = hotkey ? knownHotkey(hotkey) : "";
+      if (!b || (hotkey && !key)) return;
+      if (opensChat(key, settings.chatKey)) return { error: T`Клавіша ${settings.chatKey} відкриває чат гри. Оберіть іншу.` };
+      const by = key && takenKeys(id, b.folder)[key];
+      if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` };
+      b.hotkey = key; store.save(); hotkeys(true); push();
+    },
     /** Takes a picture of any format: as it is, or as Windows draws it. */
     async pictureKeep(bytes, name) {
       if (!(bytes instanceof Uint8Array)) return;
@@ -695,6 +704,10 @@ async function start() {
     scheduleStop() { schedule.stop(); push(); },
     choosing(on) { choosing = Boolean(on); hotkeys(true); },
     hotkey(codes, except, everywhere, folder) {
+      if (everywhere === "chat") {
+        const { hotkey, error } = hotkeyFrom(codes);
+        return error ? { error } : isChatKey(hotkey) ? { hotkey } : { error: T("Для чату підійде одна літера, цифра чи символ.") };
+      }
       const got = hotkeyFrom(codes, everywhere);
       if (opensChat(got.hotkey, settings.chatKey)) return { error: T`Клавіша ${settings.chatKey} відкриває чат гри. Оберіть іншу.` };
       const by = got.hotkey && takenKeys(except, typeof folder === "string" ? folder.trim() : undefined)[got.hotkey];
@@ -833,7 +846,7 @@ async function start() {
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
       else if (["notifyLaws", "timerSound", "instant"].includes(key)) settings[key] = Boolean(value);
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
-      else if (key === "chatKey") { if (!/^[A-Z]$/.test(value)) return { error: T("Оберіть одну літеру.") }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
+      else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
       else if (["showKey", "powerKey", "lawsKey", "wheelKey", "shotKey", "recordKey"].includes(key)) {
         if (!value && key === "showKey") return;
         const by = value && takenKeys(settings[key])[value];

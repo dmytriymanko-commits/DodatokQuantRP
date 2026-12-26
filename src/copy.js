@@ -3,8 +3,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { PLAIN, interfaceValue } from "../ui/looks.js";
 import { cleanBind } from "./binds.js";
-import { DEFAULTS, LIMITS } from "./config.js";
-import { knownHotkey, opensChat, orderedHotkey } from "./hotkeys.js";
+import { DEFAULTS, LIMITS, PACE } from "./config.js";
+import { isChatKey, knownHotkey, opensChat, orderedHotkey } from "./hotkeys.js";
 import { FLAGS } from "./protocol.js";
 import { minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer } from "./timers.js";
@@ -32,11 +32,12 @@ function settingsOf(raw) {
   const out = {};
   for (const k of MINE) {
     const v = raw?.[k];
-    if (v === undefined) continue;
+    // A copy made before 1.30.0 does not bring the old pauses back.
+    if (v === undefined || (!raw.swift && PACE.includes(k))) continue;
     if (k in LIMITS) out[k] = number(k, v);
     else if (k === "look" || k in PLAIN) { const kept = v === "" ? "" : interfaceValue(k, v); if (kept !== undefined) out[k] = kept; }
     else if (KEYS.includes(k)) { const one = key(v); if (one || k !== "showKey") out[k] = one; }
-    else if (k === "chatKey") { if (typeof v === "string" && /^[A-Z]$/.test(v)) out[k] = v; }
+    else if (k === "chatKey") { if (isChatKey(v)) out[k] = v; }
     else if (k === "timerPlace") { if (TIMER_PLACES.includes(v)) out[k] = v; }
     else if (k === "order" || k === "tiles") out[k] = Array.isArray(v) ? v.filter((x) => typeof x === "string" && /^[a-z]{1,20}$/.test(x)).slice(0, 20) : [];
     else if (typeof v === typeof DEFAULTS[k]) out[k] = v;
