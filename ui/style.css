@@ -330,5 +330,7 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 @media (prefers-reduced-motion: reduce) { .gears path, .break .word span, .dots i, .tape { animation: none; } }
 .menu .confirm { width: 0; min-width: 100%; padding: .3rem .7rem .7rem; } .menu .confirm p { margin: 0 0 .6rem; font-size: .84rem; line-height: 1.35; color: var(--soft); } .menu .confirm .rowed { gap: .4rem; flex-wrap: wrap; } .menu .confirm .btn { flex: 1; padding: .4rem .6rem; font-size: .84rem; white-space: nowrap; }
 
-.support { display: flex; align-items: center; gap: .8rem; flex: none; padding: 4px 4px 4px 14px; border: 0; border-radius: calc(16px * var(--r)); background: none; color: var(--ink); font: 400 1.3rem/1.15 "Poiret One", var(--font); letter-spacing: .02em; text-align: right; cursor: pointer; }
-.support span { max-width: 6.5rem; } .support img { width: 80px; height: 80px; border-radius: 9px; }
+.support { display: flex; align-items: center; gap: .5rem; flex: none; padding: 2px; border: 0; background: none !important; box-shadow: none !important; color: var(--ink); font: 400 .95rem/1.15 "Poiret One", var(--font); letter-spacing: .02em; opacity: .5; cursor: pointer; }
+.support img { width: 38px; height: 38px; border-radius: 5px; transform-origin: 100% 0; transition: transform .2s; }
+.support:is(:hover, :focus-visible) { position: relative; z-index: 3; opacity: 1; } .support:is(:hover, :focus-visible) img { transform: scale(3); }
+@media (prefers-reduced-motion: reduce) { .support img { transition: none; } }
