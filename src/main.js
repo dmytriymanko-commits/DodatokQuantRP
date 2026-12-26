@@ -23,6 +23,7 @@ import { toPng } from "./convert.js";
 import { download } from "./protocol.js";
 import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
+import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
@@ -128,7 +129,7 @@ async function start() {
     if (!user) return base;
     const me = mine();
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -230,6 +231,8 @@ async function start() {
   const renewed = () => { store.save(); resize(); fade(); trayMenu(); hotkeys(true); showTimers(); push(); };
   /** What a key opened, until the person agrees to it, and the last key made here; neither is ever written down. */
   let brought = null, lastKey = null;
+  /** The question the AI is answering now. */
+  let explaining = null;
   async function saveCopy() {
     const who = user?.id, me = user && mine(), { cloud } = me ?? {};
     if (!cloud?.on || cloud.newer || copying || Date.now() - copyFailed < 5 * 60_000) return;
@@ -757,6 +760,24 @@ async function start() {
     },
     async cloudMine() { const { cloud } = mine(); if (!cloud?.newer) return; cloud.base = cloud.newer; delete cloud.newer; store.save(); push(); await saveCopy(); },
     async cloudOff() { const who = user.id, r = await site.api(secretNow(), "copy", "DELETE"); if (r.error) return r; if (user?.id === who) { mine().cloud = null; delete user.copy; store.save(); push(); } },
+    /** Asks what the laws and rules say about something told in a person's own words. The question is kept only on this computer. */
+    async explain(text) {
+      const who = user.id, me = mine(), question = String(text ?? "").trim().slice(0, 1000);
+      if (question.length < 5) return { error: T("Опишіть подію або питання.") };
+      if (explaining) return { error: T("Тлумач ще відповідає на попереднє питання.") };
+      const parts = partsFor(Object.fromEntries(Object.entries(books).filter(([name]) => user.admin || !user.closed?.includes(name)).map(([name, { library }]) => [name, library.data])), question);
+      if (!parts.length) return { error: T("У законах і правилах не знайдено нічого схожого. Опишіть подію іншими словами.") };
+      explaining = { who, question }; push();
+      try {
+        const r = await site.api(secretNow(), "explain", "POST", { question, parts: parts.map(({ title, text }) => ({ title, text })) }, 150_000);
+        if (r.error) return r;
+        const answer = answerOf(r, parts);
+        if (!answer) return { error: T("Тлумач відповів нерозбірливо. Спробуйте ще раз або опишіть інакше.") };
+        me.asked = [{ key: randomUUID(), at: Date.now(), question, ...answer }, ...me.asked ?? []].slice(0, ASKED_MAX); store.save();
+        return { left: Number(r.left) || 0 };
+      } finally { explaining = null; push(); }
+    },
+    explainDrop(id) { const me = mine(); me.asked = (me.asked ?? []).filter((a) => a.key !== id); store.save(); push(); },
     /** Locks the settings, binds and profile with a new key and leaves them on the site. An earlier key stops working. */
     async keyMake() {
       const who = user.id, me = mine(), key = newKey(), r = await site.api(secretNow(), "key", "POST", { id: nameOf(key), data: lock(key, packOf(me, settings)) });
