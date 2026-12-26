@@ -285,7 +285,8 @@ function binderPage() {
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),
     h("div.tabs", tab("", T("Усі")), folders.map((f) => tab(f, f))),
-    shown.length ? h("ul.binds.scroll", shown.map((b, i) => [at.folder && b.group && b.group !== shown[i - 1]?.group && h("li.group", b.group), row(b)])) : h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))));
+    shown.length ? h("ul.binds.scroll", shown.map((b, i) => [at.folder && b.group && b.group !== shown[i - 1]?.group && h("li.group", b.group), row(b)])) : h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
+    h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування"))));
 }
 
 // ---- The same binds as a .protocol file
@@ -810,11 +811,12 @@ function forumTab() {
   return [h("p.hint", T("Кнопка оновлює тексти в усіх користувачів: у тих, хто онлайн, приблизно за хвилину, в інших під час запуску.")),
     line("laws", T("Законодавча база"), T("Сама оновлюється щодня о 00:01.")), line("rules", T("Правила сервера"), T("Самі оновлюються раз на тиждень, у понеділок о 00:01."))];
 }
+/** Whole messages at once, or letter by letter as before. */
+function instantSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Надсилати одразу, без друкування"), onchange: () => call("set", "instant", box.checked) }); box.checked = state.settings.instant; return box; }
 function settingsPage() {
   const s = state.settings, u = state.update;
   const seconds = (v) => T`${(v / 1000).toLocaleString(locale(), { maximumFractionDigits: 2 })} с`;
   const chat = h("select", { onchange: () => ask("set", "chatKey", chat.value) }, [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => h("option", { value: c, selected: c === s.chatKey }, c)));
-  const mode = h("select", { onchange: () => call("set", "mode", mode.value) }, h("option", { value: "type", selected: s.mode === "type" }, T("Друкувати по літерах")), h("option", { value: "paste", selected: s.mode === "paste" }, T("Вставляти через Ctrl+V")));
   const notify = h("input", { type: "checkbox", onchange: () => call("set", "notifyLaws", notify.checked) }); notify.checked = s.notifyLaws;
   const UPDATE = { none: T("Нові версії завантажуються самі."), latest: T("У вас найновіша версія."), loading: T`Завантажую версію ${u.version}.`, ready: T`Версія ${u.version} готова. Вона встановиться сама, коли ви не граєте.`, failed: T("Не вдалося перевірити оновлення. Планшет спробує ще раз."), elevated: T("Dodatok запущено від імені адміністратора, тож оновлення вимкнено. Закрийте його й відкрийте звичайним запуском.") };
   const add = h("button.link", { type: "button", onclick: async () => { add.textContent = T("Перейдіть у вікно гри"); const r = await ask("addGame"); if (r.name) say(T`Додано ${r.name}.`); render(true); } }, T("Додати іншу програму"));
@@ -823,7 +825,7 @@ function settingsPage() {
     row(T("Показати або приховати планшет"), null, capture(s.showKey, s.showKey, (k) => ask("set", "showKey", k), { clear: false, everywhere: true })), row(T("Увімкнути або вимкнути біндер"), T("Діє в грі та коли планшет відкрито."), capture(s.powerKey, s.powerKey, (k) => ask("set", "powerKey", k), { everywhere: true })),
     row(T("Відкрити закони в грі"), T("Окреме вікно поверх гри, лише для читання законів і правил."), capture(s.lawsKey, s.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true })),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
-    row(T("Клавіша чату в грі"), null, chat), row(T("Як вводити текст"), T("Якщо в чаті бракує літер, спробуйте інший спосіб."), mode),
+    row(T("Клавіша чату в грі"), null, chat), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
     row(T("Пауза після відкриття чату"), T("Збільште, якщо зникає початок фрази."), range("openDelay", 50, 1000, 50, seconds)), row(T("Пауза між повідомленнями"), T("Замала пауза схожа на флуд у чаті."), range("lineDelay", 300, 5000, 100, seconds)),
     row(T("Сповіщати Windows про зміни в законах і правилах"), null, notify),
     row(T("Програми гри"), T("Бінди діють лише в цих програмах. Щоб планшет був видно поверх гри, оберіть у її налаштуваннях графіки вікно без рамки."), h("div.field", s.games.map((g) => h("div.rowed", g, h("button.link", { type: "button", onclick: () => call("removeGame", g) }, T("Прибрати")))), add)),
@@ -961,7 +963,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.news[0]?.version], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.running, state.shown, state.failedKeys, state.settings.on, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.news[0]?.version], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");

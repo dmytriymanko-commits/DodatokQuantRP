@@ -21,6 +21,7 @@ import { NEWS, hasFresh, visibleNews } from "./news.js";
 import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf } from "./pictures.js";
 import { toPng } from "./convert.js";
 import { download } from "./protocol.js";
+import { createClip } from "./clip.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
@@ -91,7 +92,7 @@ async function start() {
   }]));
 
   const keyboard = process.platform === "win32"
-    ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard })
+    ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard: createClip(clipboard) })
     : (await import("./nokeys.js")).createKeyboard();
   const watcher = createWatcher();
   const sender = createSender({ keyboard, sleep, onState: ({ problem, left }) => { if (left) watcher.chatLeftOpen(Date.now()); if (problem) { note(problem, "error"); sys("bind", problem); } push(); } });
@@ -647,14 +648,13 @@ async function start() {
     },
     set(key, value) {
       if (key in LIMITS) { const [min, max] = LIMITS[key]; if (!Number.isFinite(value)) return; settings[key] = Math.min(max, Math.max(min, value)); }
-      else if (key === "mode") settings.mode = value === "paste" ? "paste" : "type";
       else if (key === "look" || key in PLAIN) {
         const kept = interfaceValue(key, value);
         if (kept === undefined) return;
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings.order = value; }
-      else if (key === "notifyLaws" || key === "timerSound") settings[key] = Boolean(value);
+      else if (["notifyLaws", "timerSound", "instant"].includes(key)) settings[key] = Boolean(value);
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!/^[A-Z]$/.test(value)) return { error: T("Оберіть одну літеру.") }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
       else if (["showKey", "powerKey", "lawsKey", "wheelKey"].includes(key)) {

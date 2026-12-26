@@ -16,7 +16,7 @@ export function createSender({ keyboard, sleep, onState = () => {} }) {
       keyboard.press(settings.chatKey);
       await sleep(settings.openDelay);
       if (!keyboard.inGame()) return T("Гра вже не на екрані, тож біндер зупинився.");
-      await keyboard.write(step.say, settings.mode);
+      await keyboard.write(step.say, settings.instant);
       await sleep(60);
       if (!job.bind.enter) {
         for (let i = 0; i < (step.back ?? 0); i++) { keyboard.press("Left"); if (i % 4 === 3) await sleep(8); }

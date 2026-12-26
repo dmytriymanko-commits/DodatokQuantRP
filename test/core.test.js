@@ -150,7 +150,7 @@ function rig(over = {}) {
   } });
   return { log, sender, clock: () => clock };
 }
-const set = { chatKey: "T", openDelay: 100, lineDelay: 1000, mode: "type" };
+const set = { chatKey: "T", openDelay: 100, lineDelay: 1000, instant: true };
 const bind = (id, text, enter = true) => ({ id, text, enter });
 test("opens the chat, types and sends every line", async () => {
   const r = rig(); await r.sender.send(bind("1", "раз\nдва"), {}, set);

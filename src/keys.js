@@ -85,6 +85,24 @@ export function createKeyboard({ games, clipboard }) {
     if (game?.hwnd !== f.hwnd) game = { ...f, elevated: elevated(f.pid) };
     return true;
   };
+  let owned, lent, returning;
+  function giveBack() {
+    clearTimeout(returning);
+    // Whatever was copied in the meantime stays.
+    try { if (owned && clipboard.readText() === lent) owned(); } catch (e) { console.error(e); }
+    owned = null;
+  }
+  /** Puts the text into the clipboard. False when something there would be lost or another program holds it. */
+  function lend(text) {
+    clearTimeout(returning);
+    if (owned && clipboard.readText() !== lent) owned = null;
+    owned ??= clipboard.keep();
+    if (!owned) return false;
+    clipboard.writeText(text); lent = text;
+    if (clipboard.readText() === text) return true;
+    owned = null;
+    return false;
+  }
   return {
     inGame, elevated: self,
     frontName: () => front().name ?? "",
@@ -109,14 +127,13 @@ export function createKeyboard({ games, clipboard }) {
       const left = held();
       if (left.length) send(left.map(([vk, ext]) => ({ vk, scan: MapVirtualKeyW(vk, 0), flags: UP | ext })));
     },
-    async write(text, mode) {
-      if (mode === "paste") {
-        const before = clipboard.readText();
-        clipboard.writeText(text);
+    /** At once through the clipboard, which gets back what the person had there, or letter by letter. */
+    async write(text, instant) {
+      if (instant && lend(text)) {
         send([event("Ctrl"), event("V")]); send([event("V", true), event("Ctrl", true)]);
-        await sleep(150);
-        clipboard.writeText(before);
-        return;
+        // A slow game reads the clipboard late: given back too early, it would send the person's own copy into the chat.
+        returning = setTimeout(giveBack, 1500);
+        return void await sleep(150);
       }
       for (let i = 0; i < text.length; i++) {
         const scan = text.charCodeAt(i);

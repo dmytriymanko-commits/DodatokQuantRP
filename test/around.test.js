@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createClip } from "../src/clip.js";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -191,6 +192,13 @@ test("the copy brings everything back, and nothing senseless comes with it", () 
   assert.deepEqual([other.binds.map((b) => [b.title, b.hotkey]), other.profile, other.notes, other.stars, other.timers.map((t) => t.hotkey), there.look, there.text], [[["А", ""], ["Моє фото", "F5"]], me.profile, me.notes, me.stars, ["F7"], "day", 1.2]);
   takeCopy(other, there, { ...copy, settings: { ...copy.settings, chatKey: ["T"] } }); assert.equal(typeof there.chatKey, "string");
   const before = structuredClone(there); for (const bad of [null, {}, { v: 2, binds: [] }, { v: 1 }]) assert.equal(takeCopy(other, there, bad), false); assert.deepEqual(there, before);
-  takeCopy(other, there, { v: 1, binds: [{ text: "" }, 5, { text: "ок", hotkey: "Nope" }], settings: { size: 99, look: "x", wall: "url(x)", showKey: "", order: [1, "laws"], own: { day: { wall: "red" } }, saved: [{ name: "a", look: "zzz" }], mode: "?" }, timers: [{ seconds: -1 }], stars: [{ book: "__proto__" }] });
-  assert.deepEqual([other.binds.filter((b) => !b.image).map((b) => [b.text, b.hotkey]), there.size, there.look, there.wall, there.showKey, there.order, there.own.day.wall, there.saved, there.mode, other.timers, other.stars], [[["ок", ""]], 1.4, "day", "", before.showKey, ["laws"], "", [], "type", [], []]);
+  takeCopy(other, there, { v: 1, binds: [{ text: "" }, 5, { text: "ок", hotkey: "Nope" }], settings: { size: 99, look: "x", wall: "url(x)", showKey: "", order: [1, "laws"], own: { day: { wall: "red" } }, saved: [{ name: "a", look: "zzz" }], instant: "?" }, timers: [{ seconds: -1 }], stars: [{ book: "__proto__" }] });
+  assert.deepEqual([other.binds.filter((b) => !b.image).map((b) => [b.text, b.hotkey]), there.size, there.look, there.wall, there.showKey, there.order, there.own.day.wall, there.saved, there.instant, other.timers, other.stars], [[["ок", ""]], 1.4, "day", "", before.showKey, ["laws"], "", [], true, [], []]);
+});
+test("the clipboard goes back as it was, and copied files are left alone", () => {
+  let now = { text: "моє", html: "<b>моє</b>" };
+  const fake = { availableFormats: () => Object.keys(now), readText: () => now.text ?? "", readHTML: () => now.html ?? "", readRTF: () => "", readImage: () => ({ isEmpty: () => true }), writeText: (text) => { now = { text }; }, write: (all) => { now = all; }, clear: () => { now = {}; } };
+  const clip = createClip(fake);
+  for (const was of [{ text: "моє", html: "<b>моє</b>" }, {}]) { now = was; const back = clip.keep(); clip.writeText("бінд"); back(); assert.deepEqual(now, was); }
+  now = { files: 1 }; assert.equal(clip.keep(), null);
 });
