@@ -21,6 +21,8 @@ for (let i = 1; i <= 24; i++) KEYS[`F${i}`] = [`F${i}`, 0x6f + i];
 export const VIRTUAL = new Map([...Object.values(KEYS), ["Escape", 0x1b]]);
 const MODIFIERS = ["Ctrl", "Alt", "Shift"];
 const isModifier = (k) => MODIFIERS.includes(k);
+/** The right Alt of many layouts comes with a Ctrl, so Windows does not see Alt+1 in it, and the program answers itself. */
+export const byAltGr = (hotkey, down) => down.has("Ctrl") && down.has("Alt") && /^Alt\+/.test(hotkey);
 export const partsOf = (hotkey) => hotkey ? hotkey.split(/\+(?=.)/) : [];
 
 /** Windows itself can keep these from the game: a key nobody types with, or one pressed with Ctrl or Alt. All others the program watches for. */
@@ -34,6 +36,8 @@ export function isGlobal(hotkey) {
 export function hotkeyFrom(codes, everywhere = false) {
   if (!Array.isArray(codes) || !codes.length) return {};
   if (codes.some((c) => /^Meta/.test(c))) return { error: T("Клавіша Windows зайнята системою.") };
+  // On many layouts the right Alt is AltGr, and Windows adds a left Ctrl of its own to it.
+  if (codes.includes("AltRight")) codes = codes.filter((c) => c !== "ControlLeft");
   const names = [...new Set(codes.map((c) => Object.hasOwn(KEYS, c) ? KEYS[c][0] : ""))];
   if (names.includes("")) return { error: T("Цю кнопку планшет не розпізнає. Оберіть іншу.") };
   if (names.length > 2) return { error: T("Оберіть одну кнопку або дві разом.") };
@@ -84,7 +88,9 @@ export function createWatcher() {
         for (const k of parts) waiting.delete(k);
         return hotkey;
       }
-      for (const k of pressed) if (able.includes(k)) { if (!groups.some(([, p]) => p.includes(k))) return k; waiting.set(k, true); }
+      // Alt alone is not Alt+Tab: a modifier counts only when it is let go with nothing pressed meanwhile.
+      if (pressed.length) for (const k of waiting.keys()) if (isModifier(k)) waiting.delete(k);
+      for (const k of pressed) if (able.includes(k)) { if (!isModifier(k) && !groups.some(([, p]) => p.includes(k))) return k; if (!isModifier(k) || pressed.length === 1) waiting.set(k, true); }
       for (const k of released) if (waiting.delete(k)) return k;
       return "";
     },

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STARTER, choicesOf, choose, cleanBind, fill, missing, ownFolders, withoutRank, steps } from "../src/binds.js";
-import { createWatcher, hotkeyFrom, isGlobal, knownHotkey } from "../src/hotkeys.js";
+import { byAltGr, createWatcher, hotkeyFrom, isGlobal, knownHotkey } from "../src/hotkeys.js";
 import { addBinds, fileName, fromFile, readBinds, toFile } from "../src/bindfile.js";
 import { download, publicLink, theirHotkey } from "../src/protocol.js";
 import { hasFresh, visibleNews } from "../src/news.js";
@@ -312,4 +312,14 @@ test("only a bind that was sent whole asks for a picture of the screen", async (
 test("an odd last tile of the home page takes the whole row", () => {
   const tile = () => ({ style: {}, full: false, classList: { toggle(_, on) { this.on = on; } } }), of = (n) => { const all = Array.from({ length: n }, tile); stand(all); return all.map((x) => [x.style.order, x.classList.on]); };
   assert.deepEqual([of(3), of(2), of(0)], [[[1, false], [2, false], [3, true]], [[1, false], [2, false]], []]);
+});
+
+test("binds on Alt and on digits: the right Alt too, and Alt+Tab sends nothing", () => {
+  assert.equal(hotkeyFrom(["ControlLeft", "AltRight", "Digit1"]).hotkey, "Alt+1"); assert.equal(hotkeyFrom(["ControlLeft", "AltRight"]).hotkey, "Alt"); assert.equal(hotkeyFrom(["Digit1"]).hotkey, "1"); assert.equal(hotkeyFrom(["AltLeft"]).hotkey, "Alt");
+  const go = (keys, ...steps) => { const w = createWatcher(); let now = 0; w.step(new Set(), keys, { chatKey: "T", now }); return steps.map((s) => w.step(new Set(s.split(" ").filter(Boolean)), keys, { chatKey: "T", now: now += 20 })); };
+  assert.deepEqual(go(["Alt", "1"], "Alt", "", "1", ""), ["", "Alt", "1", ""]);
+  assert.deepEqual(go(["Alt"], "Alt", "Alt Tab", "Alt", ""), ["", "", "", ""]);
+  assert.deepEqual(go(["Alt"], "W", "W Alt", "W"), ["", "", "Alt"], "while the player walks");
+  assert.deepEqual(go(["Alt+1", "1"], "Ctrl Alt", "Ctrl Alt 1", ""), ["", "Alt+1", ""]);
+  assert.equal(byAltGr("Alt+1", new Set(["Ctrl", "Alt", "1"])), true); assert.equal(byAltGr("Alt+1", new Set(["Alt", "1"])), false); assert.equal(byAltGr("1", new Set(["Ctrl", "Alt", "1"])), false);
 });

@@ -13,7 +13,7 @@ import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
-import { createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
+import { byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
@@ -385,9 +385,9 @@ async function start() {
   }
   let choosing = false;
   function watchKeys() {
-    if (!inGame || (!watched.size && !schedule.size)) return;
-    const hotkey = watcher.step(keyboard.down(), Object.keys(actions), { chatKey: settings.chatKey, sending: Boolean(sender.running()), now: Date.now() });
-    if (watched.has(hotkey)) actions[hotkey]?.();
+    if (!inGame || (!watched.size && !schedule.size && !Object.keys(actions).some((k) => k.startsWith("Alt+")))) return;
+    const down = keyboard.down(), hotkey = watcher.step(down, Object.keys(actions), { chatKey: settings.chatKey, sending: Boolean(sender.running()), now: Date.now() });
+    if (watched.has(hotkey) || byAltGr(hotkey, down)) actions[hotkey]?.();
   }
   /** `folder`: the set a bind is in; without it every bind that works now holds its key. `null`: no bind counts, only the program and the timers. */
   function takenKeys(except, folder) {

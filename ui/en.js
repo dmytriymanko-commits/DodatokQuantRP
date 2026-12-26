@@ -1,6 +1,9 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Бінди на Alt і на цифри": "Binds on Alt and on digits",
+  "Бінд можна поставити на Alt, на цифру або на Alt разом із цифрою, працює і правий Alt. Alt+Tab більше не надсилає бінд, що стоїть на Alt. А набори з файлів і «Магазину» зберігають такі клавіші.": "A bind can stand on Alt, on a digit, or on Alt with a digit, and the right Alt works too. Alt+Tab no longer sends a bind that stands on Alt. Sets from files and the Shop keep such keys.",
+  "Натисніть кнопку або дві разом, можна Alt і цифри": "Press one key or two together, Alt and digits work too",
   "Правила за категоріями": "Rules by category",
   "«Правила сервера» тепер відкриваються списком категорій. Натисніть на категорію, і під нею з'являться її правила, натисніть ще раз, і вони сховаються.": "“Server rules” now opens as a list of categories. Press a category and its rules appear under it, press again and they hide.",
   "Відповідь розробника не загубиться": "The developer's answer will not get lost",
