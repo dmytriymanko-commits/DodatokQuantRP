@@ -292,3 +292,4 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: calc(12px * var(--r)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .go > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .go small { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: .84rem; }
 .latest { column-span: all; display: block; width: 100%; padding: 10px 16px; border: 0; border-radius: calc(18px * var(--r)); background: none; color: var(--soft); font: inherit; text-align: left; cursor: pointer; } .latest strong { margin-right: .6rem; color: var(--ink); }
+.move-key { flex: 1; font-size: 1.15rem; letter-spacing: .04em; user-select: text; }

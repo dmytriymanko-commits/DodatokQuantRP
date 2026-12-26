@@ -821,7 +821,7 @@ function settingsPage() {
   const UPDATE = { none: T("Нові версії завантажуються самі."), latest: T("У вас найновіша версія."), loading: T`Завантажую версію ${u.version}.`, ready: T`Версія ${u.version} готова. Вона встановиться сама, коли ви не граєте.`, failed: T("Не вдалося перевірити оновлення. Планшет спробує ще раз."), elevated: T("Dodatok запущено від імені адміністратора, тож оновлення вимкнено. Закрийте його й відкрийте звичайним запуском.") };
   const add = h("button.link", { type: "button", onclick: async () => { add.textContent = T("Перейдіть у вікно гри"); const r = await ask("addGame"); if (r.name) say(T`Додано ${r.name}.`); render(true); } }, T("Додати іншу програму"));
   const tab = (id, name) => h("button", { type: "button", "aria-pressed": String(at.tab === id), onclick: () => { at.tab = id; render(true); } }, name);
-  return h("section.page", h("div.head", h("h1", T("Налаштування"))), h("div.tabs", tab("interface", T("Інтерфейс")), tab("game", T("Клавіші та гра")), tab("cloud", T("Копія в хмарі")), state.user.admin && tab("forum", T("Оновлення з форуму"))), h("div.form.scroll", at.tab === "interface" ? interfaceTab() : at.tab === "cloud" ? cloudTab() : at.tab === "forum" && state.user.admin ? forumTab() : [
+  return h("section.page", h("div.head", h("h1", T("Налаштування"))), h("div.tabs", tab("interface", T("Інтерфейс")), tab("game", T("Клавіші та гра")), tab("cloud", T("Копія в хмарі")), tab("move", T("Перенесення за ключем")), state.user.admin && tab("forum", T("Оновлення з форуму"))), h("div.form.scroll", at.tab === "interface" ? interfaceTab() : at.tab === "cloud" ? cloudTab() : at.tab === "move" ? moveTab() : at.tab === "forum" && state.user.admin ? forumTab() : [
     row(T("Показати або приховати планшет"), null, capture(s.showKey, s.showKey, (k) => ask("set", "showKey", k), { clear: false, everywhere: true })), row(T("Увімкнути або вимкнути біндер"), T("Діє в грі та коли планшет відкрито."), capture(s.powerKey, s.powerKey, (k) => ask("set", "powerKey", k), { everywhere: true })),
     row(T("Відкрити закони в грі"), T("Окреме вікно поверх гри, лише для читання законів і правил."), capture(s.lawsKey, s.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true })),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
@@ -916,6 +916,43 @@ function cloudTab() {
         : row(T("Копія в хмарі"), c.problem || (c.at ? T`Збережено ${when.format(c.at)}. Зміни зберігаються самі.` : T("Зберігаю першу копію.")), c.at ? sure(T("Відновити з хмари"), T("Замінити те, що тут?"), async () => { if (await ask("cloudTake")) say(T("Ваші бінди, нотатки й налаштування відновлено.")); state = await call("state"); sideKey = null; render(true); }) : null),
     c?.on && row(T("Вимкнути копію"), T("Копія на сайті видалиться. На комп'ютері все лишиться."), sure(T("Вимкнути й видалити"), T("Точно видалити?"), async () => { if (await ask("cloudOff")) say(T("Копію в хмарі видалено.")); state = await call("state"); render(true); }, "btn.danger")),
     h("p.hint", T("Отримати копію можна лише з вашого облікового запису. У Dodatok її не бачить ніхто інший, навіть адміністратор. Вона лежить у базі сайту незашифрованою, тож паролів туди не пишіть.")),
+  ].filter(Boolean);
+}
+
+// ---- Settings, binds and profile by a key
+let madeKey = null;
+function moveTab() {
+  if (at.brought) return broughtPart(at.brought);
+  const m = state.move, input = h("input", { autocomplete: "off", spellcheck: "false", maxlength: "60", placeholder: "XXXXX-XXXXX-XXXXX-XXXXX", "aria-label": T("Ключ") }), go = h("button.btn", T("Відкрити"));
+  const again = async (what) => { state = await call("state"); if (what) say(what); sideKey = null; render(true); };
+  const make = async () => { const r = await ask("keyMake"); if (r) { madeKey = { key: r.key, who: state.user.id }; await again(); } };
+  const made = m.until && madeKey?.who === state.user.id && madeKey.key;
+  return [
+    h("p.hint", T("Ключ переносить налаштування, бінди та профіль на інший комп'ютер або до друга. Зображення з біндів, нотатки й таймери не переносяться.")),
+    row(T("Експорт"), m.until ? T`Ключ діє до ${when.format(m.until)}. Новий ключ замінить його.` : T("Збереже теперішні дані й дасть ключ. Він діє 30 днів."), m.until ? sure(T("Створити новий ключ"), T("Старий перестане діяти. Створити?"), make) : h("button.btn", { type: "button", onclick: async (e) => { e.target.disabled = true; await make(); e.target.disabled = false; } }, T("Створити ключ"))),
+    made && h("div.alert", h("strong.move-key", made), h("button.btn", { type: "button", onclick: async () => { if (await ask("keyCopy")) say(T("Ключ скопійовано.")); } }, T("Скопіювати"))),
+    made && h("p.hint.warn", T("Збережіть ключ зараз: після закриття програми його вже не показати. Хто має ключ, той бачить ваші бінди та профіль.")),
+    m.until > 0 && row(T("Видалити ключ"), T("Дані за ним зникнуть із сайту. На комп'ютерах усе лишиться."), sure(T("Видалити"), T("Точно видалити?"), async () => { if (await ask("keyDrop")) { madeKey = null; await again(T("Ключ видалено.")); } }, "btn.danger")),
+    row(T("Імпорт"), T("Спершу ви побачите, що всередині. Без вашої згоди нічого не зміниться."), h("form.rowed", { onsubmit: async (e) => {
+      e.preventDefault(); go.disabled = true; const r = await ask("keyOpen", input.value); go.disabled = false;
+      if (r?.offer) { at.brought = { ...r.offer, binds: true, settings: true, profile: r.offer.own }; render(true); }
+    } }, input, go)),
+    m.back && row(T("Повернути, як було"), T("Поверне бінди, профіль і налаштування, які були до останнього імпорту."), sure(T("Повернути"), T("Замінити те, що тут?"), async () => { if (await ask("keyBack")) await again(T("Повернуто, як було.")); })),
+    h("p.hint", T("Дані на сайті зашифровано вашим ключем. Сайт самого ключа не знає, тож відновити його не можна.")),
+  ].filter(Boolean);
+}
+function broughtPart(o) {
+  const back = () => { at.brought = null; render(true); };
+  const go = h("button.btn", { type: "button", onclick: async () => {
+    if (!o.binds && !o.profile && !o.settings) return say(T("Позначте, що перенести."), "error");
+    go.disabled = true; const done = await ask("keyTake", { binds: o.binds, profile: o.profile, settings: o.settings });
+    at.brought = null; state = await call("state"); sideKey = null; if (done) say(T("Готово. Якщо передумаєте, натисніть «Повернути» на цій сторінці.")); render(true);
+  } }, T("Замінити мої дані"));
+  return [
+    h("div.rowed", h("button.tool", { type: "button", onclick: back, title: T("Назад"), "aria-label": T("Назад") }, icon("back")), h("strong", o.own ? T`Ваші дані від ${when.format(o.at)}` : T`Дані від ${o.name}, ${when.format(o.at)}`)),
+    h("div.consents", consent(o, "binds", T`Бінди: ${o.items.length}. Замінять теперішні, крім біндів із зображеннями.`), consent(o, "profile", T("Профіль: ім'я та номер жетона")), consent(o, "settings", T("Налаштування й вигляд"))),
+    !o.own && h("p.hint.warn", T("Це дані іншої людини. Беріть їх лише в того, кому довіряєте.")), strangeHint(o.items), h("div.rowed", go),
+    h("ul.binds.whole", o.items.map((b) => h("li.bind", h("h2", b.title || T("Без назви")), strangeLines(b), h("div.foot", strangeKeys(b), b.folder && h("span.hint", b.folder))))),
   ].filter(Boolean);
 }
 

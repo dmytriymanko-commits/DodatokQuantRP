@@ -23,6 +23,7 @@ import { safeKey } from "../ui/keys.js";
 import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
 import { copyOf, takeCopy } from "../src/copy.js";
+import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "../src/move.js";
 import { messagesOf } from "../src/lawchat.js";
 import { createTimers } from "../src/timers.js";
 import { DEFAULTS } from "../src/config.js";
@@ -207,4 +208,20 @@ test("the interface of the owner is the first one people see, and nobody loses t
   const seen = (s) => { const { look, corners, text } = settingsFrom(s); return [look, corners, text]; }, first = ["pine", "soft", 0.95];
   assert.deepEqual([seen(), seen({ look: "", corners: "", text: 1 })], [first, first]);
   assert.deepEqual([seen({ look: "day", corners: "", text: 1 }), seen({ look: "", corners: "", text: 1.2 })], [["day", "", 1], ["", "", 1.2]]);
+});
+
+test("a key carries settings, binds and profile, and only the right key opens them", () => {
+  const key = newKey(), all = { binds: true, profile: true, settings: true }; assert.match(key, /^(?:[0-9A-HJKMNP-TV-Z]{5}-?){4}$/); assert.notEqual(newKey(), key);
+  assert.equal(readKey(` ${key.toLowerCase().replaceAll("-", " ")} `), readKey(key)); assert.equal(nameOf(readKey(key)), nameOf(key)); assert.match(nameOf(key), /^[\w-]{43}$/);
+  for (const bad of ["", null, key.slice(1), `${key}A`, "U".repeat(20)]) assert.equal(readKey(bad), "");
+  const me = { binds: [{ id: "1", title: "А", folder: "", text: "/me привіт", hotkey: "F5", enter: true }], profile: { name: "І", badge: "7" }, notes: [{ id: "n", text: "таємне", at: 1 }] }, pack = packOf(me, { ...DEFAULTS, showKey: "F8", look: "day" });
+  assert.ok(!JSON.stringify(pack).includes("таємне"));
+  const locked = lock(key, pack); assert.deepEqual(unlock(key, locked), JSON.parse(JSON.stringify(pack))); assert.equal(unlock(newKey(), locked), null); assert.equal(unlock(key, `${locked.slice(0, 50)}${locked[50] === "A" ? "B" : "A"}${locked.slice(51)}`), null); assert.equal(unlock(key, undefined), null);
+  const make = () => [{ binds: [{ id: "8", title: "Б", text: "б", hotkey: "" }, { id: "9", title: "Фото", image: "y", hotkey: "" }], profile: { name: "Ц", badge: "1" }, notes: [{ id: "m", text: "моє", at: 2 }] }, { ...DEFAULTS }];
+  const [own, there] = make(), before = packOf(own, there); assert.equal(takePack(own, there, unlock(key, locked), all), true);
+  assert.deepEqual([own.binds.map((b) => [b.title, b.hotkey]), own.profile.name, own.notes[0].text, there.look, there.showKey], [[["А", "F5"], ["Фото", ""]], "І", "моє", "day", "F8"]);
+  takePack(own, there, before, all); assert.deepEqual([own.binds.map((b) => b.title), own.profile.name, there.look, there.showKey], [["Б", "Фото"], "Ц", DEFAULTS.look, DEFAULTS.showKey]);
+  const [friend, theirs] = make(); takePack(friend, theirs, { ...pack, binds: [{ text: "x", hotkey: "W" }, { text: "y", hotkey: "F6" }] }, { binds: true, settings: true }, false);
+  assert.deepEqual([friend.binds.map((b) => b.hotkey), friend.profile.name, theirs.look, theirs.showKey], [["", "F6", ""], "Ц", "day", DEFAULTS.showKey]);
+  assert.equal(takePack(friend, theirs, { v: 2, binds: [] }, all), false);
 });
