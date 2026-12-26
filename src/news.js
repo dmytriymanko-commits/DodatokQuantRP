@@ -1,6 +1,7 @@
 // What changed in the program, the newest first. Every version gets at least one entry; the first one always
 // belongs to the version in package.json, and each has its English in ui/en.js (test/around.test.js checks this).
 export const NEWS = [
+  { version: "1.26.6", at: "2026-12-27", title: "Напис і під час перерви", text: "«Підтримай автора» вгорі видно й тоді, коли триває технічна перерва." },
   { version: "1.26.5", at: "2026-12-27", title: "Один шрифт усюди", text: "«Підтримай автора» вгорі пишеться тим шрифтом, який ви обрали в «Інтерфейсі». З великим текстом верхні кнопки більше не виходять за край." },
   { version: "1.26.4", at: "2026-12-27", title: "Читабельніший напис", text: "«Підтримай автора» вгорі написано іншим, чіткішим шрифтом." },
   { version: "1.26.3", at: "2026-12-27", title: "«Підтримай автора» вгорі", text: "Напис тепер стоїть угорі, біля стану гри. QR-код з'являється, коли наводите на напис курсор, а натискання відкриває сторінку." },
