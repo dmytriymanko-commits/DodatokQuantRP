@@ -56,7 +56,7 @@ const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", y
 const when = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new.svg")).text(), "text/html").querySelector("svg");
 
-const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("Тлумач"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
+const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
 const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], code: null };
@@ -995,11 +995,11 @@ function cloudTab() {
 // ---- The interpreter of laws and rules
 const VERDICTS = { right: T("Правильно, це дозволено"), wrong: T("Неправильно, це порушення"), depends: T("Залежить від обставин"), info: T("Пояснення"), unknown: T("У текстах немає відповіді") };
 function explainPage() {
-  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Чи мав він право?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю закони, це до хвилини") : T("Розтлумачити"));
+  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Чи мав він право?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю закони, це до хвилини") : T("Запитати адвоката"));
   text.value = busy ? state.explaining : at.event; text.readOnly = busy;
   text.addEventListener("input", () => { at.event = text.value; });
   const article = (a) => h("li", h("button.go", { type: "button", title: T("Відкрити в законах"), onclick: () => { at.goto = a.text; follow(`${a.book}:${a.id}`); } }, h("small", a.title), h("span", a.text)));
-  return h("section.page", h("div.head", h("h1", T("Тлумач законів і правил"))), h("div.scroll.explain",
+  return h("section.page", h("div.head", h("h1", T("«Адвокат Бігль»"))), h("div.scroll.explain",
     h("form.form", { onsubmit: async (e) => {
       e.preventDefault(); if (busy) return; const asked = text.value, r = await ask("explain", asked);
       if (r) { if (at.event === asked) at.event = ""; say(T`Готово. На сьогодні лишилося питань: ${r.left}.`); }
@@ -1058,7 +1058,7 @@ function homePage() {
       : none(L.busy ? T("Перевіряю форум") : L.checkedAt ? T`Змін немає. Звірено ${when.format(L.checkedAt)}` : T("Ще не звірено"));
   };
   const INSIDE = {
-    explain: () => state.asked.length ? h("ul", state.asked.slice(0, 3).map((a) => line(a.question.slice(0, 80), () => open("explain"), h("small", a.short.slice(0, 120))))) : none(T("Опишіть подію своїми словами, і тлумач пояснить її за законами й правилами.")),
+    explain: () => state.asked.length ? h("ul", state.asked.slice(0, 3).map((a) => line(a.question.slice(0, 80), () => open("explain"), h("small", a.short.slice(0, 120))))) : none(T("Опишіть подію своїми словами, і «Адвокат Бігль» пояснить її за законами й правилами.")),
     laws: () => shelfOf("laws"), rules: () => shelfOf("rules"),
     binder: () => none(state.binds.length ? T`У вас ${plural(state.binds.length, T("бінд"), T("бінди"), T("біндів"))}` : T("Біндів ще немає")),
     timers: () => state.timers.length ? h("ul", [...state.timers].sort((a, b) => Boolean(b.end) - Boolean(a.end)).slice(0, 4).map((t) => h("li.clocked", h("span", t.title), t.end ? countdown(t.end) : h("strong.count-down", lasts(t.seconds)),

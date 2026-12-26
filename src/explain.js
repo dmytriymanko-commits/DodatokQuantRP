@@ -1,4 +1,4 @@
-// "Тлумач": a person tells in their own words what happened. The articles that may fit are found here, in the library of this computer;
+// "Адвокат Бігль": a person tells in their own words what happened. The articles that may fit are found here, in the library of this computer;
 // the site gives them to the AI together with the question, and the answer names them by number. Their text is always shown from the library.
 
 /** As much as the site takes for one question. */
