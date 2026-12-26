@@ -40,7 +40,7 @@ import { PLAIN, interfaceValue, keepInterface, useInterface, wear } from "../ui/
 
 const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 };
 const setFiles = (...extensions) => [{ name: T("Профіль біндів"), extensions }];
-const LORE_AGAIN = 60 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000;
+const LORE_AGAIN = 60 * 60_000, LORE_LOOK = 10 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000;
 // Only for the tests: an installed program takes no orders from its surroundings.
 const testing = app.isPackaged ? {} : process.env;
 if (testing.BINDER_DATA) app.setPath("userData", testing.BINDER_DATA);
@@ -99,7 +99,7 @@ async function start() {
 
   // The ready answers about both books, written on the site.
   const lore = openStore(join(app.getPath("userData"), "lore.json"), () => ({ at: 0, cards: [] }));
-  const loreNow = { asked: 0, learning: false, next: 0, done: 0, total: 0 };
+  const loreNow = { asked: 0, learning: false, again: false, next: 0, done: 0, total: 0 };
 
   const keyboard = process.platform === "win32"
     ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard: createClip(clipboard, ClipboardItem) })
@@ -407,14 +407,14 @@ async function start() {
   /** The administrator asked everybody to read this book, and this computer has not done it yet. */
   const asked = (name) => { const at = user?.refresh?.[name]; return at && at !== books[name].library.data.asked ? at : 0; };
   /** The laws once a day, the rules once a week; when the forum did not open, again in half an hour. */
-  const booksOnTime = () => { for (const [name, b] of Object.entries(books)) {
+  const booksOnTime = () => { if (user?.admin) for (const [name, b] of Object.entries(books)) {
     const at = asked(name), due = (name === "rules" ? Laws.isWeekDue : Laws.isDue)(b.library.data.checkedAt);
     if ((at && at !== b.tried) || ((at || due) && Date.now() - b.lastTry > BOOK_AGAIN)) checkBook(name);
   } };
   /** The books are read one after another, so the forum gets one page at a time. */
   function checkBook(name, withPerson = false) {
     const book = Object.hasOwn(books, name) && books[name];
-    if (!book || book.state.busy || !user) return;
+    if (!book || book.state.busy || !user?.admin) return;
     book.lastTry = Date.now(); book.tried = user.refresh?.[name];
     Object.assign(book.state, { busy: true, problem: "", done: 0, total: 0 }); push();
     reading = reading.then(() => readBook(name, book, withPerson)).catch((e) => console.error("book:", e));
@@ -437,6 +437,8 @@ async function start() {
       sys("forum", `${called}: тем ${ids.length}, змін ${news.length}${missed ? `, не прочитано ${missed}` : ""}`);
     } catch (e) { console.error(`${name}:`, e.message); state.problem = e instanceof NeedsPerson ? "person" : "offline"; sys("forumFailed", `${called}: ${state.problem === "person" ? "форум просить підтвердити, що це людина" : e.message}`); }
     library.save(); state.busy = false; fillBooks(); push();
+    // What is new goes on to everybody at once.
+    loreNow.again = true; loreNow.next = 0;
     if (news.length) announce(name, news);
   }
   function announce(name, news) {
@@ -454,32 +456,38 @@ async function start() {
   // ---- The ready knowledge about laws and rules
   /** The books this person may open. */
   const openBooks = () => Object.fromEntries(Object.entries(books).filter(([name]) => user.admin || !user.closed?.includes(name)).map(([name, { library }]) => [name, library.data]));
-  /** Takes the newest ready answers from the site, at the start and then once an hour. */
+  /** Takes the books and the newest ready answers from the site, at the start and then every ten minutes. */
   async function loreOnTime() {
     if (!user) return;
     if (user.admin) teachLore().catch((e) => console.error("lore:", e));
-    if (Date.now() - loreNow.asked < LORE_AGAIN) return;
+    if (Date.now() - loreNow.asked < LORE_LOOK) return;
     loreNow.asked = Date.now(); await takeLore();
   }
   async function takeLore() {
     const r = await site.api(secretNow(), `lore?at=${lore.data.texts ? lore.data.at : 0}`);
-    // Without the site, again in five minutes.
-    if (r.error) { loreNow.asked = Date.now() - LORE_AGAIN + 5 * 60_000; return; }
-    if (!Array.isArray(r.cards)) return;
-    Object.assign(lore.data, { at: Number(r.at) || 0, cards: tidyCards(r.cards), texts: Array.isArray(r.texts) ? r.texts : [] }); lore.save(); fillBooks(); push();
+    if (r.error) return;
+    Object.assign(lore.data, { whole: r.whole === true, read: r.read ?? {} });
+    if (Array.isArray(r.cards)) Object.assign(lore.data, { at: Number(r.at) || 0, cards: tidyCards(r.cards), texts: Array.isArray(r.texts) ? r.texts : [] }); lore.save(); fillBooks(); push();
   }
-  /** Where the forum has not let this computer in yet, the books come from the site. */
+  /** Only the administrator's Dodatok reads the forum. Everybody else gets the books from the site, with the same marks for what has changed. */
   function fillBooks() {
-    for (const [name, { state, library }] of Object.entries(books)) if (!state.busy && Laws.lend(library.data, topicsOf(lore.data.texts, name))) library.save();
+    for (const [name, { state, library }] of Object.entries(books)) {
+      const { data } = library, at = Number(lore.data.read?.[name]) || 0, topics = topicsOf(lore.data.texts, name);
+      if (state.busy) continue;
+      if (user?.admin || !lore.data.whole || !at || !topics.length) { if (Laws.lend(data, topics)) library.save(); continue; }
+      if (data.site === lore.data.at && data.checkedAt === at) continue;
+      const news = Laws.sync(data, topics, at); data.site = lore.data.at; library.save();
+      if (news.length) announce(name, news);
+    }
   }
   /** The administrator's Dodatok gives the site what is new in the books, one piece at a time, so that the AI writes ready answers. */
   async function teachLore() {
     if (loreNow.learning || Date.now() < loreNow.next || Object.values(books).some((b) => b.state.busy || !b.library.data.checkedAt)) return;
-    loreNow.learning = true; loreNow.next = Date.now() + LORE_AGAIN;
+    loreNow.learning = true; loreNow.again = false; loreNow.next = Date.now() + LORE_AGAIN;
     const who = user.id;
     try {
       const pieces = piecesOf(openBooks()); if (!pieces.length) return;
-      const plan = await site.api(secretNow(), "admin/lore/plan", "POST", { pieces: pieces.map(({ book, id, piece, print }) => ({ book, id, piece, print })) });
+      const plan = await site.api(secretNow(), "admin/lore/plan", "POST", { pieces: pieces.map(({ book, id, piece, print }) => ({ book, id, piece, print })), read: Object.fromEntries(Object.entries(books).map(([name, { library }]) => [name, library.data.checkedAt])) });
       if (plan.error || !Array.isArray(plan.missing)) return;
       Object.assign(loreNow, { total: pieces.length, done: pieces.length - plan.missing.length }); push();
       // First the texts, for everybody at once; the answers take longer.
@@ -489,7 +497,7 @@ async function start() {
       }
       let left = plan.left;
       for (const n of plan.missing) {
-        if (!left || user?.id !== who || !user.admin) break;
+        if (!left || loreNow.again || user?.id !== who || !user.admin) break;
         const r = await site.api(secretNow(), "admin/lore", "POST", pieces[n], 90_000);
         if (r.error) { sys("lore", r.error); break; }
         left = r.left; loreNow.done++; push();
@@ -855,7 +863,7 @@ async function start() {
       const bare = () => !Object.values(openBooks()).some((b) => Object.values(b.topics).some((t) => t.now.length));
       if (!Object.keys(openBooks()).length) return { error: T("Розділи із законами й правилами зараз закрито, тож «Адвокату Біглю» нема на що спиратися.") };
       if (bare()) { await takeLore(); if (user?.id !== who) return; }
-      if (bare()) return { error: T("Закони й правила ще не завантажено на цей комп'ютер. Відкрийте «Законодавчу базу» і дочекайтеся, доки вона прочитає форум.") };
+      if (bare()) return { error: T("Закони й правила ще завантажуються із сайту. Спробуйте за кілька хвилин.") };
       const parts = partsFor(openBooks(), question);
       if (!parts.length) return { error: T("У законах і правилах не знайдено нічого схожого. Опишіть подію іншими словами.") };
       explaining = { who, question }; push();

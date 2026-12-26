@@ -260,3 +260,10 @@ test("a computer that has not read the forum gets the books from the site, and i
   Laws.put(laws, { id: "3", title: "Б", url: "", text: ["b", "", "c"] }); Laws.finish(laws, ["3"], 5); assert.equal(laws.topics[3].changedAt, 0, "nothing is marked as changed");
   assert.equal(Laws.lend(laws, topicsOf(sent, "laws")), false, "its own books are never replaced"); assert.equal(Laws.put(laws, { id: "3", title: "Б", url: "", text: ["d"] }), "changed");
 });
+
+test("the books from the site carry the same marks as the forum's own reading", () => {
+  const t = (id, ...text) => ({ id, title: `Т${id}`, url: "", text }), laws = Laws.emptyLaws(), kinds = () => Object.fromEntries(Laws.list(laws).map((x) => [x.id, x.kind]));
+  assert.deepEqual(Laws.sync(laws, [t("1", "а"), t("2", "б")], 100), [], "the first time nothing is new"); assert.equal(laws.checkedAt, 100); assert.deepEqual(kinds(), { 1: "", 2: "" });
+  assert.deepEqual(Laws.sync(laws, [t("1", "а", "я"), t("3", "в")], 200).map(([what, x]) => [what, x.title]), [["changed", "Т1"], ["new", "Т3"], ["gone", "Т2"]]); assert.deepEqual(kinds(), { 1: "changed", 2: "gone", 3: "new" });
+  assert.deepEqual(Laws.sync(laws, [t("1", "а", "я"), t("3", "в")], 300), [], "each is told once"); assert.equal(laws.checkedAt, 300); Laws.acknowledge(laws, "1"); Laws.acknowledge(laws, "2"); assert.deepEqual(kinds(), { 1: "", 3: "new" });
+});
