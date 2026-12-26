@@ -23,6 +23,7 @@ import { safeKey } from "../ui/keys.js";
 import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
 import { copyOf, takeCopy } from "../src/copy.js";
+import { answerOf, partsFor } from "../src/explain.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "../src/move.js";
 import { messagesOf } from "../src/lawchat.js";
 import { createTimers } from "../src/timers.js";
@@ -224,4 +225,15 @@ test("a key carries settings, binds and profile, and only the right key opens th
   const [friend, theirs] = make(); takePack(friend, theirs, { ...pack, binds: [{ text: "x", hotkey: "W" }, { text: "y", hotkey: "F6" }] }, { binds: true, settings: true }, false);
   assert.deepEqual([friend.binds.map((b) => b.hotkey), friend.profile.name, theirs.look, theirs.showKey], [["", "F6", ""], "Ц", "day", DEFAULTS.showKey]);
   assert.equal(takePack(friend, theirs, { v: 2, binds: [] }, all), false);
+});
+
+test("the interpreter gets the articles that fit the words of a person, and shows only those of its own library", () => {
+  const topic = (id, title, now) => [id, { id, title, now }], filler = Array.from({ length: 900 }, (_, i) => `${i}.1 Порядок ведення реєстру земельних ділянок номер ${i}.`);
+  const books = { laws: { topics: Object.fromEntries([topic("1", "Земельний кодекс", filler), topic("2", "Процесуальний кодекс", ["4 Загальне", "4.1 Поліцейський проводить обшук лише за наявності підстав.", "4.2 Підстави оголошують вголос."])]) }, rules: { topics: Object.fromEntries([topic("9", "Загальні правила", ["1.1 Вбивство без причини заборонено."]), topic("8", "Порожня", [])]) } };
+  const found = partsFor(books, "Коп обшукав мене без пояснень", 1000); assert.ok(found.length < 20); assert.deepEqual(found.filter((p) => p.id === "2").map((p) => p.at), [0, 1, 2], "with its neighbours");
+  assert.ok(partsFor(books, "мене застрелили просто так", 600).some((p) => p.id === "9")); assert.deepEqual(partsFor(books, "xyz", 600), []);
+  assert.ok(partsFor(books, "реєстр", 1e9, 50).length <= 50); assert.equal(partsFor({ rules: books.rules }, "будь-що").length, 1, "a small library goes whole");
+  const parts = found.slice(0, 2), good = { verdict: "wrong", short: "Ні.", why: "Бо", articles: [2, 7] };
+  assert.deepEqual(answerOf(good, parts).articles, [{ book: parts[1].book, id: parts[1].id, title: parts[1].title, text: parts[1].text }]);
+  for (const bad of [null, {}, { ...good, verdict: "x" }, { ...good, short: 1 }, { ...good, articles: "1" }]) assert.equal(answerOf(bad, parts), null);
 });

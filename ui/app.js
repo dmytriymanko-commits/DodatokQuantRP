@@ -34,7 +34,7 @@ const ICONS = {
   play: "M8 5.5v13l10.5-6.5z", stop: "M7 7h10v10H7z", edit: "M5 19h3.5L18 9.5 14.5 6 5 15.5z", plus: "M12 6v12M6 12h12", refresh: "M19 12a7 7 0 1 1-2-5M19 4v4h-4", down: "M12 5v14M7 14l5 5 5-5", pin: "M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6", up: "M12 19V5M7 10l5-5 5 5", back: "M19 12H5M10 7l-5 5 5 5",
   idea: "M9.5 18h5M10.5 21h3M9.5 18c0-2.500-3.500-3.700-3.500-8a6 6 0 0 1 12 0c0 4.300-3.500 5.500-3.500 8",
   picture: "M4 5.500h16v13H4zM4 15.500l4.500-4 4 3.500 3-2.500 4.500 3.500M15.500 9.500h.01",
-  timers: "M12 20.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM12 9v4l2.500 2M10 3h4M12 3v2.500", notes: "M6.500 4h11v16h-11zM9.500 8.500h5M9.500 12h5M9.500 15.500h3M4.500 8h3M4.500 12h3M4.500 16h3",
+  explain: "M4.500 5h15v11h-8l-4 3.500V16h-3zM10 9a2 2 0 1 1 2.800 1.800c-.600.300-.800.600-.800 1.200M12 13.800v.100", timers: "M12 20.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM12 9v4l2.500 2M10 3h4M12 3v2.500", notes: "M6.500 4h11v16h-11zM9.500 8.500h5M9.500 12h5M9.500 15.500h3M4.500 8h3M4.500 12h3M4.500 16h3",
   star: "M12 4.500l2.300 4.900 5.200.7-3.800 3.700.9 5.300L12 16.500l-4.600 2.600.9-5.300L4.500 10.100l5.200-.7z", chat: "M4.500 5.500h15v10.500h-9l-4 3.500V16h-2z",
   cross: "M7 7l10 10M17 7L7 17",
   clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.500V12l3 2",
@@ -56,10 +56,10 @@ const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", y
 const when = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new.svg")).text(), "text/html").querySelector("svg");
 
-const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
+const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("Тлумач"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
-const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "" };
+const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "" };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Планшет звіряє тексти з форумом щодня о 00:01. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
@@ -919,6 +919,23 @@ function cloudTab() {
   ].filter(Boolean);
 }
 
+// ---- The interpreter of laws and rules
+const VERDICTS = { right: T("Правильно, це дозволено"), wrong: T("Неправильно, це порушення"), depends: T("Залежить від обставин"), info: T("Пояснення"), unknown: T("У текстах немає відповіді") };
+function explainPage() {
+  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Чи мав він право?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю закони, це до хвилини") : T("Розтлумачити"));
+  text.value = busy ? state.explaining : at.event; text.readOnly = busy;
+  text.addEventListener("input", () => { at.event = text.value; });
+  const article = (a) => h("li", h("button.go", { type: "button", title: T("Відкрити в законах"), onclick: () => { at.goto = a.text; follow(`${a.book}:${a.id}`); } }, h("small", a.title), h("span", a.text)));
+  return h("section.page", h("div.head", h("h1", T("Тлумач законів і правил"))), h("div.scroll.explain",
+    h("form.form", { onsubmit: async (e) => {
+      e.preventDefault(); if (busy) return; const asked = text.value, r = await ask("explain", asked);
+      if (r) { if (at.event === asked) at.event = ""; say(T`Готово. На сьогодні лишилося питань: ${r.left}.`); }
+      state = await call("state"); if (at.page === "explain") render(true);
+    } }, h("label", T("Що сталося або що хочете знати?"), text), h("div.rowed", go, h("p.hint", T("Відповідає ШІ від Google, він може помилятися. Перевіряйте статті під відповіддю й не пишіть справжніх особистих даних.")))),
+    state.asked.map((a) => h("article.answer", { "data-verdict": a.verdict }, h("header", h("strong.verdict", VERDICTS[a.verdict]), h("small", when.format(a.at)), sure(T("Видалити"), T("Точно видалити?"), () => call("explainDrop", a.key), "link")),
+      h("p.asked", a.question), h("p.lines", h("strong", a.short), a.why && `\n${a.why}`), a.articles.length > 0 && h("ul.articles", a.articles.map(article))))));
+}
+
 // ---- Settings, binds and profile by a key
 let madeKey = null;
 function moveTab() {
@@ -968,6 +985,7 @@ function homePage() {
       : none(L.busy ? T("Перевіряю форум") : L.checkedAt ? T`Змін немає. Звірено ${when.format(L.checkedAt)}` : T("Ще не звірено"));
   };
   const INSIDE = {
+    explain: () => state.asked.length ? h("ul", state.asked.slice(0, 3).map((a) => line(a.question.slice(0, 80), () => open("explain"), h("small", a.short.slice(0, 120))))) : none(T("Опишіть подію своїми словами, і тлумач пояснить її за законами й правилами.")),
     laws: () => shelfOf("laws"), rules: () => shelfOf("rules"),
     binder: () => none(state.binds.length ? T`У вас ${plural(state.binds.length, T("бінд"), T("бінди"), T("біндів"))}` : T("Біндів ще немає")),
     timers: () => state.timers.length ? h("ul", [...state.timers].sort((a, b) => Boolean(b.end) - Boolean(a.end)).slice(0, 4).map((t) => h("li.clocked", h("span", t.title), t.end ? countdown(t.end) : h("strong.count-down", lasts(t.seconds)),
@@ -985,7 +1003,7 @@ function homePage() {
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));
 const binder = () => at.offer ? offerPage() : at.shop ? shopPage() : at.edit ? editPage() : binderPage();
-const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, timers: timersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage };
+const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage };
 /** The page itself, "В розробці..." where the administrator closed it, or for the administrator the page with a word about that. */
 function pageNow() {
   if (closed(at.page)) return soonPage();
@@ -1000,7 +1018,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.news[0]?.version], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.news[0]?.version], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");

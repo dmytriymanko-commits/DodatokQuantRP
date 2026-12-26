@@ -23,10 +23,10 @@ export function createSite({ url, version = "", using = () => false, fetch = glo
     return { id: u.id, name: u.name, username: String(u.username ?? ""), avatar: /^https:\/\/cdn\.discordapp\.com\//.test(u.avatar) ? u.avatar : "", ...(u.admin === true ? { admin: true, ideas: Number(u.ideas) || 0 } : {}), ...(["enter", "set"].includes(u.code) ? { code: u.code } : {}), ...(u.refresh ? { refresh: Object.fromEntries(["laws", "rules"].filter((b) => Number.isFinite(u.refresh[b])).map((b) => [b, u.refresh[b]])) } : {}), ...(Array.isArray(u.closed) ? { closed: u.closed.map(String) } : {}), ...(Number.isFinite(u.copy) ? { copy: u.copy } : {}), ...(u.notice?.text ? { notice: { id: Number(u.notice.id), text: String(u.notice.text), at: Number(u.notice.at) } } : {}), ...(Array.isArray(u.hidden) && u.hidden.length ? { hidden: u.hidden.map(String) } : {}) };
   }
   /** The shop, the ideas and the administrator's desk. Returns what the site sent, or {error} in words for the person. */
-  async function api(secret, path, method = "GET", body) {
+  async function api(secret, path, method = "GET", body, patience = 20_000) {
     let answer;
     try {
-      answer = await fetch(`${url}/binder/${path}`, { method, redirect: "manual", signal: AbortSignal.timeout(20_000),
+      answer = await fetch(`${url}/binder/${path}`, { method, redirect: "manual", signal: AbortSignal.timeout(patience),
         headers: { authorization: `Bearer ${secret}`, "x-dodatok": version, ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
       if (answer.status === 204) return {};
       const data = await answer.json();

@@ -11,6 +11,7 @@ export const ACTS = {
   shop: "Відкрив магазин", shopLook: "Переглянув профіль у магазині", shopTake: "Встановив профіль із магазину", shopOff: "Прибрав профіль магазину зі своїх біндів", shopShare: "Виклав профіль у магазин", shopDrop: "Видалив профіль із магазину",
   profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
   keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
+  explain: "Запитав тлумача",
   adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", discord: "Відкрив людину в Discord",
 };
 export const SYSTEM = {
@@ -20,7 +21,7 @@ export const SYSTEM = {
 /** Texts that come from the site's own side. */
 export const SERVER = ["Сайт запущено", "Помилка на сайті"];
 
-const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", timers: "Таймери", notes: "Блокнот", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю" };
+const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", explain: "Тлумач", timers: "Таймери", notes: "Блокнот", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю" };
 const SETTINGS = {
   look: "вигляд", wall: "колір обоїв", pen: "колір акценту", font: "шрифт", nav: "меню", binds: "список біндів", corners: "кути", size: "розмір планшета", opacity: "прозорість", text: "розмір шрифту", icons: "розмір іконок", order: "порядок розділів",
   instant: "надсилання одразу", openDelay: "пауза після відкриття чату", lineDelay: "пауза між повідомленнями", notifyLaws: "сповіщення про закони", timerSound: "звук таймерів", timerPlace: "місце таймерів", showKey: "клавіша планшета", powerKey: "клавіша біндера", lawsKey: "клавіша законів", wheelKey: "клавіша колеса", chatKey: "клавіша чату",
@@ -42,6 +43,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "scheduleStop": return ["schedule", "зупинено всі"];
     case "bindsSave": return ["fileSave", a ? quoted(a) : "усі"];
     case "keyMake": case "keyDrop": case "keyTake": case "keyBack": return [name, ""];
+    case "explain": return ["explain", ""];
     case "adminCode": return ["adminCode", ""];
     case "bindsAdd": return (r) => ["fileLoad", `додано ${r?.added ?? 0}`];
     case "shop": return ["shop", ""];
