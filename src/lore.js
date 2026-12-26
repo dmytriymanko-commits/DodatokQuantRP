@@ -13,7 +13,7 @@ export function piecesOf(books) {
   const out = [];
   for (const [book, laws] of Object.entries(books)) for (const t of Object.values(laws.topics)) {
     let texts = [], size = 0, piece = 0;
-    const close = () => { if (texts.length) out.push({ book, id: String(t.id), piece: piece++, title: t.title, texts, print: printOf(JSON.stringify([t.title, texts])) }); texts = []; size = 0; };
+    const close = () => { if (texts.length) out.push({ book, id: String(t.id), piece: piece++, title: t.title, url: t.url ?? "", texts, print: printOf(JSON.stringify([t.title, texts])) }); texts = []; size = 0; };
     for (const raw of t.now) {
       const text = raw.slice(0, PIECE); if (!text.trim()) continue;
       if (size + text.length > PIECE) close();
@@ -48,5 +48,9 @@ export function readyFor(cards, question, most = READY_MOST) {
   return cards.map((c, i) => ({ c, share: has.reduce((n, row, k) => n + (row[i] ? worth[k] : 0), 0) / all, met: has.filter((row) => row[i]).length }))
     .filter(({ share, met }) => share >= 0.5 && met >= need).sort((a, b) => b.share - a.share).slice(0, most).map(({ c: { words: _, ...c } }) => c);
 }
+
+/** The texts from the site as the forum's topics of one book. */
+export const topicsOf = (texts, book) => (Array.isArray(texts) ? texts : []).filter((t) => t?.book === book && typeof t.id === "string" && typeof t.title === "string" && Array.isArray(t.texts) && t.texts.length && t.texts.every((x) => typeof x === "string"))
+  .map((t) => ({ id: t.id, title: t.title, url: String(t.url ?? ""), text: t.texts }));
 
 export const tidyCards = (cards) => (Array.isArray(cards) ? cards : []).filter((c) => c && ["question", "words", "verdict", "short", "why"].every((k) => typeof c[k] === "string") && Array.isArray(c.prints) && c.prints.every((p) => typeof p === "string"));

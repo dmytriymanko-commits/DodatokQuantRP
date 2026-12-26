@@ -1011,10 +1011,11 @@ function explainPage() {
   look();
   return h("section.page", h("div.head", h("h1", T("«Адвокат Бігль»"))), h("div.scroll.explain",
     h("form.form", { onsubmit: async (e) => {
-      e.preventDefault(); if (busy) return; const asked = text.value, r = await ask("explain", asked);
-      if (r) { if (at.event === asked) at.event = ""; say(T`Готово. На сьогодні лишилося питань: ${r.left}.`); }
+      e.preventDefault(); if (busy) return; const asked = text.value; at.refusal = ""; const r = await call("explain", asked);
+      if (r?.error) at.refusal = r.error; else if (r) { if (at.event === asked) at.event = ""; say(T`Готово. На сьогодні лишилося питань: ${r.left}.`); }
       state = await call("state"); if (at.page === "explain") render(true);
     } }, h("label", T("Що сталося або що хочете знати?"), text), h("div.rowed", go, h("p.hint", T("Відповідає ШІ від Google, він може помилятися. Перевіряйте статті під відповіддю й не пишіть справжніх особистих даних.")))),
+    at.refusal && h("div.alert", { role: "alert" }, h("p", at.refusal)),
     state.lore.count > 0 && h("p.hint", T`Готових відповідей у базі: ${state.lore.count}.`, state.lore.total > 0 && state.lore.done < state.lore.total && ` ${T`Опрацьовано частин законів і правил: ${state.lore.done} з ${state.lore.total}.`}`),
     ready,
     state.asked.map((a) => h("article.answer", { "data-verdict": a.verdict }, h("header", h("strong.verdict", VERDICTS[a.verdict]), h("small", when.format(a.at)), sure(T("Видалити"), T("Точно видалити?"), () => call("explainDrop", a.key), "link")),

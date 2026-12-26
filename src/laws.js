@@ -25,11 +25,22 @@ export function put(laws, { id, title, url, text }, now = Date.now()) {
     return first ? "" : "new";
   }
   Object.assign(old, { title, url, missed: 0 });
+  // What came from the site before the first reading was not read by the person either.
+  if (!laws.checkedAt) { old.seen = old.now = text; old.changedAt = 0; return ""; }
   if (same(old.now, text)) return "";
   old.now = text;
   // The forum may also put back exactly what the person has read.
   old.changedAt = same(old.seen, text) ? 0 : now;
   return old.changedAt ? "changed" : "";
+}
+
+/** The books as the site has them, for a computer that has not read the forum itself yet. Returns whether something was put in. */
+export function lend(laws, topics) {
+  if (laws.checkedAt || !topics.length) return false;
+  for (const t of topics) put(laws, t);
+  const ids = new Set(topics.map((t) => t.id));
+  for (const id of Object.keys(laws.topics)) if (!ids.has(laws.topics[id].id)) delete laws.topics[id];
+  return true;
 }
 
 /** Call after the whole list was read. A topic is gone only when two checks in a row do not list it. */

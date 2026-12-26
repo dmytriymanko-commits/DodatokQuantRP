@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as Laws from "../src/laws.js";
 import { isDue, isWeekDue } from "../src/laws.js";
 import { NEWS } from "../src/news.js";
 import { createSite, newSecret } from "../src/site.js";
@@ -24,7 +25,7 @@ import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
 import { copyOf, takeCopy } from "../src/copy.js";
 import { answerOf, partsFor } from "../src/explain.js";
-import { PIECE, cardsIn, piecesOf, printOf, readyFor, tidyCards } from "../src/lore.js";
+import { PIECE, cardsIn, piecesOf, printOf, readyFor, tidyCards, topicsOf } from "../src/lore.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "../src/move.js";
 import { messagesOf } from "../src/lawchat.js";
 import { createTimers } from "../src/timers.js";
@@ -249,4 +250,13 @@ test("ready answers stand on paragraphs of the library, and leave with them", ()
   assert.deepEqual(readyFor(here, "мент обшукав без причини").map((c) => c.articles[0].text), ["4.1 Обшук лише за наявності підстав."]); assert.equal(readyFor(here, "мене застрелили без причини")[0].articles[0].id, "9");
   for (const none of ["", "як купити будинок у місті", "що мені робити"]) assert.deepEqual(readyFor(here, none), []);
   laws.topics[1].now = ["4.1 Обшук тепер вільний."]; assert.deepEqual(cardsIn(cards, books).map((c) => c.articles[0].id), ["9"], "a changed paragraph takes its answer away");
+});
+
+test("a computer that has not read the forum gets the books from the site, and its own reading takes over without marks", () => {
+  const laws = Laws.emptyLaws(), sent = [{ book: "laws", id: "1", title: "ПК", url: "u", texts: ["1", "2"] }, { book: "rules", id: "9", title: "П", url: "", texts: ["x"] }, { book: "laws", id: "2" }, null];
+  assert.deepEqual(topicsOf(sent, "laws").map((t) => t.id), ["1"]); assert.deepEqual(topicsOf(undefined, "laws"), []);
+  assert.equal(Laws.lend(laws, topicsOf(sent, "laws")), true); assert.deepEqual(laws.topics[1].now, ["1", "2"]); assert.equal(laws.checkedAt, 0, "the forum is still to be read"); assert.equal(Laws.lend(laws, []), false);
+  Laws.lend(laws, [{ id: "3", title: "Б", url: "", text: ["b"] }]); assert.deepEqual(Object.keys(laws.topics), ["3"], "what the site no longer has goes");
+  Laws.put(laws, { id: "3", title: "Б", url: "", text: ["b", "", "c"] }); Laws.finish(laws, ["3"], 5); assert.equal(laws.topics[3].changedAt, 0, "nothing is marked as changed");
+  assert.equal(Laws.lend(laws, topicsOf(sent, "laws")), false, "its own books are never replaced"); assert.equal(Laws.put(laws, { id: "3", title: "Б", url: "", text: ["d"] }), "changed");
 });
