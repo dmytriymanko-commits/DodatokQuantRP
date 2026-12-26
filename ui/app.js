@@ -210,7 +210,7 @@ function bar() {
   const [dot, text] = !state.user ? ["", T("Вхід не виконано")] : state.running ? ["on", T("Надсилаю в чат")] : state.game.found ? ["on", T("Гру знайдено")] : ["wait", T("Чекаю на гру")];
   const still = isFrozen(state.user);
   $("status").replaceChildren(...still ? [] : [h(`span.dot${dot && `.${dot}`}`), text, state.user?.pause && h(state.user.admin ? "button.paused" : "span.paused", { onclick: () => state.user.admin && openPause(), title: T("Зараз Dodatok зупинено для всіх, крім адміністратора й тестувальників.") }, T("Технічна перерва"))].filter(Boolean));
-  $("support").hidden = !state.user || still || Boolean(state.user.pause) || ASK; $("support").firstChild.textContent = T("Підтримай автора");
+  $("support").hidden = !state.user || still || ASK; $("support").firstChild.textContent = T("Підтримай автора");
   if (ASK) {
     $("idea").hidden = true; $("status").textContent = "";
     $("tools").replaceChildren(h("button.tool", { onclick: () => call("askClose"), title: T`Закрити (${"Esc"})`, "aria-label": T("Не надсилати") }, icon("cross")));
