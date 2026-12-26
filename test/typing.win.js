@@ -21,9 +21,9 @@ $f.Add_KeyDown({ param($s, $e)
   elseif ($b.Enabled -and $e.KeyCode -eq 'Return') { [IO.File]::AppendAllText('${out}', $b.Text + [char]10); $b.Text = ''; $b.Enabled = $false; $e.SuppressKeyPress = $true } })
 $f.Add_Shown({ $f.Activate() }); [void]$f.ShowDialog()`);
 const chat = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], { stdio: "inherit" });
-await app.whenReady();
 let failed = 0;
-try {
+// Electron becomes ready only after this file has been read to its end, so nothing here waits outside the function.
+app.whenReady().then(async () => { try {
   const keyboard = createKeyboard({ games: () => ["powershell.exe"], clipboard: createClip(clipboard) });
   for (let i = 0; i < 100 && !keyboard.inGame(); i++) await sleep(200);
   assert.ok(keyboard.inGame(), `the window in front is ${keyboard.frontName()}`);
@@ -49,4 +49,4 @@ try {
   send([event("E", true), event("R", true)]); await sleep(60);
   assert.equal(keyboard.down().size, 0);
 } catch (e) { console.error(e); failed = 1; } finally { chat.kill(); }
-app.exit(failed);
+app.exit(failed); });
