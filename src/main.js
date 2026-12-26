@@ -19,7 +19,7 @@ import * as Laws from "./laws.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
 import { NEWS, hasFresh, visibleNews } from "./news.js";
 import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf } from "./pictures.js";
-import { toPng } from "./convert.js";
+import { forSite, toPng } from "./convert.js";
 import { download } from "./protocol.js";
 import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
@@ -30,6 +30,7 @@ import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
+import { safeLink } from "../ui/links.js";
 import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
@@ -65,8 +66,22 @@ async function start() {
   setLang(settings.lang);
   const pictures = createPictures(join(app.getPath("userData"), "pictures"));
   pictures.tidy(JSON.stringify(store.data));
-  protocol.handle("picture", ({ url }) => {
-    const { host, pathname, searchParams } = new URL(url), id = pathname.slice(1), data = isPicture(id) && pictures.read(id);
+  // Screenshots of the ideas lie on the site. The last ones are remembered for as long as their reader is signed in.
+  let shots = new Map();
+  async function shotOf(id) {
+    const mine = shots, key = String(id);
+    if (!user || !/^\d{1,12}$/.test(key)) return null;
+    if (!mine.has(key)) {
+      const got = await site.picture(secretNow(), key);
+      if (!got) return null;
+      mine.set(key, got); if (mine.size > 20) mine.delete(mine.keys().next().value);
+    }
+    return mine.get(key);
+  }
+  protocol.handle("picture", async ({ url }) => {
+    const { host, pathname, searchParams } = new URL(url), id = pathname.slice(1);
+    if (host === "idea") { const shot = await shotOf(id); return shot ? new Response(shot.data, { headers: { "content-type": shot.type, "cache-control": "no-store" } }) : new Response(null, { status: 404 }); }
+    const data = isPicture(id) && pictures.read(id);
     if (!data) return new Response(null, { status: 404 });
     if (host === "show") return new Response(pageOf(id, Number(searchParams.get("place")), Number(searchParams.get("opacity") ?? 1)), { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; img-src picture:; style-src 'unsafe-inline'" } });
     return new Response(data, { headers: { "content-type": typeOf(id) } });
@@ -515,9 +530,13 @@ async function start() {
   const seal = (secret) => safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(secret).toString("base64") : "";
   /** The key opens only for the Windows account that locked it, so a copied file connects nobody. */
   function secretNow() { try { return safeStorage.decryptString(Buffer.from(store.data.session.secret, "base64")); } catch { return ""; } }
-  function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; timers.forget(); user = null; lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
+  function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
   /** An announcement of the administrator: it stands on the tablet until it is read, and Windows shows it once when the tablet is hidden. */
   function tell(before) {
+    if ((user.talk?.fresh ?? 0) > (before.talk?.fresh ?? 0)) {
+      if (win.isVisible()) note(T("Розробник відповів на вашу ідею."), "info", "talk");
+      else if (Notification.isSupported()) { const a = new Notification({ title: "Dodatok", body: T("Розробник відповів на вашу ідею."), icon: join(ROOT, "build/icon.png") }); a.on("click", () => { show(); if (user?.talk) win.webContents.send("note", { open: true, go: "talk" }); }); a.show(); }
+    }
     const { notice } = user;
     if (!notice || notice.id === before.notice?.id || notice.id === mine().noticeRead || win.isVisible() || !Notification.isSupported()) return;
     const n = new Notification({ title: T("Оголошення Dodatok"), body: notice.text, icon: join(ROOT, "build/icon.png") });
@@ -541,6 +560,17 @@ async function start() {
       if (!now) { leave(); return note(T("Сайт більше не знає цього планшета. Увійдіть на сайті ще раз."), "error"); }
       if (JSON.stringify(now) !== JSON.stringify(user)) { const before = user; user = store.data.session.user = now; store.save(); if (isFrozen(before) !== frozen()) turnBreak(); push(); booksOnTime(); tell(before); }
     } catch (e) { console.error("site:", e.message); /* Without the internet the person stays in. */ }
+  }
+
+  /** Words to the site, with a screenshot the person has chosen before. */
+  async function withShot(path, text, shot) {
+    let picture;
+    if (shot) {
+      const bytes = isPicture(shot) && pictures.read(shot), small = bytes && await forSite(bytes, shot.split(".")[1]);
+      if (!small) return { error: T("Не вдалося відкрити це зображення. Збережіть його як PNG або JPG і спробуйте ще раз.") };
+      picture = small.toString("base64");
+    }
+    return site.api(secretNow(), path, "POST", { text: String(text), ...(picture ? { picture } : {}) }, picture ? 90_000 : undefined);
   }
 
   // ---- What the tablet may ask for. Without a signed-in person only these work.
@@ -717,7 +747,21 @@ async function start() {
     shopUninstall(id) { const me = mine(); me.binds = me.binds.filter((b) => b.from !== id); store.save(); hotkeys(true); push(); },
     shopShare: ({ id, faction, title, about, folders }) => site.api(secretNow(), "shop", "POST", { id: id || undefined, faction, title, about, binds: packed(mine().binds, folders) }),
     shopDelete: (id) => site.api(secretNow(), `shop/${Number(id)}`, "DELETE"),
-    idea: (text) => site.api(secretNow(), "idea", "POST", { text: String(text) }),
+    idea: (text, shot) => withShot("idea", text, shot),
+    /** The person's open talks about their ideas. When all are ended, the lamp goes out at once. */
+    async talks() {
+      const r = await site.api(secretNow(), "talk");
+      if (user && Array.isArray(r.talks)) {
+        const { talk, ...rest } = user, now = r.talks.length ? { open: r.talks.length, fresh: 0 } : undefined;
+        if (talk?.open !== now?.open || talk?.fresh !== now?.fresh) { user = store.data.session.user = now ? { ...rest, talk: now } : rest; store.save(); push(); }
+      }
+      return r;
+    },
+    talkSay: (id, text, shot) => withShot(`talk/${Number(id)}`, text, shot),
+    async ideaTalk(id) { const r = await site.api(secretNow(), `admin/talk/${Number(id)}`); if (!r.error && user?.ideas > 0) confirmSession(); return r; },
+    ideaSay: (id, text, shot) => withShot(`admin/talk/${Number(id)}`, text, shot),
+    ideaEnd: (id) => site.api(secretNow(), `admin/talk/${Number(id)}/end`, "POST", {}),
+    openLink(url) { const safe = safeLink(url); if (safe) shell.openExternal(safe); },
     // The site itself checks that only the administrator gets these.
     async desk() {
       const got = await site.api(secretNow(), "admin");
