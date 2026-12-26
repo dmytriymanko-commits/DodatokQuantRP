@@ -52,5 +52,7 @@ app.whenReady().then(async () => { try {
   assert.deepEqual([...keyboard.down()].sort(), ["E", "R"], "sees two keys held together");
   send([event("E", true), event("R", true)]); await sleep(60);
   assert.equal(keyboard.down().size, 0);
+  for (const keys of ["Alt", "1", "Alt+1"]) { const held = keyboard.chord(keys); await sleep(25); assert.deepEqual([...keyboard.down()].sort(), keys.split("+").sort(), keys); await held; await sleep(60); assert.equal(keyboard.down().size, 0); }
+  console.log("Alt and digits: seen");
 } catch (e) { console.error(e); failed = 1; } finally { chat.kill(); }
 app.exit(failed); });

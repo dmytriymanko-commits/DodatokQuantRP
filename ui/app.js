@@ -503,7 +503,7 @@ const MOUSE = { 1: "Mouse3", 3: "Mouse4", 4: "Mouse5" };
 function capture(value, except, onpick, { clear = true, everywhere = false, folder } = {}) {
   let hotkey = value ?? "", down = [];
   const b = h("button.capture", { type: "button" }), off = h("button.link", { type: "button", onclick: () => { hotkey = ""; draw(); onpick(""); } }, T("Прибрати"));
-  const draw = (now) => { b.classList.toggle("now", Boolean(now)); b.replaceChildren(...(now ? [T("Натисніть одну кнопку або дві разом")] : hotkey ? keysOf(hotkey).flatMap((k) => [h("kbd.key", k), " "]) : [T("Обрати клавішу")])); off.hidden = !hotkey || !clear; };
+  const draw = (now) => { b.classList.toggle("now", Boolean(now)); b.replaceChildren(...(now ? [everywhere ? T("Натисніть одну кнопку або дві разом") : T("Натисніть кнопку або дві разом, можна Alt і цифри")] : hotkey ? keysOf(hotkey).flatMap((k) => [h("kbd.key", k), " "]) : [T("Обрати клавішу")])); off.hidden = !hotkey || !clear; };
   const EVENTS = { keydown: press, keyup: lift, mousedown: press, mouseup: lift, blur: stop };
   function stop() { if (capturing !== stop) return; capturing = null; for (const [name, fn] of Object.entries(EVENTS)) removeEventListener(name, fn, true); call("choosing", false); draw(); }
   function press(e) {

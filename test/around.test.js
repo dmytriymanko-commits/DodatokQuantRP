@@ -173,8 +173,8 @@ test("the browser brings the ticket only to this computer, and nothing else open
   } finally { door.close(); }
 });
 test("other people's binds get no key without a word, and never one the player lives on", () => {
-  for (const k of ["W", "5", "Space", "Shift+W", "E+R", "Enter", "Up"]) assert.equal(safeKey(k), false, k);
-  for (const k of ["F5", "num1", "Insert", "PageDown", "Ctrl+5", "Alt+Q", "Shift+F2", "Mouse4"]) assert.equal(safeKey(k), true, k);
+  for (const k of ["W", "Shift", "Space", "Shift+W", "E+R", "Enter", "Up"]) assert.equal(safeKey(k), false, k);
+  for (const k of ["5", "Alt", "Alt+5", "F5", "num1", "Insert", "PageDown", "Ctrl+5", "Alt+Q", "Shift+F2", "Mouse4"]) assert.equal(safeKey(k), true, k);
   const list = [{ text: "а", hotkey: "W" }, { text: "б", hotkey: "F5" }, { text: "в" }, null];
   assert.deepEqual(vetted(list, true), { binds: [{ text: "а", hotkey: "" }, list[1], list[2], null], bare: 1 }); assert.deepEqual(vetted(list, false).binds.map((b) => b?.hotkey), ["", "", undefined, undefined]);
   for (const l of ["/pay 5 1000", " /Transfer", "{?/me|/pay 1}", "/meow", "\u200b/pay", "{|}/pay"]) assert.equal(risky(l), true, l);
