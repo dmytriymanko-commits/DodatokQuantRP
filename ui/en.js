@@ -790,6 +790,8 @@ export const EN = {
   "Змінив видимість на демонстрації": "Changed visibility in streams",
   "Dodatok на демонстрації екрана": "Dodatok in a screen share",
   "Адміністратор може показати Dodatok на демонстрації в Discord: шестерня, «Видно на демонстрації». Поки це ввімкнено, вікна видно й на скріншотах. У всіх інших вони приховані, як і раніше.": "The administrator can show Dodatok in a Discord screen share: the gear, “Visible in streams”. While it is on, the windows are visible in screenshots too. For everybody else they stay hidden, as before.",
+  "Демонстрація екрана для всіх": "Screen sharing for everybody",
+  "Тепер кожен може показати Dodatok на демонстрації в Discord: шестерня, «Видно на демонстрації». Обирайте в Discord увесь екран. Поки це ввімкнено, вікна видно й на скріншотах, а спершу воно вимкнене.": "Now everybody can show Dodatok in a Discord screen share: the gear, “Visible in streams”. Choose the whole screen in Discord. While it is on, the windows are visible in screenshots too; it is off at first.",
   "Читаю статті...": "Reading the articles...",
   "Готові відповіді": "Ready answers",
   "Готових відповідей у базі: {}.": "Ready answers in the base: {}.",
