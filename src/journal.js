@@ -12,11 +12,11 @@ export const ACTS = {
   profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
   keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
   explain: "Запитав «Адвоката Бігля»", bindSet: "Увімкнув або вимкнув набір", bindMove: "Змінив порядок біндів", setGive: "Створив код набору", setTake: "Відкрив набір за кодом",
-  adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", discord: "Відкрив людину в Discord",
+  adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", pause: "Технічна перерва", testers: "Тестувальники", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", discord: "Відкрив людину в Discord",
 };
 export const SYSTEM = {
   start: "Програму запущено", stop: "Програму закрито", broken: "Попередній запуск обірвався", updated: "Програму оновлено", update: "Оновлення", error: "Помилка", refused: "Дію не виконано", window: "Збій вікна",
-  forum: "Звірка з форумом", forumFailed: "Форум не прочитано", lore: "Базу знань не доповнено", bind: "Бінд не надіслано", keys: "Клавіші зайняті іншою програмою", gameOn: "Гру знайдено", gameOff: "Гру закрито", rights: "Гру запущено від імені адміністратора",
+  forum: "Звірка з форумом", forumFailed: "Форум не прочитано", lore: "Базу знань не доповнено", pause: "Технічна перерва", bind: "Бінд не надіслано", keys: "Клавіші зайняті іншою програмою", gameOn: "Гру знайдено", gameOff: "Гру закрито", rights: "Гру запущено від імені адміністратора",
 };
 /** Texts that come from the site's own side. */
 export const SERVER = ["Сайт запущено", "Помилка на сайті"];
@@ -82,6 +82,9 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "hideNews": return ["hideNews", `версія ${a}`];
     case "closeSection": return ["section", `${PAGES[a] ?? a}: ${b ? "приховано" : "відкрито"}`];
     case "noticeSend": return ["noticeSend", ""];
+    case "pause": return ["pause", a ? "почав" : "завершив"];
+    case "testersAdd": return ["testers", "додав"];
+    case "testerDrop": return ["testers", `прибрав ${a}`];
     case "noticeDrop": return ["noticeDrop", ""];
     case "readNotice": return ["notice", ""];
     case "ideaDone": return ["ideaDone", b ? "розглянуто" : "знову нова"];
