@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, Notification, Tray, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, protocol, safeStorage, screen, session, shell } from "electron";
+import { BrowserWindow, ClipboardItem, Menu, Notification, Tray, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, protocol, safeStorage, screen, session, shell } from "electron";
 import { randomUUID } from "node:crypto";
 import { release } from "node:os";
 import { format } from "node:util";
@@ -10,7 +10,7 @@ import { openDoor } from "./doorway.js";
 import { LINKS_MAX, LINK_KINDS, preview, vetted } from "./stranger.js";
 import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js";
 import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank } from "./binds.js";
-import { DEFAULTS, LIMITS, SITE } from "./config.js";
+import { DEFAULTS, LIMITS, SITE, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
 import { createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
@@ -54,7 +54,7 @@ async function start() {
   // The windows of the program need neither the camera nor the place nor anything else a page may ask for.
   session.defaultSession.setPermissionRequestHandler((_, __, answer) => answer(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
-  const settings = store.data.settings = { ...DEFAULTS, ...store.data.settings };
+  const settings = store.data.settings = settingsFrom(store.data.settings);
   setLang(settings.lang);
   const pictures = createPictures(join(app.getPath("userData"), "pictures"));
   pictures.tidy(JSON.stringify(store.data));
@@ -92,7 +92,7 @@ async function start() {
   }]));
 
   const keyboard = process.platform === "win32"
-    ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard: createClip(clipboard) })
+    ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard: createClip(clipboard, ClipboardItem) })
     : (await import("./nokeys.js")).createKeyboard();
   const watcher = createWatcher();
   const sender = createSender({ keyboard, sleep, onState: ({ problem, left }) => { if (left) watcher.chatLeftOpen(Date.now()); if (problem) { note(problem, "error"); sys("bind", problem); } push(); } });
@@ -678,7 +678,7 @@ async function start() {
     dropInterface(name) { settings.saved = (settings.saved ?? []).filter((s) => s.name !== name); store.save(); push(); },
     plainInterface() {
       const { size, opacity, text, icons } = DEFAULTS;
-      Object.assign(settings, PLAIN, { size, opacity, text, icons });
+      Object.assign(settings, PLAIN, settings.look === DEFAULTS.look && { corners: DEFAULTS.corners }, { size, opacity, text, icons });
       store.save(); resize(); fade(); push();
     },
     /** Remembers whichever program the person switches to in the next seconds. */

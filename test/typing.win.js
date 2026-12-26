@@ -1,5 +1,5 @@
 // Runs only on Windows (npm run test:windows), inside Electron for its clipboard: types into a real window through the real keyboard code.
-import { app, clipboard, nativeImage } from "electron";
+import { ClipboardItem, app, clipboard, nativeImage } from "electron";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ const chat = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass"
 let failed = 0;
 // Electron becomes ready only after this file has been read to its end, so nothing here waits outside the function.
 app.whenReady().then(async () => { try {
-  const keyboard = createKeyboard({ games: () => ["powershell.exe"], clipboard: createClip(clipboard) });
+  const keyboard = createKeyboard({ games: () => ["powershell.exe"], clipboard: createClip(clipboard, ClipboardItem) });
   for (let i = 0; i < 100 && !keyboard.inGame(); i++) await sleep(200);
   assert.ok(keyboard.inGame(), `the window in front is ${keyboard.frontName()}`);
   assert.equal(keyboard.needsAdmin(), false);
@@ -37,12 +37,13 @@ app.whenReady().then(async () => { try {
     assert.deepEqual(readFileSync(out, "utf8").trim().split("\n"), lines);
   };
   await say(said, false); console.log("typed:", said);
-  clipboard.writeText("моє");
+  await clipboard.writeText("моє");
   await say([...said, "довге ".repeat(40).trim(), "Останнє"], true); console.log("sent at once");
-  await sleep(1500); assert.equal(clipboard.readText(), "моє", "the person's own copy is back");
-  clipboard.writeImage(nativeImage.createFromBitmap(Buffer.alloc(16, 255), { width: 2, height: 2 }));
+  await sleep(1500); assert.equal(await clipboard.readText(), "моє", "the person's own copy is back");
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([nativeImage.createFromBitmap(Buffer.alloc(16, 255), { width: 2, height: 2 }).toPNG()], { type: "image/png" }) })]);
   await say(["Із картинкою в буфері"], true); await sleep(1500);
-  assert.equal(clipboard.readImage().getSize().width, 2, "a picture too");
+  assert.ok((await clipboard.read()).some((i) => i.types.includes("image/png")), "a picture too");
+  console.log("the clipboard is as it was");
   assert.equal(keyboard.down().size, 0);
   send([event("E")]); send([event("R")]); await sleep(60);
   assert.deepEqual([...keyboard.down()].sort(), ["E", "R"], "sees two keys held together");

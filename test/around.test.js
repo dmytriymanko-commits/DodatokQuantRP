@@ -1,4 +1,5 @@
 import test from "node:test";
+import { settingsFrom } from "../src/config.js";
 import { createClip } from "../src/clip.js";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -195,10 +196,15 @@ test("the copy brings everything back, and nothing senseless comes with it", () 
   takeCopy(other, there, { v: 1, binds: [{ text: "" }, 5, { text: "ок", hotkey: "Nope" }], settings: { size: 99, look: "x", wall: "url(x)", showKey: "", order: [1, "laws"], own: { day: { wall: "red" } }, saved: [{ name: "a", look: "zzz" }], instant: "?" }, timers: [{ seconds: -1 }], stars: [{ book: "__proto__" }] });
   assert.deepEqual([other.binds.filter((b) => !b.image).map((b) => [b.text, b.hotkey]), there.size, there.look, there.wall, there.showKey, there.order, there.own.day.wall, there.saved, there.instant, other.timers, other.stars], [[["ок", ""]], 1.4, "day", "", before.showKey, ["laws"], "", [], true, [], []]);
 });
-test("the clipboard goes back as it was, and copied files are left alone", () => {
-  let now = { text: "моє", html: "<b>моє</b>" };
-  const fake = { availableFormats: () => Object.keys(now), readText: () => now.text ?? "", readHTML: () => now.html ?? "", readRTF: () => "", readImage: () => ({ isEmpty: () => true }), writeText: (text) => { now = { text }; }, write: (all) => { now = all; }, clear: () => { now = {}; } };
-  const clip = createClip(fake);
-  for (const was of [{ text: "моє", html: "<b>моє</b>" }, {}]) { now = was; const back = clip.keep(); clip.writeText("бінд"); back(); assert.deepEqual(now, was); }
-  now = { files: 1 }; assert.equal(clip.keep(), null);
+test("the clipboard goes back as it was, and copied files are left alone", async () => {
+  class Item { constructor(parts) { this.parts = parts; this.types = Object.keys(parts); } async getType(t) { return this.parts[t]; } }
+  let now = [];
+  const clip = createClip({ read: async () => now, readText: async () => now[0]?.parts["text/plain"] ?? "", writeText: async (t) => { now = [new Item({ "text/plain": t })]; }, write: async (items) => { now = items; }, clear: () => { now = []; } }, Item);
+  for (const was of [[], [new Item({ "text/plain": "моє", "text/html": "<b>моє</b>" })], [new Item({ "image/png": "картинка" })]]) { now = was; const back = await clip.keep(); await clip.writeText("бінд"); await back(); assert.deepEqual(now, was); }
+  now = [new Item({ "text/uri-list": "файл", "text/plain": "файл" })]; assert.equal(await clip.keep(), null);
+});
+test("the interface of the owner is the first one people see, and nobody loses their own", () => {
+  const seen = (s) => { const { look, corners, text } = settingsFrom(s); return [look, corners, text]; }, first = ["pine", "soft", 0.95];
+  assert.deepEqual([seen(), seen({ look: "", corners: "", text: 1 })], [first, first]);
+  assert.deepEqual([seen({ look: "day", corners: "", text: 1 }), seen({ look: "", corners: "", text: 1.2 })], [["day", "", 1], ["", "", 1.2]]);
 });

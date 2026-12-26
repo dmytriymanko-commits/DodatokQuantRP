@@ -85,24 +85,24 @@ export function createKeyboard({ games, clipboard }) {
     if (game?.hwnd !== f.hwnd) game = { ...f, elevated: elevated(f.pid) };
     return true;
   };
-  let owned, lent, returning;
-  function giveBack() {
-    clearTimeout(returning);
+  // The clipboard answers later, so what is done with it goes in turn.
+  let owned, lent, returning, turn = Promise.resolve();
+  const inTurn = (work) => (turn = turn.then(work).catch((e) => { console.error(e); owned = null; return false; }));
+  const giveBack = () => inTurn(async () => {
     // Whatever was copied in the meantime stays.
-    try { if (owned && clipboard.readText() === lent) owned(); } catch (e) { console.error(e); }
+    if (owned && await clipboard.readText() === lent) await owned();
     owned = null;
-  }
+  });
   /** Puts the text into the clipboard. False when something there would be lost or another program holds it. */
-  function lend(text) {
-    clearTimeout(returning);
-    if (owned && clipboard.readText() !== lent) owned = null;
-    owned ??= clipboard.keep();
+  const lend = (text) => inTurn(async () => {
+    if (owned && await clipboard.readText() !== lent) owned = null;
+    owned ??= await clipboard.keep();
     if (!owned) return false;
-    clipboard.writeText(text); lent = text;
-    if (clipboard.readText() === text) return true;
+    await clipboard.writeText(text); lent = text;
+    if (await clipboard.readText() === text) return true;
     owned = null;
     return false;
-  }
+  });
   return {
     inGame, elevated: self,
     frontName: () => front().name ?? "",
@@ -129,7 +129,8 @@ export function createKeyboard({ games, clipboard }) {
     },
     /** At once through the clipboard, which gets back what the person had there, or letter by letter. */
     async write(text, instant) {
-      if (instant && lend(text)) {
+      clearTimeout(returning);
+      if (instant && await lend(text)) {
         send([event("Ctrl"), event("V")]); send([event("V", true), event("Ctrl", true)]);
         // A slow game reads the clipboard late: given back too early, it would send the person's own copy into the chat.
         returning = setTimeout(giveBack, 1500);
