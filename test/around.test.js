@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Laws from "../src/laws.js";
+import { codeOf, isCode, marksFor } from "../ui/codes.js";
 import { isDue, isWeekDue } from "../src/laws.js";
 import { NEWS } from "../src/news.js";
 import { createSite, newSecret } from "../src/site.js";
@@ -266,4 +267,19 @@ test("the books from the site carry the same marks as the forum's own reading", 
   assert.deepEqual(Laws.sync(laws, [t("1", "а"), t("2", "б")], 100), [], "the first time nothing is new"); assert.equal(laws.checkedAt, 100); assert.deepEqual(kinds(), { 1: "", 2: "" });
   assert.deepEqual(Laws.sync(laws, [t("1", "а", "я"), t("3", "в")], 200).map(([what, x]) => [what, x.title]), [["changed", "Т1"], ["new", "Т3"], ["gone", "Т2"]]); assert.deepEqual(kinds(), { 1: "changed", 2: "gone", 3: "new" });
   assert.deepEqual(Laws.sync(laws, [t("1", "а", "я"), t("3", "в")], 300), [], "each is told once"); assert.equal(laws.checkedAt, 300); Laws.acknowledge(laws, "1"); Laws.acknowledge(laws, "2"); assert.deepEqual(kinds(), { 1: "", 3: "new" });
+});
+
+test("an article is found by the short name of its code, however it is written", () => {
+  const laws = Laws.emptyLaws(), law = (id, title, ...text) => Laws.put(laws, { id, title, url: "", text });
+  law("1", "Кримінальний кодекс штату San Andreas", "Розділ 8", "8.5 Шахрайство, як у 8.6.", "8.6 Крадіжка майна.", "8.60 Інше.", "18.6 Ще інше."); law("2", "Дорожній кодекс", "Стаття 7.2 Паркування на тротуарі.", "8.6 Обгін."); law("3", "Адміністративний кодекс", "5.1 Хуліганство.", "8.6 Штраф."); law("4", "Процесуальний кодекс", "8.6 Затримання."); law("5", "Закон про зброю", "8.6 Ліцензія."); laws.checkedAt = 1;
+  const first = (q) => { const f = Laws.search(laws, q).found[0]; return f && `${f.id}:${f.text}`; };
+  for (const q of ["8.6 КК", "8.6кк", "кк 8.6", "КК8.6", "ст. 8.6 КК", "ст 8,6 кк", "стаття 8.6 к.к.", "8.6 KK", "8.6 ук", "8.6 кримінальний", "8.6 кримін"]) assert.equal(first(q), "1:8.6 Крадіжка майна.", q);
+  assert.deepEqual(Laws.search(laws, "8.6 кк").found.map((f) => f.at), [2, 1], "the article first, then who mentions it; never 8.60 or 18.6");
+  assert.equal(first("7.2 ДК"), "2:Стаття 7.2 Паркування на тротуарі."); assert.equal(first("8.6 пдр"), "2:8.6 Обгін."); assert.equal(first("5.1ак"), "3:5.1 Хуліганство."); assert.equal(first("8.6 пк"), "4:8.6 Затримання."); assert.equal(first("8.6 зпз"), "5:8.6 Ліцензія.");
+  assert.equal(first("шахрайство кк"), "1:8.5 Шахрайство, як у 8.6."); assert.equal(first("кк"), "1:Розділ 8", "the code alone opens it"); assert.equal(Laws.search(laws, "8.6").total, 7, "a number alone looks everywhere, as before"); assert.equal(Laws.search(laws, "9.9 кк").total, 0);
+  assert.deepEqual(["Кримінальний кодекс штату", "Дорожній кодекс", "Адміністративний кодекс", "Кримінально-процесуальний кодекс", "Водний кодекс", "Закон про зброю"].map(codeOf), ["КК", "ДК", "АК", "КПК", "ВК", ""]);
+  assert.equal(isCode("за", "Закон Асамблеї"), false, "an everyday word names no law");
+  assert.equal(isCode("кк", "Кримінально-процесуальний кодекс"), false); assert.equal(marksFor("8.6 кк", "Кримінальний кодекс").length, 1); assert.equal(marksFor("8.6 кк", "Дорожній кодекс").length, 2);
+  const filler = { topics: { 7: { id: "7", title: "Реєстр", now: Array.from({ length: 700 }, (_, i) => `${i} крадіжка`) } } };
+  assert.ok(partsFor({ laws, more: filler }, "що буде за 7.2 дк", 200).some((p) => p.id === "2" && p.at === 0), "the lawyer gets the very article");
 });

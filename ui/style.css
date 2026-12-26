@@ -305,3 +305,4 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 .grip { display: inline-grid; place-items: center; width: 22px; height: 24px; margin: 0 4px 0 0; padding: 0; border: 0; background: none; color: var(--soft); vertical-align: middle; cursor: grab; touch-action: none; opacity: .5; } .grip:is(:hover, :focus-visible) { opacity: 1; } .grip svg { width: 18px; height: 18px; stroke-width: 2.6; }
 .bind.carried { position: relative; z-index: 2; pointer-events: none; background: var(--solid); box-shadow: 0 8px 22px rgb(0 0 0 / .35); } .bind.over-here { outline: 2px solid var(--pen); outline-offset: 2px; }
 .binds .acts .tool { flex: none; width: 32px; height: 32px; } .binds .acts { gap: 0; } .binds .acts .drop[data-sure] { width: auto; }
+.index .name .code { display: inline-block; margin: 0 0 0 .5rem; padding: 1px 6px; border-radius: calc(8px * var(--r)); background: var(--lift); color: var(--soft); font-size: .74rem; white-space: nowrap; }
