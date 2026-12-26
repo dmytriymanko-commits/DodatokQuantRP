@@ -1,4 +1,4 @@
-import { inOrder, moved, sortable } from "./order.js";
+import { inOrder, moved, sortable, sortableTiles } from "./order.js";
 import { risky } from "./risky.js";
 import { safeKey } from "./keys.js";
 import { PARTS, partOf } from "./rules.js";
@@ -1080,13 +1080,21 @@ function homePage() {
       h("button.tool", { onclick: () => call("timer", t.id), title: t.end ? T("Зупинити") : T("Запустити"), "aria-label": `${t.end ? T("Зупинити") : T("Запустити")}: ${t.title}` }, icon(t.end ? "stop" : "play"))))) : none(T("Таймерів ще немає")),
     notes: () => state.notes.length ? h("ul", [...state.notes].sort((a, b) => b.at - a.at).slice(0, 3).map((n) => { const [title, ...rest] = n.text.trim().split("\n"); return line(title.slice(0, 80) || T("Порожня нотатка"), () => { at.note = n.id; open("notes"); }, rest.length > 0 && h("small", rest.join(" ").slice(0, 120))); })) : none(T("Нотаток ще немає")),
   };
-  const tile = (title, i, go, inside) => h("section.tile", h("h2", h("button", { onclick: go }, icon(i), h("span", title))), inside);
-  const stars = state.stars.filter((s) => open_(s.book)).slice(0, 4), told = state.told, [latest] = state.news;
-  return h("section.page", h("div.head", h("h1", `${hello}, ${state.user.name}!`)), h("div.home.scroll",
+  const tile = (id, title, i, go, inside) => [id, h("section.tile", { "data-tile": id }, h("h2", h("button", { onclick: go }, icon(i), h("span", title))), inside)];
+  const stars = state.stars.filter((s) => open_(s.book)).slice(0, 4), told = state.told;
+  const all = nav.map(([id, name, i]) => tile(id, name, i, () => open(id), INSIDE[id]()));
+  if (stars.length) all.push(["stars", h("section.tile", { "data-tile": "stars" }, h("h2", icon("star"), h("span", T("Обране"))), h("ul", stars.map((s) => h("li.clocked", h("button.go", { onclick: () => { at.goto = s.text; follow(`${s.book}:${s.id}`); }, title: s.text.slice(0, 600) }, h("span", s.text.replace(/\s+/g, " ").slice(0, 160))), sendLaw(s.book, s.id, s.text)))))]);
+  // Until a person moves a tile, they stand as the sections do in the menu.
+  const tiles = h("div.home.scroll",
     told && h("section.tile.wide", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", told.text)),
-    nav.map(([id, name, i]) => tile(name, i, () => open(id), INSIDE[id]())),
-    stars.length > 0 && h("section.tile", h("h2", icon("star"), h("span", T("Обране"))), h("ul", stars.map((s) => h("li.clocked", h("button.go", { onclick: () => { at.goto = s.text; follow(`${s.book}:${s.id}`); }, title: s.text.slice(0, 600) }, h("span", s.text.replace(/\s+/g, " ").slice(0, 160))), sendLaw(s.book, s.id, s.text))))),
-    latest && h("button.latest", { onclick: () => open("news") }, h("strong", T("Що нового?")), T(latest.title))));
+    inOrder(all, state.settings.tiles).map(([, x]) => x));
+  sortableTiles(tiles, (order) => {
+    const held = document.activeElement?.closest("[data-tile]")?.dataset.tile;
+    if (order) { state.settings.tiles = order; call("set", "tiles", order); }
+    render();
+    if (order && held) document.querySelector(`[data-tile="${held}"] button`)?.focus({ focusVisible: false });
+  });
+  return h("section.page", h("div.head", h("h1", `${hello}, ${state.user.name}!`)), tiles);
 }
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));
@@ -1106,7 +1114,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.news[0]?.version], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");
@@ -1137,6 +1145,8 @@ function render(force) {
   showNotice();
   const key = at.page + (closed(at.page) ? "soon" : JSON.stringify([hidden(at.page), NEEDS[at.page]()]));
   const shell = document.querySelector(".shell"), s = ALONE ? null : sidebar();
+  // A tile in the hand is not taken away: the page is drawn again when it is let go.
+  if (at.page === "home" && document.querySelector(".home[data-sorting]")) return;
   if (!force && key === drawn && shell) { if (s && shell.firstChild !== s) shell.firstChild.replaceWith(s); return; }
   drawn = key;
   if (capturing && !force) return;

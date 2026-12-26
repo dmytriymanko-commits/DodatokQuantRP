@@ -758,7 +758,7 @@ async function start() {
         if (kept === undefined) return;
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
-      else if (key === "order") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings.order = value; }
+      else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
       else if (["notifyLaws", "timerSound", "instant"].includes(key)) settings[key] = Boolean(value);
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!/^[A-Z]$/.test(value)) return { error: T("Оберіть одну літеру.") }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }

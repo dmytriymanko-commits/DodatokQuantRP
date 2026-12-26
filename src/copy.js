@@ -38,7 +38,7 @@ function settingsOf(raw) {
     else if (KEYS.includes(k)) { const one = key(v); if (one || k !== "showKey") out[k] = one; }
     else if (k === "chatKey") { if (typeof v === "string" && /^[A-Z]$/.test(v)) out[k] = v; }
     else if (k === "timerPlace") { if (TIMER_PLACES.includes(v)) out[k] = v; }
-    else if (k === "order") out[k] = Array.isArray(v) ? v.filter((x) => typeof x === "string" && /^[a-z]{1,20}$/.test(x)).slice(0, 20) : [];
+    else if (k === "order" || k === "tiles") out[k] = Array.isArray(v) ? v.filter((x) => typeof x === "string" && /^[a-z]{1,20}$/.test(x)).slice(0, 20) : [];
     else if (typeof v === typeof DEFAULTS[k]) out[k] = v;
   }
   out.own = Object.fromEntries(Object.entries(raw?.own ?? {}).filter(([id]) => interfaceValue("look", id)).map(([id, o]) => [id, plain(o)]));

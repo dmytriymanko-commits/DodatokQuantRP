@@ -802,6 +802,8 @@ export const EN = {
   "Слово, число або 8.6 КК": "A word, a number or 8.6 KK",
   "Пошук за скороченнями кодексів": "Search by short names of the codes",
   "У «Законодавчій базі» можна шукати статтю так, як її називають: «8.6 КК», «8.6кк», «ДК 7.2», «ст. 5,1 ак». Скорочення видно поруч із назвою кодексу. «Адвокат Бігль» їх теж розуміє.": "In “Laws” an article can be found the way people name it: “8.6 KK”, “8.6kk”, “KK 8.6”, “8,6 KK”. The short name stands beside the title of the code. “Lawyer Beagle” understands them too.",
+  "Рухомі плитки на головній": "Movable tiles on the home page",
+  "Плитки на головній сторінці можна переставляти: затисніть плитку й перетягніть, куди зручно. Dodatok запам'ятає ваш порядок у кожному інтерфейсі. «Що нового?» лишилося в меню, а з головної його прибрано.": "The tiles of the home page change places: hold one and drag it where you like. Dodatok remembers your order in every look. “What's new?” is still in the menu, and no longer on the home page.",
   "Читаю статті...": "Reading the articles...",
   "Готові відповіді": "Ready answers",
   "Готових відповідей у базі: {}.": "Ready answers in the base: {}.",
