@@ -794,7 +794,7 @@ async function start() {
     async explain(text) {
       const who = user.id, me = mine(), question = String(text ?? "").trim().slice(0, 1000);
       if (question.length < 5) return { error: T("Опишіть подію або питання.") };
-      if (explaining) return { error: T("Тлумач ще відповідає на попереднє питання.") };
+      if (explaining) return { error: T("«Адвокат Бігль» ще відповідає на попереднє питання.") };
       const parts = partsFor(Object.fromEntries(Object.entries(books).filter(([name]) => user.admin || !user.closed?.includes(name)).map(([name, { library }]) => [name, library.data])), question);
       if (!parts.length) return { error: T("У законах і правилах не знайдено нічого схожого. Опишіть подію іншими словами.") };
       explaining = { who, question }; push();
@@ -802,7 +802,7 @@ async function start() {
         const r = await site.api(secretNow(), "explain", "POST", { question, parts: parts.map(({ title, text }) => ({ title, text })) }, 150_000);
         if (r.error) return r;
         const answer = answerOf(r, parts);
-        if (!answer) return { error: T("Тлумач відповів нерозбірливо. Спробуйте ще раз або опишіть інакше.") };
+        if (!answer) return { error: T("«Адвокат Бігль» відповів нерозбірливо. Спробуйте ще раз або опишіть інакше.") };
         me.asked = [{ key: randomUUID(), at: Date.now(), question, ...answer }, ...me.asked ?? []].slice(0, ASKED_MAX); store.save();
         return { left: Number(r.left) || 0 };
       } finally { explaining = null; push(); }
