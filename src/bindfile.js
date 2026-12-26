@@ -25,8 +25,9 @@ export function readBinds(source) {
 export function fromFile(source, binds, options) { const file = readBinds(source); return file.error ? file : addBinds(file.list, binds, options); }
 
 /** Adds binds to those a person has, each in its own folder. The same bind is not added twice, and a busy key stays with its owner. */
-export function addBinds(list, binds, { taken, chatKey, pictures = null }) {
-  const same = (b) => JSON.stringify([b.folder, b.title, b.text, b.image]), have = new Set(binds.map(same)), used = { ...taken }, added = [];
+export function addBinds(list, binds, { taken, takenIn, chatKey, pictures = null }) {
+  const same = (b) => JSON.stringify([b.folder, b.title, b.text, b.image]), have = new Set(binds.map(same)), sets = new Map(), shared = { ...taken }, added = [];
+  const usedIn = (folder) => { if (!takenIn) return shared; if (!sets.has(folder)) sets.set(folder, { ...takenIn(folder) }); return sets.get(folder); };
   let lost = 0, skipped = 0;
   for (const raw of list) {
     if (typeof raw?.text !== "string" && raw?.picture === undefined) continue;
@@ -34,6 +35,7 @@ export function addBinds(list, binds, { taken, chatKey, pictures = null }) {
     if (!bind) continue;
     if (have.has(same(bind))) { skipped++; continue; }
     have.add(same(bind));
+    const used = usedIn(bind.folder);
     let hotkey = typeof raw.hotkey === "string" ? knownHotkey(raw.hotkey) : "";
     if (hotkey && (used[hotkey] || opensChat(hotkey, chatKey))) { hotkey = ""; lost++; }
     if (hotkey) used[hotkey] = bind.title;
@@ -41,5 +43,5 @@ export function addBinds(list, binds, { taken, chatKey, pictures = null }) {
     added.push({ ...bind, id: randomUUID(), hotkey, ...link && { link }, ...flags.length && { flags }, ...raw.every && !bind.image && { every: minutes(raw.every) } });
   }
   if (!added.length && !skipped) return { error: T("У цьому файлі немає біндів.") };
-  return { binds: [...binds, ...added], added: added.length, lost, skipped, folder: new Set(added.map((b) => b.folder)).size === 1 ? added[0].folder : "" };
+  return { binds: [...binds, ...added], added: added.length, lost, skipped, folder: new Set(added.map((b) => b.folder)).size === 1 ? added[0].folder : "", folders: [...new Set(added.map((b) => b.folder))] };
 }

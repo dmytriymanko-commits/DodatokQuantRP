@@ -16,6 +16,9 @@ import { join } from "node:path";
 import { hits, snippet, wordsOf } from "../ui/find.js";
 import { compare, diff } from "../src/diff.js";
 import * as L from "../src/laws.js";
+import { DEFAULTS } from "../src/config.js";
+import { copyOf, takeCopy } from "../src/copy.js";
+import { neighbours, placed, readCode, settle, turnSet, working } from "../src/sets.js";
 import { createSender } from "../src/sender.js";
 
 const at = new Date(2026, 11, 5, 9, 7);
@@ -264,4 +267,30 @@ test("a choice is made before sending, and the cursor goes where the text asks",
   assert.deepEqual(steps("/do Вага: {|}г."), [{ say: "/do Вага: г.", back: 2 }]); assert.deepEqual(steps("кінець {|}"), [{ say: "кінець " }]);
   const r = rig(); await r.sender.send(bind("1", "Вага: {|}г.", false), {}, set);
   assert.deepEqual(r.log.filter((x) => typeof x === "string"), ["T", "Вага: г.", "Left", "Left"]);
+});
+
+test("sets with the same keys take turns, and a set brings its keys along", () => {
+  const b = (id, folder, hotkey, group) => ({ id, folder, title: id, text: "х", hotkey, enter: true, ...group && { group } });
+  const me = { binds: [b("a", "LSPD", "F5"), b("b", "BCSD", "F5"), b("c", "", "F7"), b("d", "EMS", "F7"), b("e", "FIB", "F8")] };
+  assert.deepEqual(settle(me, ["BCSD", "EMS", "FIB", ""]), ["BCSD", "EMS"]); assert.deepEqual(working(me).map((x) => x.id), ["a", "c", "e"]);
+  assert.deepEqual(turnSet(me, "BCSD", true), { gone: ["LSPD"], kept: [] }); assert.deepEqual(working(me).map((x) => x.id), ["b", "c", "e"]);
+  assert.deepEqual(turnSet(me, "EMS", true), { gone: [], kept: ["F7"] }, "binds without a category cannot go off");
+  assert.deepEqual(turnSet(me, "FIB", false).gone, []); assert.deepEqual(turnSet(me, "немає", false), { gone: [], kept: [] }); assert.deepEqual(me.off, ["LSPD", "FIB"]);
+  assert.deepEqual(neighbours(me, "LSPD").map((x) => x.id), ["a"]); assert.deepEqual(neighbours(me, "BCSD").map((x) => x.id), ["b", "c", "d"]);
+  const file = readBinds(toFile(me.binds)).list, busy = (folder) => folder ? {} : { F7: "«інше»" }, got = addBinds(file, [], { takenIn: busy, chatKey: "T" });
+  assert.deepEqual(got.binds.map((x) => x.hotkey), ["F5", "F5", "", "F7", "F8"]); assert.equal(got.lost, 1); assert.deepEqual(got.folders, ["LSPD", "BCSD", "", "EMS", "FIB"]);
+  const other = { binds: [], profile: {} }, settings = { ...DEFAULTS }; assert.ok(takeCopy(other, settings, copyOf(me, DEFAULTS)));
+  assert.deepEqual(other.binds.map((x) => x.hotkey), me.binds.map((x) => x.hotkey)); assert.deepEqual(other.off, ["LSPD", "FIB"]);
+});
+test("a card takes the place and the heading of another one of its set", () => {
+  const b = (id, folder, group) => ({ id, folder, ...group && { group } }), all = [b("1", "A", "x"), b("2", "A", "x"), b("9", "B"), b("3", "A", "y")], ids = (l) => l.map((x) => x.id).join("");
+  assert.equal(ids(placed(all, "1", "3")), "2931"); assert.equal(placed(all, "1", "3").at(-1).group, "y"); assert.equal(ids(placed(all, "3", "1")), "3129");
+  assert.equal(placed(all, "1", "9"), all); assert.equal(placed(all, "1", "1"), all); assert.equal(placed(all, "0", "1"), all);
+  assert.equal(readCode(" 7k3m-dxoq "), "7K3MDX0Q"); for (const bad of ["", null, "7K3MDX9", "7K3MDX9QQ", "../admin1"]) assert.equal(readCode(bad), "");
+});
+test("only a bind that was sent whole asks for a picture of the screen", async () => {
+  const sent = []; let front = true;
+  const sender = createSender({ sleep: async () => {}, onSent: (b) => sent.push(b.id), keyboard: { inGame: () => front, releaseModifiers: async () => {}, press() {}, write: async () => {} } }), s = { chatKey: "T", openDelay: 0, lineDelay: 0 };
+  await sender.send({ id: "1", text: "а", enter: true }, {}, s); await sender.send({ id: "2", text: "а", enter: false }, {}, s); front = false; await sender.send({ id: "3", text: "а", enter: true }, {}, s);
+  assert.deepEqual(sent, ["1"]);
 });

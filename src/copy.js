@@ -11,12 +11,12 @@ import { TIMERS_MAX, cleanTimer } from "./timers.js";
 
 export const NOTES_MAX = 200, NOTE_MAX = 20_000, STARS_MAX = 200, STAR_MAX = 8000;
 /** Those that belong to this computer stay here: the language, the programs of the game, and whether it is on. */
-const HERE = new Set(["lang", "games", "on"]), KEYS = ["showKey", "powerKey", "lawsKey", "wheelKey"];
+const HERE = new Set(["lang", "games", "on"]), KEYS = ["showKey", "powerKey", "lawsKey", "wheelKey", "shotKey", "recordKey"];
 const MINE = Object.keys(DEFAULTS).filter((k) => !HERE.has(k));
 
 export function copyOf(me, settings) {
   return {
-    v: 1, binds: me.binds.filter((b) => b.image === undefined), profile: me.profile, notes: me.notes ?? [], stars: me.stars ?? [],
+    v: 1, binds: me.binds.filter((b) => b.image === undefined), profile: me.profile, off: me.off ?? [], notes: me.notes ?? [], stars: me.stars ?? [],
     timers: (me.timers ?? []).map(({ end, ...t }) => t), settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
   };
 }
@@ -51,17 +51,24 @@ export const TIMER_PLACES = ["top-left", "top", "top-right", "bottom-left", "bot
 export function takeCopy(me, settings, data) {
   if (data?.v !== 1 || !Array.isArray(data.binds)) return false;
   Object.assign(settings, settingsOf(data.settings));
-  const taken = Object.fromEntries(KEYS.map((k) => settings[k]).filter(Boolean).map((k) => [k, true])), ids = new Set();
+  const taken = Object.fromEntries(KEYS.map((k) => settings[k]).filter(Boolean).map((k) => [k, true])), ids = new Set(), sets = new Map();
   const own = (v) => { let id = idOf(v); if (ids.has(id)) id = randomUUID(); ids.add(id); return id; };
-  const free = (v) => { const k = key(v); if (!k || taken[k] || opensChat(k, settings.chatKey)) return ""; taken[k] = true; return k; };
-  const pictures = me.binds.filter((b) => b.image !== undefined).map((b) => { ids.add(b.id); return { ...b, hotkey: free(b.hotkey) }; });
+  // Two sets may hold the same key; within one set, and for timers, a key works once.
+  const free = (v, folder) => {
+    const k = key(v), used = folder === undefined ? taken : sets.get(folder) ?? {};
+    if (!k || taken[k] || used[k] || (folder === undefined && [...sets.values()].some((s) => s[k])) || opensChat(k, settings.chatKey)) return "";
+    used[k] = true; if (folder !== undefined) sets.set(folder, used); return k;
+  };
+  const pictures = me.binds.filter((b) => b.image !== undefined).map((b) => { ids.add(b.id); return { ...b, hotkey: free(b.hotkey, b.folder) }; });
   me.binds = [...list(data.binds, 2000).flatMap((b) => {
     if (b.image !== undefined) return [];
     const { bind } = cleanBind({ ...b, hotkey: "" });
     if (!bind) return [];
     const flags = Array.isArray(b.flags) ? FLAGS.filter((f) => b.flags.includes(f)) : [];
-    return [{ ...bind, id: own(b.id), hotkey: free(b.hotkey), ...Number.isInteger(b.from) && { from: b.from }, ...flags.length && { flags }, ...flags.includes("schedulable") && { every: minutes(b.every) } }];
+    return [{ ...bind, id: own(b.id), hotkey: free(b.hotkey, bind.folder), ...Number.isInteger(b.from) && { from: b.from }, ...flags.length && { flags }, ...flags.includes("schedulable") && { every: minutes(b.every) } }];
   }), ...pictures];
+  const folders = new Set(me.binds.map((b) => b.folder));
+  if (Array.isArray(data.off)) me.off = data.off.filter((f) => f && folders.has(f));
   me.profile = Object.fromEntries(["name", "badge"].map((k) => [k, String(data.profile?.[k] ?? "").slice(0, 60)]));
   me.notes = list(data.notes, NOTES_MAX).map((n) => ({ id: own(n.id), text: String(n.text ?? "").slice(0, NOTE_MAX), at: Number(n.at) || 0 }));
   me.stars = list(data.stars, STARS_MAX).filter((s) => ["laws", "rules"].includes(s.book)).map((s) => ({ book: s.book, id: String(s.id).slice(0, 40), text: String(s.text ?? "").slice(0, STAR_MAX) }));

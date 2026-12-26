@@ -30,12 +30,12 @@ export function unlock(key, locked) {
   } catch { return null; }
 }
 
-export function packOf(me, settings) { const { v, binds, profile, settings: s } = copyOf(me, settings); return { v, binds, profile, settings: s }; }
+export function packOf(me, settings) { const { v, binds, off, profile, settings: s } = copyOf(me, settings); return { v, binds, off, profile, settings: s }; }
 /** Puts the chosen parts in place of what is here; notes, timers, favourites and binds with pictures stay. Somebody else's binds bring no keys that would get in the way. False when it is not a pack. */
 export function takePack(me, settings, pack, parts, own = true) {
   if (pack?.v !== 1 || !Array.isArray(pack.binds)) return false;
   const here = copyOf(me, settings), binds = own ? pack.binds : vetted(pack.binds, true).binds;
   // The keys of the program itself are a habit of its person, so a friend's do not come along.
-  const { showKey, powerKey, lawsKey, wheelKey, chatKey, ...looks } = pack.settings ?? {}, theirs = own ? pack.settings : { ...here.settings, ...looks };
-  return takeCopy(me, settings, { ...here, ...parts.binds && { binds }, ...parts.profile && { profile: pack.profile }, ...parts.settings && { settings: theirs } });
+  const { showKey, powerKey, lawsKey, wheelKey, shotKey, recordKey, chatKey, ...looks } = pack.settings ?? {}, theirs = own ? pack.settings : { ...here.settings, ...looks };
+  return takeCopy(me, settings, { ...here, ...parts.binds && { binds, off: pack.off ?? [] }, ...parts.profile && { profile: pack.profile }, ...parts.settings && { settings: theirs } });
 }

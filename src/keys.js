@@ -117,6 +117,12 @@ export function createKeyboard({ games, clipboard }) {
       for (let i = 0; i < 20; i++) { if (inGame()) { await sleep(120); return true; } await sleep(40); }
       return false;
     },
+    /** Presses a whole hotkey for another program, such as the one that takes pictures of the screen. */
+    async chord(hotkey) {
+      const all = partsOf(hotkey).map((k) => VIRTUAL.get(k)).filter(Boolean).map((vk) => ({ vk, scan: MapVirtualKeyW(vk, 0), flags: (vk >= 0x21 && vk <= 0x2e) || vk === 0x6f ? EXTENDED : 0 }));
+      if (!all.length) return;
+      send(all); await sleep(60); send(all.reverse().map((e) => ({ ...e, flags: e.flags | UP })));
+    },
     press(key) { send([event(key)]); send([event(key, true)]); },
     /** Waits until the fingers leave the keys of the bind, Ctrl, Alt and Shift, or lifts the last three for them. */
     async releaseModifiers(hotkey = "") {
