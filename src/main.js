@@ -312,8 +312,8 @@ async function start() {
 
   function show() { if (!win.isVisible()) act("show"); win.show(); stayOnTop(); win.moveTop(); win.focus(); }
   function stayOnTop() { win.setAlwaysOnTop(settings.onTop, settings.onTop ? "screen-saver" : "normal"); }
-  /** Only the administrator may let the windows into streams and screenshots. */
-  const inStream = () => Boolean(user?.admin && store.data.inStream);
+  /** Whether this person lets the windows into streams and screenshots; off until they say so. */
+  const inStream = () => Boolean(store.data.inStream);
   function pin() { settings.onTop = !settings.onTop; stayOnTop(); store.save(); trayMenu(); push(); act("pin", settings.onTop ? "поверх вікон" : "як звичайне вікно"); }
   function hide() { const back = win.isFocused(); win.hide(); act("hide"); if (back) keyboard.focusGame(); }
   /** When other windows may cover the tablet, the key first brings it to the front. */
@@ -733,7 +733,7 @@ async function start() {
       store.save(); push();
     },
     /** Shows the windows in streams, recordings and screenshots, or hides them there again. */
-    stream() { if (!user?.admin) return; store.data.inStream = !inStream(); store.save(); push(); act("stream", inStream() ? "видно" : "приховано"); },
+    stream() { store.data.inStream = !inStream(); store.save(); push(); act("stream", inStream() ? "видно" : "приховано"); },
     set(key, value) {
       if (key in LIMITS) { const [min, max] = LIMITS[key]; if (!Number.isFinite(value)) return; settings[key] = Math.min(max, Math.max(min, value)); }
       else if (key === "look" || key in PLAIN) {

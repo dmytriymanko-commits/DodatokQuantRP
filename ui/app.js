@@ -227,7 +227,7 @@ function fillMenu() {
   const go = (act) => () => { showMenu(false); act(); };
   $("menu").replaceChildren(...[
     h("button.item.pin", { onclick: () => call("pin"), "aria-pressed": String(onTop), title: onTop ? T("Поверх інших вікон: увімкнено") : T("Поверх інших вікон: вимкнено") }, icon("pin"), h("span", T("Закріпити вікно")), h("span.switch.small", h("span"))),
-    state.user?.admin && h("button.item.stream", { onclick: () => call("stream"), "aria-pressed": String(state.inStream), title: T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах.") }, icon("stream"), h("span", T("Видно на демонстрації")), h("span.switch.small", h("span"))),
+    state.user && h("button.item.stream", { onclick: () => call("stream"), "aria-pressed": String(state.inStream), title: T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах.") }, icon("stream"), h("span", T("Видно на демонстрації")), h("span.switch.small", h("span"))),
     h("button.item", { onclick: go(() => call("hide")) }, icon("hide"), h("span", T("Приховати")), h("kbd.key", keyName(showKey))),
     state.user && h("button.item", { onclick: go(() => open("settings")) }, icon("gear"), h("span", T("Налаштування"))),
     h("div.flags", { role: "group", "aria-label": T("Мова") }, Object.entries(LANGS).map(([id, name]) => h("button", { onclick: async () => { await keep(true); showMenu(false); call("language", id); }, "aria-pressed": String(id === lang), title: name, "aria-label": name }, flag(id)))),
