@@ -34,7 +34,7 @@ const ICONS = {
   play: "M8 5.5v13l10.5-6.5z", stop: "M7 7h10v10H7z", edit: "M5 19h3.5L18 9.5 14.5 6 5 15.5z", plus: "M12 6v12M6 12h12", refresh: "M19 12a7 7 0 1 1-2-5M19 4v4h-4", down: "M12 5v14M7 14l5 5 5-5", pin: "M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6", up: "M12 19V5M7 10l5-5 5 5", back: "M19 12H5M10 7l-5 5 5 5",
   idea: "M9.5 18h5M10.5 21h3M9.5 18c0-2.500-3.500-3.700-3.500-8a6 6 0 0 1 12 0c0 4.300-3.500 5.500-3.500 8",
   picture: "M4 5.500h16v13H4zM4 15.500l4.500-4 4 3.500 3-2.500 4.500 3.500M15.500 9.500h.01",
-  explain: "M4.500 5h15v11h-8l-4 3.500V16h-3zM10 9a2 2 0 1 1 2.800 1.800c-.600.300-.800.600-.800 1.200M12 13.800v.100", enter: "M19 6v5a3 3 0 0 1-3 3H5M9 10l-4 4 4 4", grip: "M9 6h.100M15 6h.100M9 12h.100M15 12h.100M9 18h.100M15 18h.100", fold: "M7 10l5 5 5-5", code: "M9 8l-4 4 4 4M15 8l4 4-4 4", timers: "M12 20.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM12 9v4l2.500 2M10 3h4M12 3v2.500", notes: "M6.500 4h11v16h-11zM9.500 8.500h5M9.500 12h5M9.500 15.500h3M4.500 8h3M4.500 12h3M4.500 16h3",
+  stream: "M4 5h16v11H4zM9 20h6M12 16v4", explain: "M4.500 5h15v11h-8l-4 3.500V16h-3zM10 9a2 2 0 1 1 2.800 1.800c-.600.300-.800.600-.800 1.200M12 13.800v.100", enter: "M19 6v5a3 3 0 0 1-3 3H5M9 10l-4 4 4 4", grip: "M9 6h.100M15 6h.100M9 12h.100M15 12h.100M9 18h.100M15 18h.100", fold: "M7 10l5 5 5-5", code: "M9 8l-4 4 4 4M15 8l4 4-4 4", timers: "M12 20.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM12 9v4l2.500 2M10 3h4M12 3v2.500", notes: "M6.500 4h11v16h-11zM9.500 8.500h5M9.500 12h5M9.500 15.500h3M4.500 8h3M4.500 12h3M4.500 16h3",
   star: "M12 4.500l2.300 4.900 5.200.7-3.800 3.700.9 5.300L12 16.500l-4.600 2.600.9-5.300L4.500 10.100l5.200-.7z", chat: "M4.500 5.500h15v10.500h-9l-4 3.500V16h-2z",
   cross: "M7 7l10 10M17 7L7 17",
   clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.500V12l3 2",
@@ -220,13 +220,14 @@ function flag(id) {
 }
 let filled;
 function fillMenu() {
-  const { onTop, showKey } = state.settings, key = JSON.stringify([onTop, showKey, Boolean(state.user)]);
+  const { onTop, showKey } = state.settings, key = JSON.stringify([onTop, showKey, Boolean(state.user), state.inStream]);
   if (key === filled) return;
   filled = key;
   const held = [...$("menu").querySelectorAll("button")].indexOf(document.activeElement);
   const go = (act) => () => { showMenu(false); act(); };
   $("menu").replaceChildren(...[
     h("button.item.pin", { onclick: () => call("pin"), "aria-pressed": String(onTop), title: onTop ? T("Поверх інших вікон: увімкнено") : T("Поверх інших вікон: вимкнено") }, icon("pin"), h("span", T("Закріпити вікно")), h("span.switch.small", h("span"))),
+    state.user?.admin && h("button.item.stream", { onclick: () => call("stream"), "aria-pressed": String(state.inStream), title: T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах.") }, icon("stream"), h("span", T("Видно на демонстрації")), h("span.switch.small", h("span"))),
     h("button.item", { onclick: go(() => call("hide")) }, icon("hide"), h("span", T("Приховати")), h("kbd.key", keyName(showKey))),
     state.user && h("button.item", { onclick: go(() => open("settings")) }, icon("gear"), h("span", T("Налаштування"))),
     h("div.flags", { role: "group", "aria-label": T("Мова") }, Object.entries(LANGS).map(([id, name]) => h("button", { onclick: async () => { await keep(true); showMenu(false); call("language", id); }, "aria-pressed": String(id === lang), title: name, "aria-label": name }, flag(id)))),
