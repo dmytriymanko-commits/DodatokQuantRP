@@ -46,7 +46,7 @@ const testing = app.isPackaged ? {} : process.env;
 if (testing.BINDER_DATA) app.setPath("userData", testing.BINDER_DATA);
 protocol.registerSchemesAsPrivileged([{ scheme: "picture", privileges: { standard: true, secure: true } }]);
 app.setAppUserModelId("ua.lilbeagle.dodatok");
-keepUnseen(app);
+const seenIn = keepUnseen(app);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(start);
 
 async function start() {
@@ -140,14 +140,14 @@ async function start() {
     if (!user) return base;
     const me = mine();
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
     };
   }
   let pushing;
-  function push() { clearTimeout(pushing); pushing = setTimeout(() => { const now = snapshot(); for (const w of windows()) w.webContents.send("state", now); }, 15); }
+  function push() { seenIn(inStream()); clearTimeout(pushing); pushing = setTimeout(() => { const now = snapshot(); for (const w of windows()) w.webContents.send("state", now); }, 15); }
   const windows = () => [win, lawsWin, askWin, wheelWin, timersWin].filter((w) => w && !w.isDestroyed());
   function note(text, kind = "info", go) { win?.webContents.send("note", { text, kind, go }); }
 
@@ -312,6 +312,8 @@ async function start() {
 
   function show() { if (!win.isVisible()) act("show"); win.show(); stayOnTop(); win.moveTop(); win.focus(); }
   function stayOnTop() { win.setAlwaysOnTop(settings.onTop, settings.onTop ? "screen-saver" : "normal"); }
+  /** Only the administrator may let the windows into streams and screenshots. */
+  const inStream = () => Boolean(user?.admin && store.data.inStream);
   function pin() { settings.onTop = !settings.onTop; stayOnTop(); store.save(); trayMenu(); push(); act("pin", settings.onTop ? "поверх вікон" : "як звичайне вікно"); }
   function hide() { const back = win.isFocused(); win.hide(); act("hide"); if (back) keyboard.focusGame(); }
   /** When other windows may cover the tablet, the key first brings it to the front. */
@@ -730,6 +732,8 @@ async function start() {
       mine().profile = Object.fromEntries(["name", "badge"].map((k) => [k, String(p[k] ?? "").trim().slice(0, 60)]));
       store.save(); push();
     },
+    /** Shows the windows in streams, recordings and screenshots, or hides them there again. */
+    stream() { if (!user?.admin) return; store.data.inStream = !inStream(); store.save(); push(); act("stream", inStream() ? "видно" : "приховано"); },
     set(key, value) {
       if (key in LIMITS) { const [min, max] = LIMITS[key]; if (!Number.isFinite(value)) return; settings[key] = Math.min(max, Math.max(min, value)); }
       else if (key === "look" || key in PLAIN) {
@@ -935,6 +939,7 @@ async function start() {
   hotkeys(true);
   setInterval(watchGame, 250); setInterval(watchKeys, 15); setInterval(schedule.tick, 1000); setInterval(timers.tick, 250); setInterval(saveCopy, 20_000);
   setInterval(noteGame, 5000); setTimeout(journal.flush, 3000); setInterval(journal.flush, 20_000);
+  seenIn(inStream());
   confirmSession(); setInterval(confirmSession, SITE_EVERY);
   setTimeout(() => { booksOnTime(); loreOnTime(); setInterval(() => { booksOnTime(); loreOnTime(); }, 20_000); }, 5000);
 }
