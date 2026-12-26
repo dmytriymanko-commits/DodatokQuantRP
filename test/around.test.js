@@ -305,7 +305,15 @@ test("addresses in somebody's text open in the browser, and nothing else does", 
 });
 test("the lamp burns only while a talk is open, and a screenshot comes only as a picture", async () => {
   const site = (answer) => createSite({ url: "https://s.test", fetch: async () => answer });
-  assert.deepEqual((await site(json(200, { ...marta, talk: { open: 2, fresh: 1 } })).who("x")).talk, { open: 2, fresh: 1 }); assert.equal((await site(json(200, { ...marta, talk: { open: 0 } })).who("x")).talk, undefined);
+  assert.deepEqual((await site(json(200, { ...marta, talk: { open: 2, fresh: 1, last: 7 } })).who("x")).talk, { open: 2, fresh: 1, last: 7 }); assert.equal((await site(json(200, { ...marta, talk: { open: 0 } })).who("x")).talk, undefined);
   const picture = (type, status = 200) => site(new Response("x", { status, headers: { "content-type": type } })).picture("s", 5);
   assert.deepEqual(await picture("image/png"), { type: "image/png", data: Buffer.from("x") }); assert.equal(await picture("text/html"), null); assert.equal(await picture("image/png", 404), null);
+});
+
+test("every answer to an idea is told once, where the person will see it", async () => {
+  const { unheard, wayToTell } = await import("../src/told.js");
+  assert.equal(unheard({ open: 1, fresh: 1, last: 5 }), true); assert.equal(unheard({ open: 1, fresh: 1, last: 5 }, 5), false);
+  assert.equal(unheard({ open: 1, fresh: 1, last: 6 }, 5), true, "a second answer in a talk not read yet");
+  assert.equal(unheard({ open: 1, fresh: 0, last: 6 }, 5), false, "read already"); assert.equal(unheard(undefined), false);
+  assert.equal(wayToTell({ focused: true, inGame: false }), "window"); assert.equal(wayToTell({ focused: false, inGame: true }), "game"); assert.equal(wayToTell({ focused: false, inGame: false }), "windows");
 });

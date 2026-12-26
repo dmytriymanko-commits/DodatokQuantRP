@@ -63,7 +63,7 @@ const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new
 const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
-const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], code: null, talk: 0 };
+const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], parts: [], code: null, talk: 0 };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
@@ -83,7 +83,7 @@ function keep(now) {
   if (!state.user || ASK || WHEEL || isFrozen(state.user)) return;
   const books = { ...shelf, [book]: { law: at.law, query: at.query } };
   for (const b in books) books[b] = { law: books[b].law, query: books[b].query };
-  const view = ALONE ? { page: at.page, books } : { page: at.page === "news" ? "home" : at.page, news: at.page === "news", folder: at.folder, tab: at.tab, books, edit: at.edit, idea: at.idea, folded: at.folded, note: at.note, before: at.before }, text = JSON.stringify(view);
+  const view = ALONE ? { page: at.page, books } : { page: at.page === "news" ? "home" : at.page, news: at.page === "news", folder: at.folder, tab: at.tab, books, edit: at.edit, idea: at.idea, folded: at.folded, parts: at.parts, note: at.note, before: at.before }, text = JSON.stringify(view);
   if (text === kept) return;
   clearTimeout(keeping);
   const save = () => { kept = text; return call("view", ALONE ? "laws" : "main", view); };
@@ -93,7 +93,7 @@ async function restore() {
   const v = state.view?.[ALONE ? "laws" : "main"];
   if (ALONE) at.page = Object.hasOwn(BOOKS, v?.page) ? v.page : "laws";
   if (!v) return;
-  for (const k of ALONE ? [] : ["folder", "tab", "edit", "idea", "folded", "before", "note"]) if (v[k] !== undefined) at[k] = v[k];
+  for (const k of ALONE ? [] : ["folder", "tab", "edit", "idea", "folded", "parts", "before", "note"]) if (v[k] !== undefined) at[k] = v[k];
   if (!ALONE && Object.hasOwn(PAGES, v.page)) at.page = v.page;
   for (const name of Object.keys(BOOKS)) {
     const { law, query = "" } = v.books?.[name] ?? {}, there = law && state[name].list.some((l) => l.id === law);
@@ -625,6 +625,9 @@ function editPage() {
 const MARK = { new: T("Нове"), changed: T("Є зміни"), gone: T("Прибрано з форуму") };
 async function openLaw(id, hit = -1) {
   const from = book; at.law = id; at.hit = hit;
+  // Wherever the rule was opened from, its category opens around it.
+  const rule = from === "rules" && state.rules.list.find((l) => l.id === id), part = rule && partOf(rule.title);
+  if (part && !at.parts.includes(part)) at.parts = [...at.parts, part];
   const text = await call("law", from, id);
   if (from === book && at.law === id) { lawText = text; render(true); }
 }
@@ -653,6 +656,13 @@ function lawsPage() {
   const marked = (text, title) => h("span.found", snippet(text, marksFor(at.query, title)).map(([hit, t]) => hit ? h("mark", t) : t));
   const topic = (l) => h("li", h("button.name", { onclick: () => openLaw(l.id), "aria-current": at.law === l.id && "true" }, l.title, codeOf(l.title) && h("span.code", codeOf(l.title)), l.kind && h("span.mark", MARK[l.kind])));
   const partName = (part) => ({ general: T("Загальні правила"), crime: T("Крайм дії"), state: T("Держ. структури"), other: T("Інше") })[part];
+  /** A category of the rules: a press opens the list of its topics under it, another one closes it. */
+  const category = (part) => {
+    const own = L.list.filter((l) => partOf(l.title) === part), shown = at.parts.includes(part);
+    const press = () => { at.parts = shown ? at.parts.filter((p) => p !== part) : [...at.parts, part]; relist(); items.querySelector(`[data-part="${part}"]`)?.focus(); keep(); };
+    return [h("li.part", h("button.fold", { "data-part": part, "aria-expanded": String(shown), onclick: press }, icon("fold"), h("span.title", partName(part), own.some((l) => l.kind) && h("span.mark", MARK.changed)), h("span.count", String(own.length)))),
+      ...shown ? own.length ? own.map((l) => { const li = topic(l); li.classList.add("inside"); return li; }) : [h("li.hint.inside", T("Тут поки немає правил."))] : []];
+  };
   const starred = (s) => { const title = L.list.find((l) => l.id === s.id)?.title ?? T("Закону вже немає"), short = s.text.replace(/\s+/g, " ").slice(0, 160);
     return h("li.fav", h("button", { onclick: () => { at.goto = s.text; openLaw(s.id); }, title: s.text.slice(0, 600) }, h("small", title), h("span.found", short)), h("div.favs", sendLaw(from, s.id, s.text), starButton(from, s.id, s.text))); };
   const fillList = relist = () => {
@@ -664,7 +674,7 @@ function lawsPage() {
     items.replaceChildren(...(words ? found.found.flatMap((f) => [
       f.id !== last && h("li.group", h("h2", f.title), h("span.count", String(found.counts[last = f.id]))),
       h("li", h("button", { onclick: () => openLaw(f.id, f.at), "aria-current": at.law === f.id && at.hit === f.at && "true" }, marked(f.text, f.title)))]).filter(Boolean)
-      : favourites.concat(from === "rules" && L.list.length ? PARTS.flatMap((part) => { const own = L.list.filter((l) => partOf(l.title) === part); return [h("li.group", h("h2", partName(part)), h("span.count", String(own.length))), ...own.map(topic)]; })
+      : favourites.concat(from === "rules" && L.list.length ? PARTS.flatMap(category)
         : L.list.map(topic))));
   };
   input.addEventListener("input", async () => {
@@ -1101,7 +1111,7 @@ function chime() {
   });
   setTimeout(() => audio.close(), 1500);
 }
-const timersOver = () => h(`ul.over${state.settings.timerPlace.startsWith("bottom") ? ".low" : ""}`, state.timersOn.map((t) => h(`li${t.end ? "" : ".done"}`, h("span", t.title), t.end ? countdown(t.end) : h("strong", T("Час вийшов")))));
+const timersOver = () => h(`ul.over${state.settings.timerPlace.startsWith("bottom") ? ".low" : ""}`, state.said && h("li.said", state.said), state.timersOn.map((t) => h(`li${t.end ? "" : ".done"}`, h("span", t.title), t.end ? countdown(t.end) : h("strong", T("Час вийшов")))));
 function timersPage() {
   if (at.timer) return timerForm(at.timer);
   const s = state.settings, make = (t) => { at.timer = { ...t }; render(true); };
@@ -1298,7 +1308,7 @@ let drawn;
 function render(force) {
   dress(state.settings);
   if (!WHEEL) bar(); keep();
-  if (TIMERS) { const key = JSON.stringify([state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
+  if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
   if (WHEEL) {
     if (!state.wheel) return;
     if (state.wheel.n !== drawn) { drawn = state.wheel.n; $("view").replaceChildren(wheelPage(state.wheel)); }

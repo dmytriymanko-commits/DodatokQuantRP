@@ -1,6 +1,11 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Правила за категоріями": "Rules by category",
+  "«Правила сервера» тепер відкриваються списком категорій. Натисніть на категорію, і під нею з'являться її правила, натисніть ще раз, і вони сховаються.": "“Server rules” now opens as a list of categories. Press a category and its rules appear under it, press again and they hide.",
+  "Відповідь розробника не загубиться": "The developer's answer will not get lost",
+  "Коли розробник відповість на вашу ідею, ви побачите це й під час гри: повідомлення з'явиться поверх неї на кілька секунд. Про кожну нову відповідь Dodatok скаже окремо, а про пропущену нагадає після запуску.": "When the developer answers your idea, you will see it during the game too: a message appears above it for a few seconds. Dodatok tells about every new answer separately, and reminds you of a missed one after it starts.",
+  "Тут поки немає правил.": "No rules here yet.",
   "Заповніть профіль.": "Fill in the profile.",
   "Розклад «{}» зупинено. {}": "The schedule of “{}” has stopped. {}",
   "Зображення не надсилається в чат.": "A picture cannot be sent to the chat.",
