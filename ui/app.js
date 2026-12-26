@@ -11,7 +11,7 @@ import { hits, snippet, wordsOf } from "./find.js";
 import { linksIn } from "./links.js";
 const { call, onState, onNote } = window.binder;
 /** The window above the game shows only the laws. */
-const TIMERS = location.hash === "#timers", WHEEL = location.hash === "#wheel" || TIMERS, ASK = location.hash === "#ask", ALONE = ASK || WHEEL || location.hash === "#laws";
+const TIMERS = location.hash === "#timers", HINTS = location.hash === "#hints", WHEEL = location.hash === "#wheel" || TIMERS || HINTS, ASK = location.hash === "#ask", ALONE = ASK || WHEEL || location.hash === "#laws";
 let state = await call("state");
 setLang(state.settings.lang); document.documentElement.lang = lang;
 
@@ -374,9 +374,21 @@ function binderPage() {
     h("div.tabs", tab("", T("Усі")), folders.map((f) => tab(f, f)), state.binds.length > 5 && find),
     at.folder && setBar(at.folder, off(at.folder)), none,
     list || h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
-    h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування"))));
+    h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування")), h("label.check", { title: T("Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.") }, hintsSwitch(), T("Підказка з клавішами поверх гри"))));
 }
 
+// ---- The hint above the game: which key sends what
+const HINTS_MOST = 42, HINTS_TALL = 14;
+/** The binds that work now and have a key, in the order of the binder. */
+const hintsOf = () => state.binds.filter((b) => b.hotkey && !state.off.includes(b.folder));
+function hintsOver(list) {
+  const shown = list.slice(0, HINTS_MOST), box = h(`div.hints${state.hintsLoose ? ".loose" : ""}`, state.hintsLoose && h("p", T("Перетягніть підказку, куди зручно")),
+    h("ul", shown.map((b) => h("li", h("span.combo", keysOf(b.hotkey).map((k) => h("kbd", k))), h("span.what", b.title)))), list.length > shown.length && h("p", T`і ще ${list.length - shown.length}`));
+  box.style.setProperty("--fill", `${Math.round(state.settings.hintsFill * 100)}%`); box.style.setProperty("--rows", Math.min(HINTS_TALL, shown.length));
+  return box;
+}
+const hintsSize = new ResizeObserver(([e]) => { const { width, height } = e.target.getBoundingClientRect(); if (width) call("hintsFit", width, height); });
+function hintsSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Підказка з клавішами поверх гри"), onchange: () => call("set", "hints", box.checked) }); box.checked = state.settings.hints; return box; }
 /** Which set works in the game: one press leaves only it. Several may work together too, by their own switches. */
 function profiles(folders) {
   const on = folders.filter((f) => !state.off.includes(f)), now = on.length === 1 ? on[0] : "";
@@ -1128,6 +1140,8 @@ function settingsPage() {
     row(T("Відкрити закони в грі"), T("Окреме вікно поверх гри, лише для читання законів і правил."), capture(s.lawsKey, s.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true })),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
     !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
+    !closed("binder") && row(T("Підказка з клавішами поверх гри"), T("Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї."), hintsSwitch()),
+    !closed("binder") && row(T("Тло підказки"), T("0% залишає тільки текст."), range("hintsFill", 0, 1, 0.05, percent)),
     !closed("binder") && row(T("Клавіша знімка екрана"), T("Та, якою робить знімок ваша програма, наприклад Steam чи NVIDIA. Dodatok натисне її після позначених біндів."), capture(s.shotKey, s.shotKey, (k) => ask("set", "shotKey", k))),
     !closed("binder") && row(T("Клавіша запису відео"), T("Так само для запису: її натискає Dodatok, а знімає ваша програма."), capture(s.recordKey, s.recordKey, (k) => ask("set", "recordKey", k))),
     row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
@@ -1343,7 +1357,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");
@@ -1363,6 +1377,12 @@ function render(force) {
   dress(state.settings);
   if (!WHEEL) bar(); keep();
   if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
+  if (HINTS) {
+    if (!state.user) return;
+    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, lang]);
+    if (key !== drawn) { drawn = key; hintsSize.disconnect(); const box = hintsOver(list); $("view").replaceChildren(box); hintsSize.observe(box); }
+    return;
+  }
   if (WHEEL) {
     if (!state.wheel) return;
     if (state.wheel.n !== drawn) { drawn = state.wheel.n; $("view").replaceChildren(wheelPage(state.wheel)); }

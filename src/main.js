@@ -41,7 +41,7 @@ import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
 import { PLAIN, interfaceValue, keepInterface, useInterface, wear } from "../ui/looks.js";
 
-const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 };
+const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 }, HINTS_SIZE = { width: 240, height: 300 };
 const setFiles = (...extensions) => [{ name: T("Профіль біндів"), extensions }];
 const LORE_AGAIN = 60 * 60_000, LORE_LOOK = 10 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000, SAID = 12_000;
 // Only for the tests: an installed program takes no orders from its surroundings.
@@ -90,7 +90,7 @@ async function start() {
   const site = createSite({ url: SITE, version: app.getVersion(), using: () => Boolean(win?.isVisible() || lawsWin?.isVisible() || keyboard.found()) });
   // What the person is looking through before adding it: a file, a profile of the shop.
   let offered = null, looked = null;
-  let user = store.data.session?.user ?? null, signing = null, win, lawsWin, askWin, wheelWin, timersWin, asking = null, tray, quitting = false, lastUse = Date.now();
+  let user = store.data.session?.user ?? null, signing = null, win, lawsWin, askWin, wheelWin, timersWin, hintsWin, hintsLoose = false, asking = null, tray, quitting = false, lastUse = Date.now();
   let inGame = false, failedKeys = [], registered = "", actions = {}, watched = new Set();
   // ---- The journal for the administrator
   const journal = createJournal({
@@ -159,22 +159,24 @@ async function start() {
     if (!user) return base;
     const me = mine();
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
     };
   }
   let pushing;
-  function push() { seenIn(inStream()); clearTimeout(pushing); pushing = setTimeout(() => { const now = snapshot(); for (const w of windows()) w.webContents.send("state", now); }, 15); }
-  const windows = () => [win, lawsWin, askWin, wheelWin, timersWin].filter((w) => w && !w.isDestroyed());
+  function push() { seenIn(inStream()); clearTimeout(pushing); pushing = setTimeout(() => { showHints(); const now = snapshot(); for (const w of windows()) w.webContents.send("state", now); }, 15); }
+  const windows = () => [win, lawsWin, askWin, wheelWin, timersWin, hintsWin].filter((w) => w && !w.isDestroyed());
   function note(text, kind = "info", go) { win?.webContents.send("note", { text, kind, go }); }
 
   // ---- The window
   /** The place where a window stood, if a screen is still there. */
   function placeOf(key) {
     const place = store.data[key];
-    const seen = place && screen.getAllDisplays().some(({ workArea: a }) => place.x > a.x - 400 && place.x < a.x + a.width - 200 && place.y >= a.y - 20 && place.y < a.y + a.height - 100);
+    // The hint is small and may stand in any corner.
+    const seen = place && screen.getAllDisplays().some(({ workArea: a, bounds: all }) => key === "hintsPlace" ? place.x > all.x - 100 && place.x < all.x + all.width - 30 && place.y > all.y - 30 && place.y < all.y + all.height - 20
+      : place.x > a.x - 400 && place.x < a.x + a.width - 200 && place.y >= a.y - 20 && place.y < a.y + a.height - 100);
     return seen ? place : {};
   }
   const sizes = new WeakMap();
@@ -190,8 +192,8 @@ async function start() {
     w.webContents.on("render-process-gone", (_, d) => sys("window", `${title}: ${d.reason}`));
     w.webContents.on("console-message", (e) => { if (e.level === "error") sys("error", `${title}: ${e.message}`); });
     if (key) w.on("moved", () => { const [x, y] = w.getPosition(); store.data[key] = { x, y }; store.save(); });
-    w.on("focus", () => { lastUse = Date.now(); hotkeys(); });
-    w.on("blur", () => { lastUse = Date.now(); hotkeys(); });
+    w.on("focus", () => { lastUse = Date.now(); hotkeys(); hintsSoon(); });
+    w.on("blur", () => { lastUse = Date.now(); hotkeys(); hintsSoon(); });
     w.loadFile(join(ROOT, "ui/index.html"), { hash });
     return w;
   }
@@ -261,6 +263,28 @@ async function start() {
     timersWin = makeWindow(TIMERS_SIZE, "", T("Таймери"), "timers");
     timersWin.setFocusable(false); timersWin.setIgnoreMouseEvents(true); timersWin.setSkipTaskbar(true);
     timersWin.once("ready-to-show", appear);
+  }
+
+  // ---- The keys of the binds, almost transparent, above the game. The mouse goes through it, except while a window of
+  // the program is in front: then it is carried to any place on the screen, and stays there.
+  let hintsTimer;
+  const hintsSoon = () => { clearTimeout(hintsTimer); hintsTimer = setTimeout(showHints, 150); };
+  function showHints() {
+    const own = windows().some((w) => w.isFocused());
+    if (quitting) return;
+    if (!user || frozen() || !settings.on || !settings.hints || shutBinder() || !(inGame || own) || !working(mine()).some((b) => b.hotkey)) { if (hintsWin && !hintsWin.isDestroyed()) hintsWin.hide(); return; }
+    const hold = () => { hintsWin.setIgnoreMouseEvents(!own); hintsWin.setFocusable(own); hintsWin.setSkipTaskbar(true); if (hintsLoose !== own) { hintsLoose = own; push(); } };
+    if (hintsWin && !hintsWin.isDestroyed()) {
+      const hidden = !hintsWin.isVisible();
+      if (hidden || hintsLoose !== own) hold();
+      if (hidden) { hintsWin.showInactive(); hintsWin.setAlwaysOnTop(true, "screen-saver"); hintsWin.moveTop(); }
+      return;
+    }
+    const placed = "x" in placeOf("hintsPlace");
+    hintsWin = makeWindow(HINTS_SIZE, "hintsPlace", T("Підказка"), "hints");
+    if (!placed) { const { workArea: s } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); hintsWin.setPosition(s.x + 16, Math.round(s.y + s.height * 0.25)); }
+    hintsWin.on("close", (event) => { if (!quitting && user) event.preventDefault(); });
+    hold(); hintsWin.once("ready-to-show", showHints);
   }
 
   // ---- The copy in the cloud, for whoever turns it on. Nobody else's program can ask for it.
@@ -546,7 +570,7 @@ async function start() {
   const seal = (secret) => safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(secret).toString("base64") : "";
   /** The key opens only for the Windows account that locked it, so a copied file connects nobody. */
   function secretNow() { try { return safeStorage.decryptString(Buffer.from(store.data.session.secret, "base64")); } catch { return ""; } }
-  function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
+  function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; hintsWin?.destroy(); hintsWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
   /** An announcement of the administrator: it stands on the tablet until it is read, and Windows shows it once when the tablet is hidden. */
   function tell(before) {
     if (!frozen() && unheard(user.talk, mine().talkTold)) {
@@ -674,6 +698,15 @@ async function start() {
         const png = kindOf(bytes) ? null : await toPng(bytes, String(name)), id = pictures.put(png ?? bytes);
         return id ? { id } : { error: T("Не вдалося відкрити це зображення. Збережіть його як PNG або JPG і спробуйте ще раз.") };
       } catch (e) { console.error("picture:", e.message); return { error: T("Не вдалося зберегти зображення на диск.") }; }
+    },
+    /** The hint is as large as what it shows. */
+    hintsFit(width, height) {
+      if (!hintsWin || hintsWin.isDestroyed() || !(width > 0 && height > 0)) return;
+      const size = { width: Math.min(1200, Math.ceil(width)), height: Math.min(1000, Math.ceil(height)) };
+      const real = scaled(size), [x, y] = hintsWin.getPosition(), at = { x, y, ...placeOf("hintsPlace") }, { bounds: s } = screen.getDisplayNearestPoint(at);
+      // A longer list by the edge moves in, and goes back to its place when it is short again.
+      sizes.set(hintsWin, size); hintsWin.setResizable(true);
+      hintsWin.setBounds({ x: Math.max(s.x, Math.min(at.x, s.x + s.width - real.width)), y: Math.max(s.y, Math.min(at.y, s.y + s.height - real.height)), ...real }); hintsWin.setResizable(false);
     },
     /** Turns a whole set on or off. */
     bindSet(folder, on) {
@@ -858,7 +891,7 @@ async function start() {
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
-      else if (["notifyLaws", "timerSound", "instant"].includes(key)) settings[key] = Boolean(value);
+      else if (["notifyLaws", "timerSound", "instant", "hints"].includes(key)) settings[key] = Boolean(value);
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
       else if (["showKey", "powerKey", "lawsKey", "wheelKey", "setKey", "shotKey", "recordKey"].includes(key)) {
