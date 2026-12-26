@@ -26,6 +26,7 @@ import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.
 import { isOn, neighbours, placed, readCode, settle, turnSet, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
+import { unheard, wayToTell } from "./told.js";
 import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
@@ -42,7 +43,7 @@ import { PLAIN, interfaceValue, keepInterface, useInterface, wear } from "../ui/
 
 const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 };
 const setFiles = (...extensions) => [{ name: T("Профіль біндів"), extensions }];
-const LORE_AGAIN = 60 * 60_000, LORE_LOOK = 10 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000;
+const LORE_AGAIN = 60 * 60_000, LORE_LOOK = 10 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000, SAID = 12_000;
 // Only for the tests: an installed program takes no orders from its surroundings.
 const testing = app.isPackaged ? {} : process.env;
 if (testing.BINDER_DATA) app.setPath("userData", testing.BINDER_DATA);
@@ -158,7 +159,7 @@ async function start() {
     if (!user) return base;
     const me = mine();
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -245,9 +246,17 @@ async function start() {
     const { bounds: s } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), { width, height } = scaled(TIMERS_SIZE), [line, side = ""] = settings.timerPlace.split("-");
     timersWin.setBounds({ x: Math.round(side === "left" ? s.x + 16 : side === "right" ? s.x + s.width - width - 16 : s.x + (s.width - width) / 2), y: Math.round(line === "top" ? s.y + 16 : s.y + s.height - height - 16), width, height });
   }
+  /** A message above the game for a while, in the same place as the timers. */
+  let said = null;
+  function tellInGame(text) {
+    clearTimeout(said?.timer);
+    said = { text, timer: setTimeout(() => { said = null; showTimers(); push(); }, SAID) };
+    showTimers(); push();
+  }
+  const overGame = () => Boolean(user && !frozen() && inGame && (said || timers.shown().length));
   function showTimers() {
-    if (!user || frozen() || !inGame || !timers.shown().length) { if (timersWin && !timersWin.isDestroyed()) timersWin.hide(); return; }
-    const appear = () => { if (!inGame || !timers.shown().length) return; placeTimers(); timersWin.showInactive(); timersWin.setAlwaysOnTop(true, "screen-saver"); timersWin.moveTop(); };
+    if (!overGame()) { if (timersWin && !timersWin.isDestroyed()) timersWin.hide(); return; }
+    const appear = () => { if (!overGame()) return; placeTimers(); timersWin.showInactive(); timersWin.setAlwaysOnTop(true, "screen-saver"); timersWin.moveTop(); };
     if (timersWin && !timersWin.isDestroyed()) return timersWin.isVisible() ? undefined : appear();
     timersWin = makeWindow(TIMERS_SIZE, "", T("Таймери"), "timers");
     timersWin.setFocusable(false); timersWin.setIgnoreMouseEvents(true); timersWin.setSkipTaskbar(true);
@@ -533,9 +542,12 @@ async function start() {
   function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
   /** An announcement of the administrator: it stands on the tablet until it is read, and Windows shows it once when the tablet is hidden. */
   function tell(before) {
-    if ((user.talk?.fresh ?? 0) > (before.talk?.fresh ?? 0)) {
-      if (win.isVisible()) note(T("Розробник відповів на вашу ідею."), "info", "talk");
-      else if (Notification.isSupported()) { const a = new Notification({ title: "Dodatok", body: T("Розробник відповів на вашу ідею."), icon: join(ROOT, "build/icon.png") }); a.on("click", () => { show(); if (user?.talk) win.webContents.send("note", { open: true, go: "talk" }); }); a.show(); }
+    if (!frozen() && unheard(user.talk, mine().talkTold)) {
+      mine().talkTold = user.talk.last; store.save();
+      const text = T("Розробник відповів на вашу ідею."), way = wayToTell({ focused: win.isFocused(), inGame });
+      if (way === "window") note(text, "info", "talk");
+      else if (way === "game") tellInGame(text);
+      else if (Notification.isSupported()) { const a = new Notification({ title: "Dodatok", body: text, icon: join(ROOT, "build/icon.png") }); a.on("click", () => { show(); if (user?.talk) win.webContents.send("note", { open: true, go: "talk" }); }); a.show(); }
     }
     const { notice } = user;
     if (!notice || notice.id === before.notice?.id || notice.id === mine().noticeRead || win.isVisible() || !Notification.isSupported()) return;
@@ -554,11 +566,12 @@ async function start() {
     const secret = secretNow();
     if (!secret) return leave();
     try {
-      const now = await site.who(secret);
+      const now = await site.who(secret), before = user;
       if (!user) return;
       if (now?.blocked !== undefined) return shut(now.blocked);
       if (!now) { leave(); return note(T("Сайт більше не знає цього планшета. Увійдіть на сайті ще раз."), "error"); }
-      if (JSON.stringify(now) !== JSON.stringify(user)) { const before = user; user = store.data.session.user = now; store.save(); if (isFrozen(before) !== frozen()) turnBreak(); push(); booksOnTime(); tell(before); }
+      if (JSON.stringify(now) !== JSON.stringify(user)) { user = store.data.session.user = now; store.save(); if (isFrozen(before) !== frozen()) turnBreak(); push(); booksOnTime(); }
+      tell(before);
     } catch (e) { console.error("site:", e.message); /* Without the internet the person stays in. */ }
   }
 
