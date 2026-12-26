@@ -2,7 +2,7 @@
 import { steps } from "./binds.js";
 import { T } from "../ui/lang.js";
 
-export function createSender({ keyboard, sleep, onState = () => {} }) {
+export function createSender({ keyboard, sleep, onState = () => {}, onSent = () => {} }) {
   let running;
   const stop = () => { if (running) running.stopped = true; };
 
@@ -48,6 +48,7 @@ export function createSender({ keyboard, sleep, onState = () => {} }) {
       await job.done;
       if (running === job) running = undefined;
       onState({ id: null, problem, left: !problem && !job.stopped && !bind.enter });
+      if (!problem && !job.stopped && bind.enter) onSent(bind);
       return problem;
     },
   };

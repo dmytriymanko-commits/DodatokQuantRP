@@ -37,6 +37,9 @@ app.whenReady().then(async () => { try {
     assert.deepEqual(readFileSync(out, "utf8").trim().split("\n"), lines);
   };
   await say(said, false); console.log("typed:", said);
+  // Whole hotkeys for other programs: the same window answers to them.
+  writeFileSync(out, ""); await keyboard.chord("T"); await sleep(200); await keyboard.write("знімок", false); await sleep(60); await keyboard.chord("Enter"); await sleep(500);
+  assert.equal(readFileSync(out, "utf8").trim(), "знімок"); console.log("chord: ok");
   await clipboard.writeText("моє");
   await say([...said, "довге ".repeat(40).trim(), "Останнє"], true); console.log("sent at once");
   await sleep(1500); assert.equal(await clipboard.readText(), "моє", "the person's own copy is back");

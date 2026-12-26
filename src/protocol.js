@@ -36,8 +36,6 @@ export function readProtocol(data) {
       }
       if (!str(item.text).trim()) { miss(T("бінди без тексту")); continue; }
       if (link) miss(T("картинка біля тексту"));
-      if (item.recordAfterBind) miss(T("запис після бінда"));
-      if (item.screenshotAfterBind) miss(T("знімок екрана після бінда"));
       if (item.blockGameKey) miss(T("блокування клавіші в грі"));
       if (item.trigger && item.trigger !== "press") miss(T("інший спосіб натискання"));
       list.push({ ...base, text: item.text, enter: item.autoSend !== false, flags: FLAGS.filter((f) => item[f] === true), ...Number.isFinite(item.scheduleMinutes) && { every: item.scheduleMinutes } });
