@@ -834,6 +834,8 @@ export const EN = {
   "«Підтримай автора» вгорі пишеться тим шрифтом, який ви обрали в «Інтерфейсі». З великим текстом верхні кнопки більше не виходять за край.": "“Support the author” at the top is written in the font you chose in “Interface”. With large text the buttons at the top no longer slip off the edge.",
   "Напис і під час перерви": "The words stay during a break",
   "«Підтримай автора» вгорі видно й тоді, коли триває технічна перерва.": "“Support the author” at the top is also visible while a technical break is on.",
+  "Стійкіше під час атак": "Steadier during attacks",
+  "Якщо сайт перевантажать, Dodatok не викине вас із входу: бінди, збережені закони, таймери й блокнот працюватимуть далі.": "If the site is flooded, Dodatok keeps you signed in: binds, saved laws, timers and notes go on working.",
   "Підтримай автора": "Support the author",
   "На головній сторінці з'явився маленький QR-код. Наведіть на нього камеру телефона або натисніть, якщо хочете підтримати автора. Це за бажанням: Dodatok працює для всіх однаково.": "The home page has a small QR code. Point your phone camera at it or click it if you wish to support the author. It is up to you: Dodatok works the same for everybody.",
   "Повзунок технічної перерви": "A switch for the technical break",

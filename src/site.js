@@ -21,7 +21,8 @@ export function createSite({ url, version = "", using = () => false, fetch = glo
   async function who(secret) {
     const answer = await ask(secret);
     if (answer.status === 401) {
-      const why = await answer.json().catch(() => null);
+      // A guard that stands before the site during an attack may refuse as well, with a page of its own: that is not the site's answer, and the person stays in.
+      const why = await answer.json().catch(() => { throw new Error("somebody before the site answered 401"); });
       return why?.error === "blocked" ? { blocked: String(why.reason ?? "") } : null;
     }
     if (!answer.ok) throw new Error(`the site answered ${answer.status}`);
