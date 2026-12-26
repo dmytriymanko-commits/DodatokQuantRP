@@ -144,7 +144,7 @@ function tap() {
   document.querySelector(".screen").append(dog);
 }
 $("sign").addEventListener("click", tap);
-$("idea").append(icon("idea"), T("Поділитись ідеєю")); $("idea").addEventListener("click", () => open("idea"));
+$("idea").append(icon("idea"), T("Поділитись ідеєю")); $("idea").title = T("Поділитись ідеєю"); $("idea").addEventListener("click", () => open("idea"));
 function whatsNew(fresh) {
   // The handwriting is drawn for Ukrainian; English is written in the font of the signature.
   const svg = lang === "en" ? h("span.penned", T("Що нового?")) : penned.cloneNode(true);
@@ -195,6 +195,16 @@ async function exit() {
   $("tools").querySelector(".exit").focus({ focusVisible: false });
 }
 $("support").addEventListener("click", () => call("support"));
+/** With large letters the top bar gives up its extras one by one, so nothing overlaps and the buttons on the right stay in the window. */
+const BAR = document.querySelector(".bar");
+function fit() {
+  const [left, middle, tools] = BAR.children, end = (box) => Math.max(...[...box.children].map((e) => e.getBoundingClientRect().right));
+  for (const tight of ["", "idea", "idea sign", "idea sign support"]) {
+    BAR.dataset.tight = tight;
+    if (end(left) + 8 <= middle.getBoundingClientRect().left && middle.getBoundingClientRect().right + 8 <= tools.getBoundingClientRect().left && BAR.scrollWidth <= BAR.clientWidth) break;
+  }
+}
+const fitting = new ResizeObserver(fit); for (const box of [BAR, ...BAR.children]) fitting.observe(box);
 function bar() {
   $("clock").replaceChildren(h("b", new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })), h("span", day.format(new Date())));
   const [dot, text] = !state.user ? ["", T("Вхід не виконано")] : state.running ? ["on", T("Надсилаю в чат")] : state.game.found ? ["on", T("Гру знайдено")] : ["wait", T("Чекаю на гру")];
