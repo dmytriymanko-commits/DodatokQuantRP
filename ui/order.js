@@ -45,3 +45,53 @@ export function sortable(menu, onmove) {
     e.preventDefault(); onmove(from, to);
   });
 }
+
+/** Stands the tiles in this order. An odd last one takes the whole row, so no hole is left beside it. */
+export function stand(tiles) { tiles.forEach((x, i) => { x.style.order = i + 1; x.classList.toggle("full", tiles.length % 2 === 1 && i === tiles.length - 1); }); }
+/**
+ * Lets the tiles of a page in two columns change places while the mouse holds one, in any direction. The rest make way at once.
+ * `onend(ids)` is called when it is let go, with the new order or null. Alt with an arrow does the same from the keyboard.
+ */
+export function sortableTiles(box, onend) {
+  const tiles = () => [...box.querySelectorAll(":scope > [data-tile]")].sort((a, b) => a.style.order - b.style.order);
+  const ids = () => tiles().map((x) => x.dataset.tile), spot = (x) => ({ left: x.offsetLeft, top: x.offsetTop, width: x.offsetWidth, height: x.offsetHeight });
+  stand([...box.querySelectorAll(":scope > [data-tile]")]);
+  box.addEventListener("pointerdown", (e) => {
+    const item = e.target.closest("[data-tile]");
+    if (e.button !== 0 || !item || tiles().length < 2) return;
+    const before = ids().join(), point = (ev) => { const b = box.getBoundingClientRect(); return { x: ev.clientX - b.left + box.scrollLeft, y: ev.clientY - b.top + box.scrollTop }; };
+    const home = spot(item), first = point(e), grip = { x: first.x - home.left, y: first.y - home.top };
+    let dragging = false, last = null, over = null;
+    const follow = (p) => { const s = spot(item); item.style.transform = `translate(${p.x - Math.min(grip.x, s.width - 12) - s.left}px, ${p.y - Math.min(grip.y, s.height - 8) - s.top}px)`; };
+    const step = () => {
+      const p = point(last), hit = tiles().find((x) => { const s = spot(x); return p.x >= s.left && p.x < s.left + s.width && p.y >= s.top && p.y < s.top + s.height; }) ?? null;
+      // A tile is passed once on entering it: when it is taller than the held one, the two would otherwise swap back and forth.
+      if (hit && hit !== item && hit !== over) {
+        const list = tiles(), was = new Map(list.map((x) => [x, spot(x)]));
+        stand(moved(list, list.indexOf(item), list.indexOf(hit)));
+        for (const x of list) { const a = was.get(x), b = spot(x); if (x !== item && (a.left !== b.left || a.top !== b.top)) x.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: "none" }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 170, easing: "ease-out" }); }
+      }
+      over = hit; follow(p);
+    };
+    const move = (ev) => {
+      last = ev;
+      if (!dragging) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return; dragging = true; box.dataset.sorting = "1"; item.classList.add("held"); item.setPointerCapture(e.pointerId); }
+      const b = box.getBoundingClientRect(); if (ev.clientY < b.top + 30) box.scrollTop -= 14; else if (ev.clientY > b.bottom - 30) box.scrollTop += 14;
+      step();
+    };
+    const end = (ev) => {
+      for (const [name, fn] of [["pointermove", move], ["pointerup", end], ["pointercancel", end]]) removeEventListener(name, fn);
+      if (!dragging) return;
+      delete box.dataset.sorting; item.classList.remove("held"); item.style.transform = "";
+      const quiet = (c) => { c.stopPropagation(); c.preventDefault(); };
+      addEventListener("click", quiet, { capture: true, once: true }); setTimeout(() => removeEventListener("click", quiet, true));
+      onend(ev.type === "pointerup" && ids().join() !== before ? ids() : null);
+    };
+    for (const [name, fn] of [["pointermove", move], ["pointerup", end], ["pointercancel", end]]) addEventListener(name, fn);
+  });
+  box.addEventListener("keydown", (e) => {
+    const list = tiles(), from = list.indexOf(e.target.closest("[data-tile]")), to = from + ({ ArrowUp: -2, ArrowLeft: -1, ArrowDown: 2, ArrowRight: 1 }[e.key] ?? 0);
+    if (!e.altKey || from < 0 || to === from || to < 0 || to >= list.length) return;
+    e.preventDefault(); onend(moved(list, from, to).map((x) => x.dataset.tile));
+  });
+}

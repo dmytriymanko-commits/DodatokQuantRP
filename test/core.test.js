@@ -5,7 +5,7 @@ import { createWatcher, hotkeyFrom, isGlobal, knownHotkey } from "../src/hotkeys
 import { addBinds, fileName, fromFile, readBinds, toFile } from "../src/bindfile.js";
 import { download, publicLink, theirHotkey } from "../src/protocol.js";
 import { hasFresh, visibleNews } from "../src/news.js";
-import { inOrder, moved } from "../ui/order.js";
+import { inOrder, moved, stand } from "../ui/order.js";
 import { install, packed } from "../src/shop.js";
 import { PLAIN, isWorn, keepInterface, useInterface, wear } from "../ui/looks.js";
 import { createPictures, kindOf, spot } from "../src/pictures.js";
@@ -293,4 +293,9 @@ test("only a bind that was sent whole asks for a picture of the screen", async (
   const sender = createSender({ sleep: async () => {}, onSent: (b) => sent.push(b.id), keyboard: { inGame: () => front, releaseModifiers: async () => {}, press() {}, write: async () => {} } }), s = { chatKey: "T", openDelay: 0, lineDelay: 0 };
   await sender.send({ id: "1", text: "а", enter: true }, {}, s); await sender.send({ id: "2", text: "а", enter: false }, {}, s); front = false; await sender.send({ id: "3", text: "а", enter: true }, {}, s);
   assert.deepEqual(sent, ["1"]);
+});
+
+test("an odd last tile of the home page takes the whole row", () => {
+  const tile = () => ({ style: {}, full: false, classList: { toggle(_, on) { this.on = on; } } }), of = (n) => { const all = Array.from({ length: n }, tile); stand(all); return all.map((x) => [x.style.order, x.classList.on]); };
+  assert.deepEqual([of(3), of(2), of(0)], [[[1, false], [2, false], [3, true]], [[1, false], [2, false]], []]);
 });

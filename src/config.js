@@ -3,7 +3,7 @@ export const SITE = "https://beagle-family.up.railway.app";
 
 // The interface everybody begins with is the one the owner of Dodatok made for themselves.
 export const DEFAULTS = {
-  lang: "uk", on: true, onTop: true, order: [], showKey: "F9", powerKey: "F10", lawsKey: "", wheelKey: "", shotKey: "", recordKey: "", chatKey: "T",
+  lang: "uk", on: true, onTop: true, order: [], tiles: [], showKey: "F9", powerKey: "F10", lawsKey: "", wheelKey: "", shotKey: "", recordKey: "", chatKey: "T",
   openDelay: 200, lineDelay: 1500, instant: true, size: 1, opacity: 1, look: "pine", text: 0.95, icons: 1, wall: "", pen: "", font: "", nav: "", binds: "", corners: "soft", notifyLaws: true, timerSound: true, timerPlace: "top-right",
   games: ["GTA5.exe", "GTA5_Enhanced.exe", "ragemp_v.exe"],
 };
