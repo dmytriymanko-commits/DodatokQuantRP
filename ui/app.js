@@ -165,7 +165,11 @@ function whatsNew(fresh) {
 /** What the person is in Dodatok, beside their photo. */
 const STATUS = { admin: () => T("Адміністратор"), tester: () => "Beta-test" };
 const badge = (u) => { const s = statusOf(u); return s && h(`em.status.${s}`, STATUS[s]()); };
-const face = (u) => u.avatar ? h("img.face", { src: u.avatar, alt: "" }) : h("span.face", [...u.name][0].toLocaleUpperCase("uk"));
+/** The photo as in Discord. The moving copies lie over the still ones and show under the pointer (style.css). */
+const face = (u) => {
+  const layer = (cls, still, moving) => [h(`img.${cls}${still && moving ? ".rests" : ""}`, { src: still || moving, alt: "" }), still && moving && h(`img.${cls}.moves`, { src: moving, alt: "" })];
+  return h("span.face", u.avatar ? layer("photo", u.avatar, u.moving) : [...u.name][0].toLocaleUpperCase("uk"), u.frame && layer("ring", u.frame.still, u.frame.src));
+};
 let sideKey, side;
 function sidebar() {
   const changed = Object.fromEntries(Object.keys(BOOKS).map((b) => [b, state[b].list.filter((l) => l.kind).length])), fresh = state.newsFresh, nav = inOrder(NAV, state.settings.order);

@@ -8,6 +8,13 @@ import { T } from "../ui/lang.js";
 export const newSecret = () => randomBytes(32).toString("base64url");
 export const keyOf = (secret) => createHash("sha256").update(secret).digest("base64url");
 
+const fromDiscord = (at) => typeof at === "string" && at.startsWith("https://cdn.discordapp.com/") ? at : "";
+/** The photo as in Discord: the still one, and the moving copy and the frame when the person has them. */
+function lookOf(u) {
+  const moving = fromDiscord(u.moving), src = fromDiscord(u.frame?.src), still = fromDiscord(u.frame?.still);
+  return { avatar: fromDiscord(u.avatar), ...(moving ? { moving } : {}), ...(src ? { frame: { src, ...(still ? { still } : {}) } } : {}) };
+}
+
 export function createSite({ url, version = "", using = () => false, fetch = globalThis.fetch }) {
   const ask = (secret, method = "GET") => fetch(`${url}/binder/me`, { method, redirect: "manual", headers: { authorization: `Bearer ${secret}`, "x-dodatok": version, "x-dodatok-use": using() ? "1" : "0" }, signal: AbortSignal.timeout(15_000) });
   /** The person; null when the site does not know this tablet; {blocked: reason} when the administrator closed the program to them. Throws when the site gave no clear answer. */
@@ -20,7 +27,7 @@ export function createSite({ url, version = "", using = () => false, fetch = glo
     if (!answer.ok) throw new Error(`the site answered ${answer.status}`);
     const u = await answer.json();
     if (typeof u.id !== "string" || typeof u.name !== "string" || !u.name) throw new Error("the site sent no person");
-    return { id: u.id, name: u.name, username: String(u.username ?? ""), avatar: /^https:\/\/cdn\.discordapp\.com\//.test(u.avatar) ? u.avatar : "", ...(u.admin === true ? { admin: true, ideas: Number(u.ideas) || 0 } : {}), ...(u.pause === true ? { pause: true } : {}), ...(u.tester === true ? { tester: true } : {}), ...(["enter", "set"].includes(u.code) ? { code: u.code } : {}), ...(u.refresh ? { refresh: Object.fromEntries(["laws", "rules"].filter((b) => Number.isFinite(u.refresh[b])).map((b) => [b, u.refresh[b]])) } : {}), ...(Array.isArray(u.closed) ? { closed: u.closed.map(String) } : {}), ...(Number.isFinite(u.copy) ? { copy: u.copy } : {}), ...(u.notice?.text ? { notice: { id: Number(u.notice.id), text: String(u.notice.text), at: Number(u.notice.at) } } : {}), ...(Array.isArray(u.hidden) && u.hidden.length ? { hidden: u.hidden.map(String) } : {}) };
+    return { id: u.id, name: u.name, username: String(u.username ?? ""), ...lookOf(u), ...(u.admin === true ? { admin: true, ideas: Number(u.ideas) || 0 } : {}), ...(u.pause === true ? { pause: true } : {}), ...(u.tester === true ? { tester: true } : {}), ...(["enter", "set"].includes(u.code) ? { code: u.code } : {}), ...(u.refresh ? { refresh: Object.fromEntries(["laws", "rules"].filter((b) => Number.isFinite(u.refresh[b])).map((b) => [b, u.refresh[b]])) } : {}), ...(Array.isArray(u.closed) ? { closed: u.closed.map(String) } : {}), ...(Number.isFinite(u.copy) ? { copy: u.copy } : {}), ...(u.notice?.text ? { notice: { id: Number(u.notice.id), text: String(u.notice.text), at: Number(u.notice.at) } } : {}), ...(Array.isArray(u.hidden) && u.hidden.length ? { hidden: u.hidden.map(String) } : {}) };
   }
   /** The shop, the ideas and the administrator's desk. Returns what the site sent, or {error} in words for the person. */
   async function api(secret, path, method = "GET", body, patience = 20_000) {

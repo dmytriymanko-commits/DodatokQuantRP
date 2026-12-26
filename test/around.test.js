@@ -52,6 +52,9 @@ test("only the site's own no signs a person out", async () => {
   assert.equal(await who(async () => json(401, {})), null);
   for (const status of [303, 404, 503]) await assert.rejects(who(async () => new Response(null, { status })));
   assert.equal((await who(async () => json(200, { ...marta, avatar: "https://evil.test/x.png" }))).avatar, "");
+  const cdn = "https://cdn.discordapp.com/", look = { avatar: `${cdn}a.webp`, moving: `${cdn}a.webp?animated=true`, frame: { src: `${cdn}f.png`, still: `${cdn}g.png` } };
+  assert.deepEqual(await who(async () => json(200, { ...marta, ...look })), { ...marta, ...look }, "the moving photo and the frame come along");
+  assert.deepEqual(await who(async () => json(200, { ...marta, moving: "https://evil.test/x", frame: { src: "https://evil.test/y" } })), marta);
 });
 test("a closed program says why, and only the administrator is one", async () => {
   const who = (code, body) => createSite({ url: "https://s.test", version: "1.3.0", using: () => true, fetch: async (_, o) => { assert.deepEqual([o.headers["x-dodatok"], o.headers["x-dodatok-use"]], ["1.3.0", "1"]); return json(code, body); } }).who("x");
