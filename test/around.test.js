@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Laws from "../src/laws.js";
+import { DURING_BREAK, isFrozen, statusOf } from "../ui/pause.js";
 import { codeOf, isCode, marksFor } from "../ui/codes.js";
 import { isDue, isWeekDue } from "../src/laws.js";
 import { NEWS } from "../src/news.js";
@@ -140,6 +141,7 @@ test("the site says which sections are closed and what everybody should read", a
   const who = (body) => createSite({ url: "https://s.test", fetch: async () => json(200, { ...marta, ...body }) }).who("x");
   assert.deepEqual(await who({ closed: ["binder"], notice: { id: 3, text: "Увага", at: 5 } }), { ...marta, closed: ["binder"], notice: { id: 3, text: "Увага", at: 5 } });
   assert.deepEqual(await who({ closed: "binder", notice: { id: 3 } }), marta);
+  assert.deepEqual(await who({ pause: true, tester: true }), { ...marta, pause: true, tester: true }); assert.deepEqual(await who({ pause: 1, tester: "так" }), marta);
 });
 
 test("a scheduled bind goes at once and then every few minutes, but never while the player is busy", async () => {
@@ -282,4 +284,10 @@ test("an article is found by the short name of its code, however it is written",
   assert.equal(isCode("кк", "Кримінально-процесуальний кодекс"), false); assert.equal(marksFor("8.6 кк", "Кримінальний кодекс").length, 1); assert.equal(marksFor("8.6 кк", "Дорожній кодекс").length, 2);
   const filler = { topics: { 7: { id: "7", title: "Реєстр", now: Array.from({ length: 700 }, (_, i) => `${i} крадіжка`) } } };
   assert.ok(partsFor({ laws, more: filler }, "що буде за 7.2 дк", 200).some((p) => p.id === "2" && p.at === 0), "the lawyer gets the very article");
+});
+
+test("a technical break stops everybody but the administrator and the testers", () => {
+  assert.deepEqual([null, {}, { pause: true }, { pause: true, code: "enter" }, { pause: true, admin: true }, { pause: true, tester: true }, { tester: true }].map(isFrozen), [false, false, true, true, false, false, false]);
+  assert.deepEqual([null, {}, { tester: true }, { admin: true, tester: true }].map(statusOf), ["", "", "tester", "admin"]);
+  for (const name of ["fire", "saveBind", "explain", "set", "desk", "pause"]) assert.ok(!DURING_BREAK.has(name), name);
 });

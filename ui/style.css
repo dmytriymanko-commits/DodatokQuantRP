@@ -306,3 +306,19 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 .bind.carried { position: relative; z-index: 2; pointer-events: none; background: var(--solid); box-shadow: 0 8px 22px rgb(0 0 0 / .35); } .bind.over-here { outline: 2px solid var(--pen); outline-offset: 2px; }
 .binds .acts .tool { flex: none; width: 32px; height: 32px; } .binds .acts { gap: 0; } .binds .acts .drop[data-sure] { width: auto; }
 .index .name .code { display: inline-block; margin: 0 0 0 .5rem; padding: 1px 6px; border-radius: calc(8px * var(--r)); background: var(--lift); color: var(--soft); font-size: .74rem; white-space: nowrap; }
+
+/* The status beside the photo, and the technical break */
+.status { display: inline-block; flex: none; padding: 1px 9px; border-radius: 99px; background: color-mix(in srgb, var(--pen) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pen) 60%, transparent); color: var(--ink); font: 600 .74rem/1.35rem var(--font); white-space: nowrap; }
+.status.admin { background: var(--pen); color: var(--on-pen); } .me > .status { z-index: 1; margin-top: -.6rem; line-height: 1.1rem; } .me > .status.tester { background: color-mix(in srgb, var(--pen) 26%, var(--solid)); }
+.form textarea.nicks { flex: none; height: 4.4rem; min-height: 0; }
+:is([data-nav=dock], [data-nav=rail]) .me > .status { position: absolute; margin: 0; left: 50%; bottom: -6px; padding: 0 6px; background: var(--solid); translate: -50% 0; font-size: .58rem; line-height: 1rem; } :is([data-nav=dock], [data-nav=rail]) .me .status.admin { background: var(--pen); }
+.paused { margin-left: .8rem; padding: 2px 10px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--pen) 22%, transparent); color: var(--ink); font: inherit; -webkit-app-region: no-drag; } button.paused { cursor: pointer; }
+.gears { overflow: visible; } .gears path { fill: var(--pen); animation: gear linear infinite; } .gears g:nth-child(2) path { fill: var(--ink); opacity: .85; } .gears g:nth-child(3) path { fill: var(--soft); }
+@keyframes gear { to { transform: rotate(360deg); } }
+.break { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100%; padding: 10px 40px 50px; text-align: center; } .break .gears { width: 250px; margin-bottom: 14px; }
+.break h1 { margin: 0; font-size: 2.3rem; line-height: 1.2; } .break .word { display: inline-block; white-space: nowrap; } .break .word span { display: inline-block; animation: rise 3.2s ease-in-out calc(var(--n) * .07s) infinite; }
+@keyframes rise { 0%, 30%, 100% { transform: none; color: var(--ink); } 12% { transform: translateY(-9px); color: var(--pen); } }
+.break .wait { margin: 0; color: var(--soft); font-size: 1.35rem; letter-spacing: .06em; } .dots i { font-style: normal; animation: dot 1.5s infinite; } .dots i:nth-child(2) { animation-delay: .25s; } .dots i:nth-child(3) { animation-delay: .5s; } @keyframes dot { 0%, 100% { opacity: .15; } 40% { opacity: 1; } }
+.tape { width: min(420px, 80%); height: 12px; margin: 10px 0 6px; border-radius: 99px; overflow: hidden; background: repeating-linear-gradient(-45deg, var(--pen) 0 14px, var(--tile) 14px 28px) 0 0 / 39.6px 100%; animation: tape 1.1s linear infinite; } @keyframes tape { to { background-position-x: 39.6px; } }
+.break-card { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; padding: 14px 18px; border-radius: calc(18px * var(--r)); background: var(--tile); } .break-card > div { flex: 1; } .break-card h2 { margin: 0 0 4px; } .break-card .hint { margin: 0; } .break-card .gears { flex: none; width: 92px; } .break-card:not(.on) .gears path { animation-play-state: paused; } .break-card .btn { flex: none; }
+@media (prefers-reduced-motion: reduce) { .gears path, .break .word span, .dots i, .tape { animation: none; } }

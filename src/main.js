@@ -30,6 +30,7 @@ import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
+import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
@@ -114,7 +115,7 @@ async function start() {
 
   // ---- Binds that go by themselves
   const schedule = createSchedule({
-    ready: () => Boolean(user && settings.on && inGame && !asking && !wheel && !choosing && !sender.running() && !keyboard.needsAdmin() && !watcher.typing(Date.now())),
+    ready: () => Boolean(user && !frozen() && settings.on && inGame && !asking && !wheel && !choosing && !sender.running() && !keyboard.needsAdmin() && !watcher.typing(Date.now())),
     async send(id) {
       const bind = mine().binds.find((b) => b.id === id);
       const why = !bind ? "" : missing(bind.text, mine().profile).length ? T("Заповніть профіль.") : unfit(bind);
@@ -128,6 +129,8 @@ async function start() {
   /** The administrator has hidden "Біндер": its new parts wait together with it. */
   const shutBinder = () => !user?.admin && (user?.closed ?? ["binder"]).includes("binder");
 
+  /** A technical break: the program stands still for everybody but the administrator and the testers. */
+  const frozen = () => isFrozen(user);
   /** This person's binds and profile. */
   function mine() {
     if (!user) throw new Error("not signed in");
@@ -228,7 +231,7 @@ async function start() {
     timersWin.setBounds({ x: Math.round(side === "left" ? s.x + 16 : side === "right" ? s.x + s.width - width - 16 : s.x + (s.width - width) / 2), y: Math.round(line === "top" ? s.y + 16 : s.y + s.height - height - 16), width, height });
   }
   function showTimers() {
-    if (!user || !inGame || !timers.shown().length) { if (timersWin && !timersWin.isDestroyed()) timersWin.hide(); return; }
+    if (!user || frozen() || !inGame || !timers.shown().length) { if (timersWin && !timersWin.isDestroyed()) timersWin.hide(); return; }
     const appear = () => { if (!inGame || !timers.shown().length) return; placeTimers(); timersWin.showInactive(); timersWin.setAlwaysOnTop(true, "screen-saver"); timersWin.moveTop(); };
     if (timersWin && !timersWin.isDestroyed()) return timersWin.isVisible() ? undefined : appear();
     timersWin = makeWindow(TIMERS_SIZE, "", T("Таймери"), "timers");
@@ -246,7 +249,7 @@ async function start() {
   let explaining = null;
   async function saveCopy() {
     const who = user?.id, me = user && mine(), { cloud } = me ?? {};
-    if (!cloud?.on || cloud.newer || copying || Date.now() - copyFailed < 5 * 60_000) return;
+    if (!cloud?.on || frozen() || cloud.newer || copying || Date.now() - copyFailed < 5 * 60_000) return;
     const data = copyOf(me, settings), print = printOf(data);
     if (print === cloud.print) return;
     copying = true;
@@ -333,11 +336,12 @@ async function start() {
   function hotkeys(again = false) {
     const wanted = {};
     if (settings.showKey) wanted[settings.showKey] = toggle;
-    if (user && settings.lawsKey && (inGame || windows().some((w) => w.isFocused()))) wanted[settings.lawsKey] = toggleLaws;
-    if (user && settings.powerKey && (inGame || win?.isFocused())) wanted[settings.powerKey] = () => power();
-    if (user && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; makeWheel(); }
-    if (user && settings.on && inGame) for (const b of working(mine()).sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey) wanted[b.hotkey] ??= () => fire(b.id);
-    if (user && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey) wanted[t.hotkey] ??= () => timers.toggle(t.id);
+    const works = user && !frozen();
+    if (works && settings.lawsKey && (inGame || windows().some((w) => w.isFocused()))) wanted[settings.lawsKey] = toggleLaws;
+    if (works && settings.powerKey && (inGame || win?.isFocused())) wanted[settings.powerKey] = () => power();
+    if (works && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; makeWheel(); }
+    if (works && settings.on && inGame) for (const b of working(mine()).sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey) wanted[b.hotkey] ??= () => fire(b.id);
+    if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey) wanted[t.hotkey] ??= () => timers.toggle(t.id);
     // While a new key is being chosen, the old ones must reach the form.
     if (choosing) for (const k of Object.keys(wanted)) delete wanted[k];
     actions = wanted;
@@ -386,7 +390,7 @@ async function start() {
   }
 
   async function fire(id) {
-    const bind = user && settings.on && mine().binds.find((b) => b.id === id);
+    const bind = user && !frozen() && settings.on && mine().binds.find((b) => b.id === id);
     if (!bind) return;
     if (bind.image) return picture?.id === id ? hidePicture() : showPicture(bind);
     const empty = missing(bind.text, mine().profile);
@@ -458,7 +462,7 @@ async function start() {
   const openBooks = () => Object.fromEntries(Object.entries(books).filter(([name]) => user.admin || !user.closed?.includes(name)).map(([name, { library }]) => [name, library.data]));
   /** Takes the books and the newest ready answers from the site, at the start and then every ten minutes. */
   async function loreOnTime() {
-    if (!user) return;
+    if (!user || frozen()) return;
     if (user.admin) teachLore().catch((e) => console.error("lore:", e));
     if (Date.now() - loreNow.asked < LORE_LOOK) return;
     loreNow.asked = Date.now(); await takeLore();
@@ -520,6 +524,12 @@ async function start() {
     n.on("click", show); n.show();
   }
   function shut(reason) { leave(); note(T`Адміністратор закрив вам доступ до Dodatok.${reason ? T` Причина: ${reason}` : ""}`, "error"); }
+  /** The break has begun or ended for this person: whatever was running stops, and the keys fall silent or work again. */
+  function turnBreak() {
+    if (frozen()) { sender.stop(); schedule.stop(); hidePicture(); closed.askClose(); if (wheel) { clearInterval(wheel.timer); wheel = null; } if (wheelWin && !wheelWin.isDestroyed()) wheelWin.hide(); if (lawsWin && !lawsWin.isDestroyed() && lawsWin.isVisible()) hideLaws(); }
+    else if (!win.isVisible() && Notification.isSupported()) { const n = new Notification({ title: "Dodatok", body: T("Технічні роботи завершено. Dodatok знову працює."), icon: join(ROOT, "build/icon.png") }); n.on("click", show); n.show(); }
+    hotkeys(true); showTimers(); sys("pause", frozen() ? "програму зупинено" : "програма знову працює");
+  }
   async function confirmSession() {
     if (!user) return;
     const secret = secretNow();
@@ -529,7 +539,7 @@ async function start() {
       if (!user) return;
       if (now?.blocked !== undefined) return shut(now.blocked);
       if (!now) { leave(); return note(T("Сайт більше не знає цього планшета. Увійдіть на сайті ще раз."), "error"); }
-      if (JSON.stringify(now) !== JSON.stringify(user)) { const before = user; user = store.data.session.user = now; store.save(); push(); booksOnTime(); tell(before); }
+      if (JSON.stringify(now) !== JSON.stringify(user)) { const before = user; user = store.data.session.user = now; store.save(); if (isFrozen(before) !== frozen()) turnBreak(); push(); booksOnTime(); tell(before); }
     } catch (e) { console.error("site:", e.message); /* Without the internet the person stays in. */ }
   }
 
@@ -736,6 +746,10 @@ async function start() {
     },
     async noticeSend(text) { const r = await site.api(secretNow(), "admin/notice", "POST", { text: String(text) }); if (!r.error) await confirmSession(); return r; },
     async noticeDrop(id) { const r = await site.api(secretNow(), `admin/notice/${Number(id)}`, "DELETE"); if (!r.error) await confirmSession(); return r; },
+    /** Stops the program for everybody but the testers, or lets it go on. */
+    async pause(on) { const r = await site.api(secretNow(), "admin/break", "POST", { on: on === true }); if (!r.error) await confirmSession(); return r; },
+    testersAdd: (names) => site.api(secretNow(), "admin/testers", "POST", { names: String(names).slice(0, 8000) }),
+    testerDrop: (name) => site.api(secretNow(), `admin/testers/${encodeURIComponent(name)}`, "DELETE"),
     kick: (id) => site.api(secretNow(), `admin/kick/${encodeURIComponent(id)}`, "POST", {}),
     /** Opens the person in Discord: the program if there is one, or the browser. */
     async discord(id) {
@@ -930,7 +944,7 @@ async function start() {
   ipcMain.handle("call", async (event, name, ...args) => {
     if (!windows().some((w) => w.webContents === event.sender)) return;
     lastUse = Date.now();
-    const run = Object.hasOwn(open, name) ? open[name] : user && Object.hasOwn(closed, name) ? closed[name] : null;
+    const run = Object.hasOwn(open, name) ? open[name] : user && Object.hasOwn(closed, name) && (!frozen() || DURING_BREAK.has(name)) ? closed[name] : null;
     if (!run) return;
     const what = actOf(name, args, { binds: user ? mine().binds : [], titleOf });
     if (Array.isArray(what) && name === "quit") act(...what);
