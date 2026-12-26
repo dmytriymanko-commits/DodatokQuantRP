@@ -1,5 +1,6 @@
 // The library of laws: what the forum says now, and what this person has already read.
 import { compare, isChanged } from "./diff.js";
+import { inLaw, placesIn } from "../ui/codes.js";
 import { hits, wordsOf } from "../ui/find.js";
 
 const kyiv = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv" });
@@ -85,9 +86,14 @@ export function read(laws, id) {
   return { id, title: t.title, url: t.url, kind: kindOf(t), changedAt: t.changedAt, paragraphs, changes: paragraphs.filter(isChanged).length };
 }
 
-/** Paragraphs that hold every word of the query, wherever they are: the first ones, and how many there are in each law. */
+/**
+ * Paragraphs that hold every word of the query, wherever they are: the first ones, and how many there are in each law.
+ * A query that names a law ("8.6 КК") looks only there, the article itself first.
+ */
 export function search(laws, query, limit = 80) {
   const words = wordsOf(query), found = [], counts = {};
+  const named = list(laws).flatMap(({ id, title }) => { const how = inLaw(query, title), places = how ? placesIn(laws.topics[id].now, how) : []; return places.map((at) => ({ id, title, at, text: laws.topics[id].now[at] })); });
+  if (named.length) { for (const { id } of named) counts[id] = (counts[id] ?? 0) + 1; return { found: named.slice(0, limit), counts, total: named.length }; }
   if (words.length) for (const { id, title } of list(laws)) for (const [at, text] of laws.topics[id].now.entries()) {
     if (!hits(text, words).length) continue;
     counts[id] = (counts[id] ?? 0) + 1;

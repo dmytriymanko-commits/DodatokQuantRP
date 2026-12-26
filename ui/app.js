@@ -5,6 +5,7 @@ import { PARTS, partOf } from "./rules.js";
 import { CORNERS, FONTS, LISTS, LOOKS, NAVS, PENS, WALLS, inkOn, isWorn, lookOf, penOn } from "./looks.js";
 import { LANGS, T, lang, locale, setLang } from "./lang.js";
 import { WHEEL_MOST, spokeAt } from "./wheel.js";
+import { codeOf, inLaw, isArticle, marksFor } from "./codes.js";
 import { hits, snippet, wordsOf } from "./find.js";
 const { call, onState, onNote } = window.binder;
 /** The window above the game shows only the laws. */
@@ -614,10 +615,10 @@ function starButton(from, id, text) {
 const sendLaw = (from, id, text) => h("button.tool", { type: "button", onclick: () => ask("lawSend", from, id, text), title: T("Надіслати в чат гри"), "aria-label": T("Надіслати в чат гри") }, icon("chat"));
 function lawsPage() {
   const L = state[book], from = book;
-  const input = h("input", { type: "search", value: at.query, placeholder: T("Слово, число чи символ"), "aria-label": BOOKS[book].search, title: T("Enter: наступний збіг, Shift+Enter: попередній") });
+  const input = h("input", { type: "search", value: at.query, placeholder: from === "laws" ? T("Слово, число або 8.6 КК") : T("Слово, число чи символ"), "aria-label": BOOKS[book].search, title: T("Enter: наступний збіг, Shift+Enter: попередній") });
   const items = h("ul.scroll"), total = h("p.total", { role: "status" });
-  const marked = (text) => h("span.found", snippet(text, wordsOf(at.query)).map(([hit, t]) => hit ? h("mark", t) : t));
-  const topic = (l) => h("li", h("button.name", { onclick: () => openLaw(l.id), "aria-current": at.law === l.id && "true" }, l.title, l.kind && h("span.mark", MARK[l.kind])));
+  const marked = (text, title) => h("span.found", snippet(text, marksFor(at.query, title)).map(([hit, t]) => hit ? h("mark", t) : t));
+  const topic = (l) => h("li", h("button.name", { onclick: () => openLaw(l.id), "aria-current": at.law === l.id && "true" }, l.title, codeOf(l.title) && h("span.code", codeOf(l.title)), l.kind && h("span.mark", MARK[l.kind])));
   const partName = (part) => ({ general: T("Загальні правила"), crime: T("Крайм дії"), state: T("Держ. структури"), other: T("Інше") })[part];
   const starred = (s) => { const title = L.list.find((l) => l.id === s.id)?.title ?? T("Закону вже немає"), short = s.text.replace(/\s+/g, " ").slice(0, 160);
     return h("li.fav", h("button", { onclick: () => { at.goto = s.text; openLaw(s.id); }, title: s.text.slice(0, 600) }, h("small", title), h("span.found", short)), h("div.favs", sendLaw(from, s.id, s.text), starButton(from, s.id, s.text))); };
@@ -629,7 +630,7 @@ function lawsPage() {
     let last;
     items.replaceChildren(...(words ? found.found.flatMap((f) => [
       f.id !== last && h("li.group", h("h2", f.title), h("span.count", String(found.counts[last = f.id]))),
-      h("li", h("button", { onclick: () => openLaw(f.id, f.at), "aria-current": at.law === f.id && at.hit === f.at && "true" }, marked(f.text)))]).filter(Boolean)
+      h("li", h("button", { onclick: () => openLaw(f.id, f.at), "aria-current": at.law === f.id && at.hit === f.at && "true" }, marked(f.text, f.title)))]).filter(Boolean)
       : favourites.concat(from === "rules" && L.list.length ? PARTS.flatMap((part) => { const own = L.list.filter((l) => partOf(l.title) === part); return [h("li.group", h("h2", partName(part)), h("span.count", String(own.length))), ...own.map(topic)]; })
         : L.list.map(topic))));
   };
@@ -679,14 +680,15 @@ function reader(L) {
   /** 0 looks for the words again, 1 and -1 go to the next and the previous place. */
   seek = (step) => {
     if (step) { if (places.length) { now = (now + step + places.length) % places.length; showPlace(); } return; }
-    const words = wordsOf(at.query);
+    const words = marksFor(at.query, lawText.title);
 
     places = words.length ? hitRanges(text, words) : [];
     finds.hidden = !words.length;
     CSS.highlights.set(ALL, new Highlight(...places.flatMap((x) => x.ranges)));
     // The search counts the paragraphs of the text as it is now, without the removed ones.
     const wanted = at.hit < 0 ? null : text.children[lawText.paragraphs.map((p, i) => [p, i]).filter(([p]) => p.some(([k]) => k !== "-"))[at.hit]?.[1]];
-    now = places.length ? Math.max(0, places.findIndex(({ p }) => p === wanted)) : -1;
+    const numbers = inLaw(at.query, lawText.title)?.numbers ?? [];
+    now = places.length ? Math.max(0, places.findIndex(({ p }) => wanted ? p === wanted : numbers.some((n) => isArticle(p.textContent, n)))) : -1;
     showPlace();
   };
   requestAnimationFrame(() => {

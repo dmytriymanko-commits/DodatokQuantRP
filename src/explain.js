@@ -1,5 +1,6 @@
 // "Адвокат Бігль": a person tells in their own words what happened. The articles that may fit are found here, in the library of this computer;
 // the site gives them to the AI together with the question, and the answer names them by number. Their text is always shown from the library.
+import { inLaw, isArticle } from "../ui/codes.js";
 
 /** Enough for the closest articles with their neighbours; the less there is to read, the sooner the answer comes. The site takes up to 130 000. */
 export const TEXTS_MAX = 60_000, PARTS_MAX = 600;
@@ -30,6 +31,9 @@ export function partsFor(books, question, most = TEXTS_MAX, count = PARTS_MAX) {
   const seen = seeks.map((s) => bodies.map((ws) => ws.filter((w) => w.startsWith(s)).length));
   const worth = seen.map((row) => Math.log(1 + all.length / (1 + row.filter(Boolean).length)));
   const score = all.map((p, i) => seeks.reduce((n, s, k) => n + worth[k] * (seen[k][i] ? 1 + Math.min(seen[k][i], 3) / 6 : 0) + (titles.get(`${p.book}:${p.id}`).some((w) => w.startsWith(s)) ? worth[k] / 4 : 0), 0) / (1 + bodies[i].length / 400));
+  // "8.6 КК" in the question means that very article.
+  const refs = new Map([...titles.keys()].map((key) => [key, inLaw(question, all.find((p) => `${p.book}:${p.id}` === key).title)?.numbers ?? []]));
+  all.forEach((p, i) => { if (refs.get(`${p.book}:${p.id}`).some((n) => isArticle(p.text, n))) score[i] += 1000; });
   const taken = new Set(); let room = most;
   const take = (i) => { const p = all[i]; if (!p || taken.has(i) || taken.size >= count || cost(p) > room) return; taken.add(i); room -= cost(p); };
   const near = (i, j) => all[j]?.book === all[i].book && all[j]?.id === all[i].id;
