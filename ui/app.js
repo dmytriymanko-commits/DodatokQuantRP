@@ -995,16 +995,27 @@ function cloudTab() {
 // ---- The interpreter of laws and rules
 const VERDICTS = { right: T("Правильно, це дозволено"), wrong: T("Неправильно, це порушення"), depends: T("Залежить від обставин"), info: T("Пояснення"), unknown: T("У текстах немає відповіді") };
 function explainPage() {
-  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Чи мав він право?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю закони, це до хвилини") : T("Запитати адвоката"));
+  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Чи мав він право?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю статті...") : T("Запитати адвоката"));
   text.value = busy ? state.explaining : at.event; text.readOnly = busy;
-  text.addEventListener("input", () => { at.event = text.value; });
+  const ready = h("div.ready"); let waiting;
+  /** Answers written in advance come up while the person is still typing. */
+  const look = async () => {
+    const typed = text.value, found = typed.trim().length < 5 ? [] : await call("ready", typed);
+    if (typed !== text.value) return;
+    ready.replaceChildren(...(found.length ? [h("h2", T("Готові відповіді")), ...found.map((a) => h("details.answer", { "data-verdict": a.verdict }, h("summary", h("strong.verdict", a.question), h("span", a.short)),
+      h("p.lines", h("strong", VERDICTS[a.verdict]), a.why && `\n${a.why}`), h("ul.articles", a.articles.map(article))))] : []));
+  };
+  text.addEventListener("input", () => { at.event = text.value; clearTimeout(waiting); waiting = setTimeout(look, 200); });
   const article = (a) => h("li", h("button.go", { type: "button", title: T("Відкрити в законах"), onclick: () => { at.goto = a.text; follow(`${a.book}:${a.id}`); } }, h("small", a.title), h("span", a.text)));
+  look();
   return h("section.page", h("div.head", h("h1", T("«Адвокат Бігль»"))), h("div.scroll.explain",
     h("form.form", { onsubmit: async (e) => {
       e.preventDefault(); if (busy) return; const asked = text.value, r = await ask("explain", asked);
       if (r) { if (at.event === asked) at.event = ""; say(T`Готово. На сьогодні лишилося питань: ${r.left}.`); }
       state = await call("state"); if (at.page === "explain") render(true);
     } }, h("label", T("Що сталося або що хочете знати?"), text), h("div.rowed", go, h("p.hint", T("Відповідає ШІ від Google, він може помилятися. Перевіряйте статті під відповіддю й не пишіть справжніх особистих даних.")))),
+    state.lore.count > 0 && h("p.hint", T`Готових відповідей у базі: ${state.lore.count}.`, state.lore.total > 0 && state.lore.done < state.lore.total && ` ${T`Опрацьовано частин законів і правил: ${state.lore.done} з ${state.lore.total}.`}`),
+    ready,
     state.asked.map((a) => h("article.answer", { "data-verdict": a.verdict }, h("header", h("strong.verdict", VERDICTS[a.verdict]), h("small", when.format(a.at)), sure(T("Видалити"), T("Точно видалити?"), () => call("explainDrop", a.key), "link")),
       h("p.asked", a.question), h("p.lines", h("strong", a.short), a.why && `\n${a.why}`), a.articles.length > 0 && h("ul.articles", a.articles.map(article))))));
 }

@@ -25,6 +25,7 @@ import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
 import { isOn, neighbours, placed, readCode, settle, turnSet, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
+import { cardsIn, piecesOf, readyFor, tidyCards } from "./lore.js";
 import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
@@ -39,7 +40,7 @@ import { PLAIN, interfaceValue, keepInterface, useInterface, wear } from "../ui/
 
 const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 };
 const setFiles = (...extensions) => [{ name: T("Профіль біндів"), extensions }];
-const BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000;
+const LORE_AGAIN = 60 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000;
 // Only for the tests: an installed program takes no orders from its surroundings.
 const testing = app.isPackaged ? {} : process.env;
 if (testing.BINDER_DATA) app.setPath("userData", testing.BINDER_DATA);
@@ -96,6 +97,10 @@ async function start() {
     state: { busy: false, problem: "", done: 0, total: 0 },
   }]));
 
+  // The ready answers about both books, written on the site.
+  const lore = openStore(join(app.getPath("userData"), "lore.json"), () => ({ at: 0, cards: [] }));
+  const loreNow = { asked: 0, learning: false, next: 0, done: 0, total: 0 };
+
   const keyboard = process.platform === "win32"
     ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard: createClip(clipboard, ClipboardItem) })
     : (await import("./nokeys.js")).createKeyboard();
@@ -135,7 +140,7 @@ async function start() {
     if (!user) return base;
     const me = mine();
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -442,6 +447,45 @@ async function start() {
     const n = new Notification({ title, body: text, icon: join(ROOT, "build/icon.png") });
     n.on("click", () => { show(); win.webContents.send("note", { go, open: true }); });
     n.show();
+  }
+
+  // ---- The ready knowledge about laws and rules
+  /** The books this person may open. */
+  const openBooks = () => Object.fromEntries(Object.entries(books).filter(([name]) => user.admin || !user.closed?.includes(name)).map(([name, { library }]) => [name, library.data]));
+  /** Takes the newest ready answers from the site, at the start and then once an hour. */
+  async function loreOnTime() {
+    if (!user) return;
+    if (user.admin) teachLore().catch((e) => console.error("lore:", e));
+    if (Date.now() - loreNow.asked < LORE_AGAIN) return;
+    loreNow.asked = Date.now(); await takeLore();
+  }
+  async function takeLore() {
+    const r = await site.api(secretNow(), `lore?at=${lore.data.at}`);
+    // Without the site, again in five minutes.
+    if (r.error) { loreNow.asked = Date.now() - LORE_AGAIN + 5 * 60_000; return; }
+    if (!Array.isArray(r.cards)) return;
+    Object.assign(lore.data, { at: Number(r.at) || 0, cards: tidyCards(r.cards) }); lore.save(); push();
+  }
+  /** The administrator's Dodatok gives the site what is new in the books, one piece at a time, so that the AI writes ready answers. */
+  async function teachLore() {
+    if (loreNow.learning || Date.now() < loreNow.next || Object.values(books).some((b) => b.state.busy || !b.library.data.checkedAt)) return;
+    loreNow.learning = true; loreNow.next = Date.now() + LORE_AGAIN;
+    const who = user.id;
+    try {
+      const pieces = piecesOf(openBooks()); if (!pieces.length) return;
+      const plan = await site.api(secretNow(), "admin/lore/plan", "POST", { pieces: pieces.map(({ book, id, piece, print }) => ({ book, id, piece, print })) });
+      if (plan.error || !Array.isArray(plan.missing)) return;
+      Object.assign(loreNow, { total: pieces.length, done: pieces.length - plan.missing.length }); push();
+      let left = plan.left;
+      for (const n of plan.missing) {
+        if (!left || user?.id !== who || !user.admin) break;
+        const r = await site.api(secretNow(), "admin/lore", "POST", pieces[n], 90_000);
+        if (r.error) { sys("lore", r.error); break; }
+        left = r.left; loreNow.done++; push();
+        await sleep(LORE_GAP);
+      }
+      if (user?.id === who) await takeLore();
+    } finally { loreNow.learning = false; }
   }
 
   // ---- The site
@@ -795,7 +839,7 @@ async function start() {
       const who = user.id, me = mine(), question = String(text ?? "").trim().slice(0, 1000);
       if (question.length < 5) return { error: T("Опишіть подію або питання.") };
       if (explaining) return { error: T("«Адвокат Бігль» ще відповідає на попереднє питання.") };
-      const parts = partsFor(Object.fromEntries(Object.entries(books).filter(([name]) => user.admin || !user.closed?.includes(name)).map(([name, { library }]) => [name, library.data])), question);
+      const parts = partsFor(openBooks(), question);
       if (!parts.length) return { error: T("У законах і правилах не знайдено нічого схожого. Опишіть подію іншими словами.") };
       explaining = { who, question }; push();
       try {
@@ -807,6 +851,8 @@ async function start() {
         return { left: Number(r.left) || 0 };
       } finally { explaining = null; push(); }
     },
+    /** The ready answers for what is being typed. Nothing leaves this computer. */
+    ready: (text) => user ? readyFor(cardsIn(lore.data.cards, openBooks()), String(text ?? "").slice(0, 1000)) : [],
     explainDrop(id) { const me = mine(); me.asked = (me.asked ?? []).filter((a) => a.key !== id); store.save(); push(); },
     /** Locks the settings, binds and profile with a new key and leaves them on the site. An earlier key stops working. */
     async keyMake() {
@@ -890,5 +936,5 @@ async function start() {
   setInterval(watchGame, 250); setInterval(watchKeys, 15); setInterval(schedule.tick, 1000); setInterval(timers.tick, 250); setInterval(saveCopy, 20_000);
   setInterval(noteGame, 5000); setTimeout(journal.flush, 3000); setInterval(journal.flush, 20_000);
   confirmSession(); setInterval(confirmSession, SITE_EVERY);
-  setTimeout(() => { booksOnTime(); setInterval(booksOnTime, 20_000); }, 5000);
+  setTimeout(() => { booksOnTime(); loreOnTime(); setInterval(() => { booksOnTime(); loreOnTime(); }, 20_000); }, 5000);
 }
