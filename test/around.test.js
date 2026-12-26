@@ -24,6 +24,7 @@ import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
 import { copyOf, takeCopy } from "../src/copy.js";
 import { answerOf, partsFor } from "../src/explain.js";
+import { PIECE, cardsIn, piecesOf, printOf, readyFor, tidyCards } from "../src/lore.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "../src/move.js";
 import { messagesOf } from "../src/lawchat.js";
 import { createTimers } from "../src/timers.js";
@@ -236,4 +237,16 @@ test("the interpreter gets the articles that fit the words of a person, and show
   const parts = found.slice(0, 2), good = { verdict: "wrong", short: "Ні.", why: "Бо", articles: [2, 7] };
   assert.deepEqual(answerOf(good, parts).articles, [{ book: parts[1].book, id: parts[1].id, title: parts[1].title, text: parts[1].text }]);
   for (const bad of [null, {}, { ...good, verdict: "x" }, { ...good, short: 1 }, { ...good, articles: "1" }]) assert.equal(answerOf(bad, parts), null);
+});
+
+test("ready answers stand on paragraphs of the library, and leave with them", () => {
+  const laws = { topics: { 1: { id: "1", title: "ПК", now: ["4.1 Обшук лише за наявності підстав.", "", "4.2 Підстави оголошують."] }, 2: { id: "2", title: "Довгий", now: ["я".repeat(PIECE - 5), "десять літер", "ї".repeat(PIECE + 50)] } } }, rules = { topics: { 9: { id: "9", title: "Правила", now: ["1.1 Вбивство без причини заборонене."] } } }, books = { laws, rules };
+  const pieces = piecesOf(books); assert.deepEqual(pieces.map((p) => [p.book, p.id, p.piece, p.texts.length]), [["laws", "1", 0, 2], ["laws", "2", 0, 1], ["laws", "2", 1, 1], ["laws", "2", 2, 1], ["rules", "9", 0, 1]]);
+  assert.ok(pieces.every((p) => /^[\w-]{16}$/.test(p.print) && p.texts.join("").length <= PIECE)); assert.equal(printOf("a"), "ypeBEsobvcr6wjGz", "the site counts prints the same way");
+  const card = (question, words, ...texts) => ({ question, words, verdict: "wrong", short: "Ні.", why: "Бо.", prints: texts.map(printOf) });
+  const cards = tidyCards([card("Чи можна обшукати мене без причини?", "коп обшмонав кишені", laws.topics[1].now[0]), card("Чи можна вбити гравця без причини?", "застрелив просто так", rules.topics[9].now[0]), card("Старе питання про обшук?", "", "цього вже немає"), null, { question: 1 }]);
+  assert.equal(cards.length, 3); const here = cardsIn(cards, books); assert.deepEqual(here.map((c) => c.articles[0].id), ["1", "9"]); assert.equal(cardsIn(cards, { laws }).length, 1, "a closed book gives nothing");
+  assert.deepEqual(readyFor(here, "мент обшукав без причини").map((c) => c.articles[0].text), ["4.1 Обшук лише за наявності підстав."]); assert.equal(readyFor(here, "мене застрелили без причини")[0].articles[0].id, "9");
+  for (const none of ["", "як купити будинок у місті", "що мені робити"]) assert.deepEqual(readyFor(here, none), []);
+  laws.topics[1].now = ["4.1 Обшук тепер вільний."]; assert.deepEqual(cardsIn(cards, books).map((c) => c.articles[0].id), ["9"], "a changed paragraph takes its answer away");
 });
