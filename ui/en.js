@@ -822,6 +822,8 @@ export const EN = {
   "Зупинити Dodatok для всіх, крім вас і тестувальників?": "Stop Dodatok for everybody but you and the testers?",
   "Так, завершити": "Yes, end it",
   "Так, почати": "Yes, start it",
+  "Менший логотип «Підтримай автора»": "A smaller “Support the author”",
+  "Напис і код на головній сторінці стали вдвічі меншими й напівпрозорими. Наведіть курсор, і код збільшиться для камери телефона.": "The words and the code on the home page are half the size and half transparent. Point at the code and it grows for your phone camera.",
   "Підтримай автора": "Support the author",
   "Наведіть камеру телефона або натисніть": "Point your phone camera here or click",
   "На головній сторінці з'явився маленький QR-код. Наведіть на нього камеру телефона або натисніть, якщо хочете підтримати автора. Це за бажанням: Dodatok працює для всіх однаково.": "The home page has a small QR code. Point your phone camera at it or click it if you wish to support the author. It is up to you: Dodatok works the same for everybody.",
