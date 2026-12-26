@@ -828,6 +828,8 @@ export const EN = {
   "Напис біля коду на головній сторінці став меншим і рукописним.": "The words beside the code on the home page are smaller and handwritten.",
   "«Підтримай автора» вгорі": "“Support the author” at the top",
   "Напис тепер стоїть угорі, біля стану гри. QR-код з'являється, коли наводите на напис курсор, а натискання відкриває сторінку.": "The words now stand at the top, beside the state of the game. The QR code appears when you point at them, and a click opens the page.",
+  "Читабельніший напис": "Easier to read",
+  "«Підтримай автора» вгорі написано іншим, чіткішим шрифтом.": "“Support the author” at the top is now written in another, clearer font.",
   "Підтримай автора": "Support the author",
   "На головній сторінці з'явився маленький QR-код. Наведіть на нього камеру телефона або натисніть, якщо хочете підтримати автора. Це за бажанням: Dodatok працює для всіх однаково.": "The home page has a small QR code. Point your phone camera at it or click it if you wish to support the author. It is up to you: Dodatok works the same for everybody.",
   "Повзунок технічної перерви": "A switch for the technical break",
