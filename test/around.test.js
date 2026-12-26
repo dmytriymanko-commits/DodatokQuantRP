@@ -317,3 +317,11 @@ test("every answer to an idea is told once, where the person will see it", async
   assert.equal(unheard({ open: 1, fresh: 0, last: 6 }, 5), false, "read already"); assert.equal(unheard(undefined), false);
   assert.equal(wayToTell({ focused: true, inGame: false }), "window"); assert.equal(wayToTell({ focused: false, inGame: true }), "game"); assert.equal(wayToTell({ focused: false, inGame: false }), "windows");
 });
+
+test("everybody begins with no pauses once, and what they choose afterwards stays", () => {
+  const pace = ({ openDelay, lineDelay, instant }) => [openDelay, lineDelay, instant];
+  assert.deepEqual(pace(settingsFrom({ openDelay: 200, lineDelay: 1500, instant: false })), [0, 0, true]);
+  assert.deepEqual(pace(settingsFrom({ ...settingsFrom({}), lineDelay: 3000, instant: false })), [0, 3000, false]);
+  const here = settingsFrom({}), old = { v: 1, binds: [], settings: { lineDelay: 1500, chatKey: "/" } }; takeCopy({ binds: [] }, here, old); assert.deepEqual([...pace(here), here.chatKey], [0, 0, true, "/"]);
+  takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, lineDelay: 10_000 } }); assert.equal(here.lineDelay, 10_000);
+});

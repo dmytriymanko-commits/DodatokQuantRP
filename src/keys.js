@@ -35,9 +35,9 @@ export const send = (events) => {
   if (SendInput(events.length, inputs(events), INPUT) !== events.length) throw new Error("Windows did not accept the keys");
 };
 const VK = { Enter: 0x0d, Ctrl: 0x11, Left: 0x25 };
-const code = (key) => VK[key] ?? key.toUpperCase().charCodeAt(0);
+const code = (key) => VK[key] ?? VIRTUAL.get(key) ?? key.toUpperCase().charCodeAt(0);
 // Games read scan codes, ordinary windows read virtual keys, so both are given.
-export const event = (key, up) => ({ vk: code(key), scan: MapVirtualKeyW(code(key), 0), flags: (up ? UP : 0) | (key === "Left" ? EXTENDED : 0) });
+export const event = (key, up) => ({ vk: code(key), scan: MapVirtualKeyW(code(key), 0), flags: (up ? UP : 0) | (key === "Left" || key === "numdiv" ? EXTENDED : 0) });
 const MODIFIERS = [[0xa0, 0], [0xa1, 0], [0xa2, 0], [0xa3, EXTENDED], [0xa4, 0], [0xa5, EXTENDED], [0x5b, EXTENDED], [0x5c, EXTENDED]];
 const held = () => MODIFIERS.filter(([vk]) => GetAsyncKeyState(vk) & 0x8000);
 
@@ -140,7 +140,7 @@ export function createKeyboard({ games, clipboard }) {
         send([event("Ctrl"), event("V")]); send([event("V", true), event("Ctrl", true)]);
         // A slow game reads the clipboard late: given back too early, it would send the person's own copy into the chat.
         returning = setTimeout(giveBack, 1500);
-        return void await sleep(150);
+        return void await sleep(90);
       }
       for (let i = 0; i < text.length; i++) {
         const scan = text.charCodeAt(i);

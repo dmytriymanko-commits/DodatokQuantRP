@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STARTER, choicesOf, choose, cleanBind, fill, missing, ownFolders, withoutRank, steps } from "../src/binds.js";
-import { byAltGr, createWatcher, hotkeyFrom, isGlobal, knownHotkey } from "../src/hotkeys.js";
+import { isChatKey, opensChat, byAltGr, createWatcher, hotkeyFrom, isGlobal, knownHotkey } from "../src/hotkeys.js";
 import { addBinds, fileName, fromFile, readBinds, toFile } from "../src/bindfile.js";
 import { download, publicLink, theirHotkey } from "../src/protocol.js";
 import { hasFresh, visibleNews } from "../src/news.js";
@@ -322,4 +322,15 @@ test("binds on Alt and on digits: the right Alt too, and Alt+Tab sends nothing",
   assert.deepEqual(go(["Alt"], "W", "W Alt", "W"), ["", "", "Alt"], "while the player walks");
   assert.deepEqual(go(["Alt+1", "1"], "Ctrl Alt", "Ctrl Alt 1", ""), ["", "Alt+1", ""]);
   assert.equal(byAltGr("Alt+1", new Set(["Ctrl", "Alt", "1"])), true); assert.equal(byAltGr("Alt+1", new Set(["Alt", "1"])), false); assert.equal(byAltGr("1", new Set(["Ctrl", "Alt", "1"])), false);
+});
+
+test("with no pauses the lines go one after another, and a long pause ends when the bind is stopped", async () => {
+  const r = rig(), quick = { ...set, openDelay: 0, lineDelay: 0 }; await r.sender.send(bind("1", "раз\nдва\nтри\nчотири"), {}, quick);
+  assert.deepEqual(r.log.filter((x) => typeof x === "string"), ["раз", "два", "три", "чотири"].flatMap((t) => ["T", t, "Enter"])); assert.ok(r.clock() < 500, "the game still gets a frame or two");
+  const slow = rig(), b = bind("1", "раз"), done = slow.sender.send(b, {}, { ...set, openDelay: 10_000 }); for (let i = 0; i < 8; i++) await null; slow.sender.stop(); await done;
+  assert.deepEqual(slow.log.filter((x) => typeof x === "string"), ["T", "Enter"], "the open chat is closed"); assert.ok(slow.clock() < 9000);
+});
+test("the chat may open with any letter, digit or sign", () => {
+  for (const k of ["T", "1", "/", "`", "]", "F6", "num0"]) assert.equal(isChatKey(k), true, k); for (const k of ["Enter", "Escape", "Alt", "Mouse4", "Up", "Space", "Ctrl+T", "t", "", null, ["T"]]) assert.equal(isChatKey(k), false, String(k));
+  assert.equal(opensChat("F6", "F6"), true); assert.equal(opensChat("Alt+1", "1"), false); assert.equal(opensChat("1+Q", "1"), true); assert.equal(opensChat("", "T"), false);
 });

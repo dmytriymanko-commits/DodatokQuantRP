@@ -55,7 +55,9 @@ export function knownHotkey(hotkey) {
 /** Ctrl, Alt and Shift first, as the program itself writes them. */
 export const orderedHotkey = (hotkey) => { const p = partsOf(hotkey); return [...MODIFIERS.filter((m) => p.includes(m)), ...p.filter((k) => !isModifier(k)).sort()].join("+"); };
 /** The key that opens the chat cannot send a bind: the game would open the chat too. */
-export const opensChat = (hotkey, chatKey) => Boolean(hotkey) && !isGlobal(hotkey) && partsOf(hotkey).includes(chatKey);
+export const opensChat = (hotkey, chatKey) => partsOf(hotkey).includes(chatKey) && !partsOf(hotkey).some((k) => k === "Ctrl" || k === "Alt");
+/** What may open the chat in the game: a letter, a digit, a sign, and also F1 to F24 or the number pad, as some games have it. */
+export const isChatKey = (key) => typeof key === "string" && VIRTUAL.has(key) && /^([A-Z0-9]|F\d+|num.+|[^A-Za-z0-9])$/.test(key);
 
 const SILENCE = 30_000;
 /**
