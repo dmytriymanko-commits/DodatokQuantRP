@@ -25,7 +25,7 @@ import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
 import { isOn, neighbours, placed, readCode, settle, turnSet, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
-import { cardsIn, piecesOf, readyFor, tidyCards } from "./lore.js";
+import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
@@ -436,7 +436,7 @@ async function start() {
       library.data.asked = answers;
       sys("forum", `${called}: тем ${ids.length}, змін ${news.length}${missed ? `, не прочитано ${missed}` : ""}`);
     } catch (e) { console.error(`${name}:`, e.message); state.problem = e instanceof NeedsPerson ? "person" : "offline"; sys("forumFailed", `${called}: ${state.problem === "person" ? "форум просить підтвердити, що це людина" : e.message}`); }
-    library.save(); state.busy = false; push();
+    library.save(); state.busy = false; fillBooks(); push();
     if (news.length) announce(name, news);
   }
   function announce(name, news) {
@@ -462,11 +462,15 @@ async function start() {
     loreNow.asked = Date.now(); await takeLore();
   }
   async function takeLore() {
-    const r = await site.api(secretNow(), `lore?at=${lore.data.at}`);
+    const r = await site.api(secretNow(), `lore?at=${lore.data.texts ? lore.data.at : 0}`);
     // Without the site, again in five minutes.
     if (r.error) { loreNow.asked = Date.now() - LORE_AGAIN + 5 * 60_000; return; }
     if (!Array.isArray(r.cards)) return;
-    Object.assign(lore.data, { at: Number(r.at) || 0, cards: tidyCards(r.cards) }); lore.save(); push();
+    Object.assign(lore.data, { at: Number(r.at) || 0, cards: tidyCards(r.cards), texts: Array.isArray(r.texts) ? r.texts : [] }); lore.save(); fillBooks(); push();
+  }
+  /** Where the forum has not let this computer in yet, the books come from the site. */
+  function fillBooks() {
+    for (const [name, { state, library }] of Object.entries(books)) if (!state.busy && Laws.lend(library.data, topicsOf(lore.data.texts, name))) library.save();
   }
   /** The administrator's Dodatok gives the site what is new in the books, one piece at a time, so that the AI writes ready answers. */
   async function teachLore() {
@@ -478,6 +482,11 @@ async function start() {
       const plan = await site.api(secretNow(), "admin/lore/plan", "POST", { pieces: pieces.map(({ book, id, piece, print }) => ({ book, id, piece, print })) });
       if (plan.error || !Array.isArray(plan.missing)) return;
       Object.assign(loreNow, { total: pieces.length, done: pieces.length - plan.missing.length }); push();
+      // First the texts, for everybody at once; the answers take longer.
+      for (const n of plan.bare ?? []) {
+        if (user?.id !== who || !user.admin) return;
+        const r = await site.api(secretNow(), "admin/lore/text", "POST", pieces[n]); if (r.error) { sys("lore", r.error); break; }
+      }
       let left = plan.left;
       for (const n of plan.missing) {
         if (!left || user?.id !== who || !user.admin) break;
@@ -843,6 +852,10 @@ async function start() {
       const who = user.id, me = mine(), question = String(text ?? "").trim().slice(0, 1000);
       if (question.length < 5) return { error: T("Опишіть подію або питання.") };
       if (explaining) return { error: T("«Адвокат Бігль» ще відповідає на попереднє питання.") };
+      const bare = () => !Object.values(openBooks()).some((b) => Object.values(b.topics).some((t) => t.now.length));
+      if (!Object.keys(openBooks()).length) return { error: T("Розділи із законами й правилами зараз закрито, тож «Адвокату Біглю» нема на що спиратися.") };
+      if (bare()) { await takeLore(); if (user?.id !== who) return; }
+      if (bare()) return { error: T("Закони й правила ще не завантажено на цей комп'ютер. Відкрийте «Законодавчу базу» і дочекайтеся, доки вона прочитає форум.") };
       const parts = partsFor(openBooks(), question);
       if (!parts.length) return { error: T("У законах і правилах не знайдено нічого схожого. Опишіть подію іншими словами.") };
       explaining = { who, question }; push();
