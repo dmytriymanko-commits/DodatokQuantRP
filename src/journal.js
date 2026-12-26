@@ -24,7 +24,7 @@ export const SERVER = ["Сайт запущено", "Помилка на сай�
 const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", explain: "«Адвокат Бігль»", timers: "Таймери", notes: "Блокнот", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю", talk: "Діалог із розробником" };
 const SETTINGS = {
   look: "вигляд", wall: "колір обоїв", pen: "колір акценту", font: "шрифт", nav: "меню", binds: "список біндів", corners: "кути", size: "розмір планшета", opacity: "прозорість", text: "розмір шрифту", icons: "розмір іконок", order: "порядок розділів", tiles: "порядок плиток на головній",
-  instant: "надсилання одразу", openDelay: "пауза після відкриття чату", lineDelay: "пауза між повідомленнями", notifyLaws: "сповіщення про закони", timerSound: "звук таймерів", timerPlace: "місце таймерів", shotKey: "клавіша знімка екрана", recordKey: "клавіша запису", showKey: "клавіша планшета", powerKey: "клавіша біндера", lawsKey: "клавіша законів", wheelKey: "клавіша колеса", chatKey: "клавіша чату",
+  instant: "надсилання одразу", openDelay: "пауза після відкриття чату", lineDelay: "пауза між повідомленнями", notifyLaws: "сповіщення про закони", timerSound: "звук таймерів", timerPlace: "місце таймерів", shotKey: "клавіша знімка екрана", recordKey: "клавіша запису", showKey: "клавіша планшета", powerKey: "клавіша біндера", lawsKey: "клавіша законів", setKey: "клавіша наступного профілю", wheelKey: "клавіша колеса", chatKey: "клавіша чату",
 };
 const quoted = (s) => s ? `«${s}»` : "";
 const valueOf = (key, v) => key === "order" || key === "tiles" ? "" : key === "look" ? LOOKS.find((l) => l.id === v)?.name ?? "" : typeof v === "boolean" ? (v ? "увімкнено" : "вимкнено") : v === "" ? "без значення" : String(v);
@@ -37,6 +37,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
   const [a, b] = args, bind = quoted(binds.find((x) => x.id === (a?.id ?? a))?.title);
   switch (name) {
     case "saveBind": return [binds.some((x) => x.id === a?.id) ? "bindEdit" : "bindNew", `${quoted(a?.title)}${a?.hotkey ? `, клавіша ${a.hotkey}` : ""}${a?.folder ? `, категорія «${a.folder}»` : ""}`];
+    case "bindOnly": return ["bindSet", `${quoted(a)}: лише він`];
     case "bindSet": return ["bindSet", `${quoted(a)}: ${b ? "увімкнено" : "вимкнено"}`];
     case "bindEnter": return ["bindEdit", bind];
     case "bindKey": return ["bindEdit", `${bind}, ${b ? `клавіша ${b}` : "без клавіші"}`];

@@ -11,7 +11,7 @@ import { TIMERS_MAX, cleanTimer } from "./timers.js";
 
 export const NOTES_MAX = 200, NOTE_MAX = 20_000, STARS_MAX = 200, STAR_MAX = 8000;
 /** Those that belong to this computer stay here: the language, the programs of the game, and whether it is on. */
-const HERE = new Set(["lang", "games", "on"]), KEYS = ["showKey", "powerKey", "lawsKey", "wheelKey", "shotKey", "recordKey"];
+const HERE = new Set(["lang", "games", "on"]), KEYS = ["showKey", "powerKey", "lawsKey", "wheelKey", "setKey", "shotKey", "recordKey"];
 const MINE = Object.keys(DEFAULTS).filter((k) => !HERE.has(k));
 
 export function copyOf(me, settings) {

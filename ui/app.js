@@ -370,12 +370,20 @@ function binderPage() {
     state.game.needsAdmin && h("div.alert", h("p", T("Гру запущено від імені адміністратора, тому Windows не пропускає до неї текст. Найкраще закрити гру й відкрити її звичайним запуском. Якщо не допоможе, перезапустіть Dodatok так само, але тоді він не оновлюватиметься.")), h("button.btn.second", { onclick: () => call("asAdmin") }, T("Перезапустити Dodatok так само"))),
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),
+    folders.length > 1 && profiles(folders),
     h("div.tabs", tab("", T("Усі")), folders.map((f) => tab(f, f)), state.binds.length > 5 && find),
     at.folder && setBar(at.folder, off(at.folder)), none,
     list || h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
     h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування"))));
 }
 
+/** Which set works in the game: one press leaves only it. Several may work together too, by their own switches. */
+function profiles(folders) {
+  const on = folders.filter((f) => !state.off.includes(f)), now = on.length === 1 ? on[0] : "";
+  const list = h("select", { "aria-label": T("Профіль у грі"), title: T("Працюватимуть клавіші лише цього профілю й біндів без категорії."), onchange: async () => { const to = list.value; await call("bindOnly", to); at.folder = to; at.code = null; render(true); say(T`Профіль у грі: ${to}.`); } },
+    !now && h("option", { value: "", selected: true, disabled: true }, on.length ? T`Увімкнено кілька: ${on.length}` : T("Усі вимкнено")), folders.map((f) => h("option", { value: f, selected: f === now }, f)));
+  return h("div.profiles", h("label", T("Профіль у грі"), list), h("div.next", h("span", T("Наступний профіль")), capture(state.settings.setKey, state.settings.setKey, (k) => ask("set", "setKey", k))));
+}
 /** The set that is open: whether its keys work, and its code for a friend. */
 function setBar(folder, off) {
   const box = h("input", { type: "checkbox", onchange: async () => {
@@ -1119,6 +1127,7 @@ function settingsPage() {
     row(T("Показати або приховати планшет"), null, capture(s.showKey, s.showKey, (k) => ask("set", "showKey", k), { clear: false, everywhere: true })), row(T("Увімкнути або вимкнути біндер"), T("Діє в грі та коли планшет відкрито."), capture(s.powerKey, s.powerKey, (k) => ask("set", "powerKey", k), { everywhere: true })),
     row(T("Відкрити закони в грі"), T("Окреме вікно поверх гри, лише для читання законів і правил."), capture(s.lawsKey, s.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true })),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
+    !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
     !closed("binder") && row(T("Клавіша знімка екрана"), T("Та, якою робить знімок ваша програма, наприклад Steam чи NVIDIA. Dodatok натисне її після позначених біндів."), capture(s.shotKey, s.shotKey, (k) => ask("set", "shotKey", k))),
     !closed("binder") && row(T("Клавіша запису відео"), T("Так само для запису: її натискає Dodatok, а знімає ваша програма."), capture(s.recordKey, s.recordKey, (k) => ask("set", "recordKey", k))),
     row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),

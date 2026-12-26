@@ -156,7 +156,7 @@ output { display: inline-block; width: 3.6rem; text-align: right; font-variant-n
 .how { display: grid; gap: .6rem; padding-left: 1.4rem; list-style: decimal; } .how li::marker { color: var(--pen); font-weight: 600; } .code { display: block; margin-top: .3rem; font-size: 2rem; line-height: 1.2; letter-spacing: .14em; }
 
 /* Over the status line, so a note hides no button of the page. */
-.notes { position: absolute; left: 50%; top: 6px; translate: -50% 0; z-index: 5; display: grid; gap: 6px; width: 400px; }
+.notes { position: absolute; left: 50%; top: 6px; translate: -50% 0; z-index: 9; display: grid; gap: 6px; width: 400px; }
 .note { display: block; width: 100%; padding: .8rem 1.1rem; border: 1px solid var(--edge); border-radius: calc(18px * var(--r)); background: var(--solid); box-shadow: 0 14px 34px rgb(0 0 0 / .45); text-align: left; font-size: .9rem; } button.note { cursor: pointer; } .note.error { color: var(--bad); }
 .beagle { position: absolute; bottom: -8px; left: -150px; width: 140px; z-index: 6; pointer-events: none; animation: run 3.4s linear both; } .beagle img { display: block; width: 100%; animation: hop .34s ease-in-out infinite alternate; }
 @keyframes run { to { left: 105%; } } @keyframes hop { from { translate: 0 0; rotate: -3deg; } to { translate: 0 -16px; rotate: 4deg; } }
@@ -354,3 +354,4 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 .index .part .fold { display: flex; align-items: center; gap: .5rem; color: var(--law-name); font-weight: 600; } .index .part svg { flex: none; } .part .title { flex: 1; min-width: 0; } .part .count { margin: 0; background: var(--lift); color: var(--ink); font-weight: 400; } .index .inside { padding-left: 1.4rem; }
 .walk { display: flex; margin-left: -10px; } .walk[hidden] { display: none; } .walk .tool:disabled { opacity: .3; pointer-events: none; }
 .card-key { display: flex; align-items: center; gap: 8px; min-width: 0; } .on-card { display: inline-flex; gap: 4px; padding: 3px; margin: -3px; border: 0; border-radius: calc(10px * var(--r)); background: none; color: inherit; font: inherit; font-size: .84rem; cursor: pointer; } .on-card:hover { background: var(--lift); } .on-card.now { padding: 3px 8px; background: var(--lift); color: var(--pen); }
+.profiles { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin: 0 0 12px; color: var(--soft); font-size: .88rem; } .profiles label, .profiles .next, .profiles .next .rowed { display: flex; align-items: center; gap: 10px; margin: 0; } .profiles select { width: auto; min-width: 150px; max-width: 260px; min-height: 36px; padding-block: .2rem; } .profiles .capture { min-width: 130px; min-height: 36px; color: var(--ink); font-size: .88rem; }
