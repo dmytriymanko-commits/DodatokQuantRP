@@ -22,6 +22,8 @@ import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf 
 import { toPng } from "./convert.js";
 import { download } from "./protocol.js";
 import { createClip } from "./clip.js";
+import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
+import { keepUnseen } from "./unseen.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
@@ -41,6 +43,7 @@ const testing = app.isPackaged ? {} : process.env;
 if (testing.BINDER_DATA) app.setPath("userData", testing.BINDER_DATA);
 protocol.registerSchemesAsPrivileged([{ scheme: "picture", privileges: { standard: true, secure: true } }]);
 app.setAppUserModelId("ua.lilbeagle.dodatok");
+keepUnseen(app);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(start);
 
 async function start() {
@@ -125,7 +128,7 @@ async function start() {
     if (!user) return base;
     const me = mine();
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -223,6 +226,10 @@ async function start() {
 
   // ---- The copy in the cloud, for whoever turns it on. Nobody else's program can ask for it.
   let copying = false, copyFailed = 0;
+  /** After everything here was replaced at once: from the cloud or by a key. */
+  const renewed = () => { store.save(); resize(); fade(); trayMenu(); hotkeys(true); showTimers(); push(); };
+  /** What a key opened, until the person agrees to it, and the last key made here; neither is ever written down. */
+  let brought = null, lastKey = null;
   async function saveCopy() {
     const who = user?.id, me = user && mine(), { cloud } = me ?? {};
     if (!cloud?.on || cloud.newer || copying || Date.now() - copyFailed < 5 * 60_000) return;
@@ -746,10 +753,45 @@ async function start() {
       sender.stop(); schedule.stop(); hidePicture();
       if (!takeCopy(me, settings, r.data)) return { error: T("Копію не вдалося прочитати. Ваші дані лишилися, як були.") };
       me.cloudAsked = true; me.cloud = { on: true, base: r.at, at: r.at, print: printOf(copyOf(me, settings)) };
-      store.save(); resize(); fade(); trayMenu(); hotkeys(true); showTimers(); push();
+      renewed();
     },
     async cloudMine() { const { cloud } = mine(); if (!cloud?.newer) return; cloud.base = cloud.newer; delete cloud.newer; store.save(); push(); await saveCopy(); },
     async cloudOff() { const who = user.id, r = await site.api(secretNow(), "copy", "DELETE"); if (r.error) return r; if (user?.id === who) { mine().cloud = null; delete user.copy; store.save(); push(); } },
+    /** Locks the settings, binds and profile with a new key and leaves them on the site. An earlier key stops working. */
+    async keyMake() {
+      const who = user.id, me = mine(), key = newKey(), r = await site.api(secretNow(), "key", "POST", { id: nameOf(key), data: lock(key, packOf(me, settings)) });
+      if (r.error || user?.id !== who) return r;
+      lastKey = { key, who }; me.keyUntil = r.until; store.save(); push();
+      return { key };
+    },
+    async keyCopy() { if (lastKey?.who === user.id) await clipboard.writeText(lastKey.key); },
+    async keyDrop() { const who = user.id, r = await site.api(secretNow(), "key", "DELETE"); if (r.error || user?.id !== who) return r; lastKey = null; delete mine().keyUntil; store.save(); push(); },
+    /** Opens what a key holds. Nothing changes yet. */
+    async keyOpen(typed) {
+      brought = null;
+      const who = user.id, key = readKey(typed);
+      if (!key) return { error: T("Ключ має 20 літер і цифр. Перевірте, чи скопійовано його повністю.") };
+      const r = await site.api(secretNow(), `key/${nameOf(key)}`);
+      if (r.error || user?.id !== who) return r;
+      const pack = unlock(key, r.data);
+      if (pack?.v !== 1 || !Array.isArray(pack.binds)) return { error: T("Дані за цим ключем не вдалося прочитати.") };
+      brought = { pack, who, own: r.own === true };
+      return { offer: { own: brought.own, name: String(r.name ?? ""), at: Number(r.at), items: preview(pack.binds) } };
+    },
+    /** Puts the chosen parts in place of what is here and remembers what was, for one step back. */
+    keyTake(parts) {
+      const me = mine(), before = packOf(me, settings);
+      if (brought?.who !== user.id) return { error: T("Впишіть ключ ще раз.") };
+      sender.stop(); schedule.stop(); hidePicture();
+      if (!takePack(me, settings, brought.pack, { binds: parts?.binds === true, profile: parts?.profile === true, settings: parts?.settings === true }, brought.own)) return { error: T("Дані за цим ключем не вдалося прочитати.") };
+      brought = null; me.before = before; renewed();
+    },
+    keyBack() {
+      const me = mine();
+      if (!me.before) return;
+      sender.stop(); schedule.stop(); hidePicture();
+      takePack(me, settings, me.before, { binds: true, profile: true, settings: true }); delete me.before; renewed();
+    },
     cloudLater() { mine().cloudAsked = true; store.save(); push(); },
     readNews() { mine().newsRead = NEWS[0].version; store.save(); push(); },
     checkBook: (name, withPerson) => checkBook(name, withPerson === true),

@@ -10,6 +10,7 @@ export const ACTS = {
   fire: "Надіслав бінд", picture: "Показав зображення", stop: "Зупинив бінд", schedule: "Увімкнув або зупинив розклад", bindNew: "Створив бінд", bindEdit: "Змінив бінд", bindDrop: "Видалив бінд", fileSave: "Зберіг бінди у файл", fileLoad: "Завантажив бінди з файлу",
   shop: "Відкрив магазин", shopLook: "Переглянув профіль у магазині", shopTake: "Встановив профіль із магазину", shopOff: "Прибрав профіль магазину зі своїх біндів", shopShare: "Виклав профіль у магазин", shopDrop: "Видалив профіль із магазину",
   profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
+  keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
   adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", discord: "Відкрив людину в Discord",
 };
 export const SYSTEM = {
@@ -40,6 +41,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "schedule": return ["schedule", bind];
     case "scheduleStop": return ["schedule", "зупинено всі"];
     case "bindsSave": return ["fileSave", a ? quoted(a) : "усі"];
+    case "keyMake": case "keyDrop": case "keyTake": case "keyBack": return [name, ""];
     case "adminCode": return ["adminCode", ""];
     case "bindsAdd": return (r) => ["fileLoad", `додано ${r?.added ?? 0}`];
     case "shop": return ["shop", ""];
