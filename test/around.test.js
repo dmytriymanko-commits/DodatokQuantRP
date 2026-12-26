@@ -51,6 +51,7 @@ test("waits for the person to agree on the site, through a lost connection too",
 test("only the site's own no signs a person out", async () => {
   const who = (fetch) => createSite({ url: "https://s.test", fetch }).who("x");
   assert.equal(await who(async () => json(401, {})), null);
+  await assert.rejects(who(async () => new Response("<html>Are you human?</html>", { status: 401 })), /before the site/);
   for (const status of [303, 404, 503]) await assert.rejects(who(async () => new Response(null, { status })));
   assert.equal((await who(async () => json(200, { ...marta, avatar: "https://evil.test/x.png" }))).avatar, "");
   const cdn = "https://cdn.discordapp.com/", look = { avatar: `${cdn}a.webp`, moving: `${cdn}a.webp?animated=true`, frame: { src: `${cdn}f.png`, still: `${cdn}g.png` } };
