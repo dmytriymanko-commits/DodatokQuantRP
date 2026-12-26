@@ -334,3 +334,12 @@ test("the chat may open with any letter, digit or sign", () => {
   for (const k of ["T", "1", "/", "`", "]", "F6", "num0"]) assert.equal(isChatKey(k), true, k); for (const k of ["Enter", "Escape", "Alt", "Mouse4", "Up", "Space", "Ctrl+T", "t", "", null, ["T"]]) assert.equal(isChatKey(k), false, String(k));
   assert.equal(opensChat("F6", "F6"), true); assert.equal(opensChat("Alt+1", "1"), false); assert.equal(opensChat("1+Q", "1"), true); assert.equal(opensChat("", "T"), false);
 });
+
+test("one press leaves a single profile at work, and the key goes round them", async () => {
+  const { nextSet, onlySet, working } = await import("../src/sets.js");
+  const me = { binds: ["", "LSPD", "BCSD", "EMS"].map((folder, i) => ({ id: String(i), folder, hotkey: "" })) }, on = () => working(me).map((b) => b.folder);
+  assert.equal(nextSet(me), "LSPD", "all of them are on"); assert.equal(onlySet(me, "LSPD"), true); assert.deepEqual(on(), ["", "LSPD"]);
+  const seen = []; for (let i = 0; i < 3; i++) { const to = nextSet(me); onlySet(me, to); seen.push(to); } assert.deepEqual(seen, ["BCSD", "EMS", "LSPD"]);
+  assert.equal(onlySet(me, "Nope"), false); assert.equal(onlySet(me, ""), false); assert.deepEqual(on(), ["", "LSPD"]);
+  assert.equal(nextSet({ binds: [{ folder: "LSPD" }, { folder: "" }] }), "");
+});

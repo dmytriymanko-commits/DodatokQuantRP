@@ -1,6 +1,18 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Перемикання між профілями біндів": "Switching between profiles of binds",
+  "Угорі «Біндера» оберіть профіль, і в грі працюватимуть лише його клавіші та бінди без категорії. А можна призначити клавішу, яка вмикає наступний профіль просто під час гри.": "Choose a profile at the top of the Binder, and only its keys and the binds without a category work in the game. You can also set a key that turns on the next profile right during the game.",
+  "Для перемикання потрібні хоча б два профілі біндів.": "Switching needs at least two profiles of binds.",
+  "наступний профіль біндів": "next profile of binds",
+  "Профіль у грі": "Profile in the game",
+  "Працюватимуть клавіші лише цього профілю й біндів без категорії.": "Only the keys of this profile and of binds without a category will work.",
+  "Профіль у грі: {}.": "Profile in the game: {}.",
+  "Увімкнено кілька: {}": "Several are on: {}",
+  "Усі вимкнено": "All are off",
+  "Наступний профіль": "Next profile",
+  "Наступний профіль біндів": "Next profile of binds",
+  "У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри.": "In the game it turns on the next profile and turns the rest off. The name appears above the game.",
   "Бінд іде в чат увесь одразу": "A bind goes to the chat all at once",
   "Рядки бінда тепер надсилаються один за одним без пауз. Так стало в усіх. Паузу після відкриття чату й між повідомленнями можна обрати в налаштуваннях, від 0 до 10 секунд.": "The lines of a bind are now sent one after another without pauses. This is so for everybody. The pause after opening the chat and the one between messages can be chosen in the settings, from 0 to 10 seconds.",
   "«Назад» і «Вперед»": "Back and forward",

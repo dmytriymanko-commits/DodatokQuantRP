@@ -23,7 +23,7 @@ import { forSite, toPng } from "./convert.js";
 import { download } from "./protocol.js";
 import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
-import { isOn, neighbours, placed, readCode, settle, turnSet, working } from "./sets.js";
+import { isOn, neighbours, nextSet, onlySet, placed, readCode, settle, turnSet, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { unheard, wayToTell } from "./told.js";
@@ -364,6 +364,7 @@ async function start() {
     if (works && settings.lawsKey && (inGame || windows().some((w) => w.isFocused()))) wanted[settings.lawsKey] = toggleLaws;
     if (works && settings.powerKey && (inGame || win?.isFocused())) wanted[settings.powerKey] = () => power();
     if (works && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; makeWheel(); }
+    if (works && settings.on && settings.setKey && inGame && !shutBinder()) wanted[settings.setKey] = turnProfile;
     if (works && settings.on && inGame) for (const b of working(mine()).sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey) wanted[b.hotkey] ??= () => fire(b.id);
     if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey) wanted[t.hotkey] ??= () => timers.toggle(t.id);
     // While a new key is being chosen, the old ones must reach the form.
@@ -383,6 +384,12 @@ async function start() {
       failedKeys = now;
     }
   }
+  /** The key in the game: the next set of binds, and its name above the game for a while. */
+  function turnProfile() {
+    const to = nextSet(mine());
+    if (!to) return tellInGame(T("Для перемикання потрібні хоча б два профілі біндів."));
+    closed.bindOnly(to); tellInGame(T`Профіль: ${to}`); act("bindSet", `«${to}»: лише він, клавішею`);
+  }
   let choosing = false;
   function watchKeys() {
     if (!inGame || (!watched.size && !schedule.size && !Object.keys(actions).some((k) => k.startsWith("Alt+")))) return;
@@ -391,7 +398,7 @@ async function start() {
   }
   /** `folder`: the set a bind is in; without it every bind that works now holds its key. `null`: no bind counts, only the program and the timers. */
   function takenKeys(except, folder) {
-    const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
+    const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
     for (const b of folder === undefined ? working(mine()) : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
     for (const t of mine().timers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`таймер «${t.title}»`;
     delete taken[""]; delete taken[except];
@@ -675,6 +682,13 @@ async function start() {
       store.save(); hotkeys(true); push();
       return done;
     },
+    /** Switches to one set: its keys work, those of all others fall silent. */
+    bindOnly(folder) {
+      const me = mine();
+      if (!onlySet(me, String(folder))) return;
+      for (const b of me.binds) if (!isOn(me, b.folder)) { schedule.stop(b.id); hidePicture(b.id); }
+      store.save(); hotkeys(true); push();
+    },
     bindEnter(id) { const b = mine().binds.find((x) => x.id === id); if (!b || b.image) return; b.enter = b.enter === false; if (!b.enter) schedule.stop(id); store.save(); push(); },
     bindMove(id, target) { const me = mine(); me.binds = placed(me.binds, id, target); store.save(); push(); },
     /** Leaves a copy of the set on the site under a short code. */
@@ -847,7 +861,7 @@ async function start() {
       else if (["notifyLaws", "timerSound", "instant"].includes(key)) settings[key] = Boolean(value);
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
-      else if (["showKey", "powerKey", "lawsKey", "wheelKey", "shotKey", "recordKey"].includes(key)) {
+      else if (["showKey", "powerKey", "lawsKey", "wheelKey", "setKey", "shotKey", "recordKey"].includes(key)) {
         if (!value && key === "showKey") return;
         const by = value && takenKeys(settings[key])[value];
         if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` };

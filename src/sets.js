@@ -18,6 +18,19 @@ export function turnSet(me, folder, on) {
   me.off = [...off];
   return { gone, kept: on ? [...keysIn(me, "")].filter((k) => mine.has(k)) : [] };
 }
+const setsOf = (me) => [...new Set(me.binds.map((b) => b.folder))].filter(Boolean);
+/** Leaves one set at work and turns all others off. False when there is no such set. */
+export function onlySet(me, folder) {
+  const all = setsOf(me);
+  if (!all.includes(folder)) return false;
+  me.off = all.filter((f) => f !== folder);
+  return true;
+}
+/** The set after the one at work, in the order of the tabs; the first one when several are at work or none. Nothing when there is nothing to choose from. */
+export function nextSet(me) {
+  const all = setsOf(me), on = all.filter((f) => isOn(me, f));
+  return all.length < 2 ? "" : on.length === 1 ? all[(all.indexOf(on[0]) + 1) % all.length] : all[0];
+}
 /** New sets that want keys already at work wait switched off. Their names. */
 export function settle(me, folders) {
   const waiting = [];
