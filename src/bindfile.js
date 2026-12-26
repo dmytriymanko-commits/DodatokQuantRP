@@ -1,5 +1,6 @@
 // A set of binds as a .protocol file (up to 1.10.1 our own .json, which still opens): to keep, to move to another computer, to give to a friend.
 import { randomUUID } from "node:crypto";
+import { isBb, readBb } from "./bb.js";
 import { cleanBind } from "./binds.js";
 import { knownHotkey, opensChat } from "./hotkeys.js";
 import { FLAGS, publicLink, readProtocol, writeProtocol } from "./protocol.js";
@@ -13,11 +14,11 @@ const BINDS_MAX = 500;
 export const toFile = (binds, folder = "", pictures = null) => writeProtocol(binds.filter((b) => !folder || b.folder === folder), pictures);
 export const fileName = (folder) => `Dodatok ${(folder || T("усі бінди")).replace(/[<>:"/\\|?*\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim()}.protocol`;
 
-/** What a file holds: our own set or one of another binder. */
+/** What a file holds: our own set or one of two other binders. */
 export function readBinds(source) {
   let data;
   try { data = JSON.parse(source.replace(/^\uFEFF/, "")); } catch { return { error: T("Файл пошкоджено, або це не профіль біндів.") }; }
-  const { list, left = [] } = data?.format === "protocol-binds" ? readProtocol(data) : { list: Array.isArray(data) ? data : data?.binds };
+  const { list, left = [] } = data?.format === "protocol-binds" ? readProtocol(data) : isBb(data) ? readBb(data) : { list: Array.isArray(data) ? data : data?.binds };
   if (!Array.isArray(list)) return { error: T("У цьому файлі немає біндів.") };
   if (list.length > BINDS_MAX) return { error: T`У файлі понад ${BINDS_MAX} біндів, це забагато.` };
   return { list, left };
