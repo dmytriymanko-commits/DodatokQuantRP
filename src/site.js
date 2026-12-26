@@ -27,7 +27,7 @@ export function createSite({ url, version = "", using = () => false, fetch = glo
     if (!answer.ok) throw new Error(`the site answered ${answer.status}`);
     const u = await answer.json();
     if (typeof u.id !== "string" || typeof u.name !== "string" || !u.name) throw new Error("the site sent no person");
-    return { id: u.id, name: u.name, username: String(u.username ?? ""), ...lookOf(u), ...(u.admin === true ? { admin: true, ideas: Number(u.ideas) || 0 } : {}), ...(u.pause === true ? { pause: true } : {}), ...(u.tester === true ? { tester: true } : {}), ...(["enter", "set"].includes(u.code) ? { code: u.code } : {}), ...(u.refresh ? { refresh: Object.fromEntries(["laws", "rules"].filter((b) => Number.isFinite(u.refresh[b])).map((b) => [b, u.refresh[b]])) } : {}), ...(Array.isArray(u.closed) ? { closed: u.closed.map(String) } : {}), ...(Number.isFinite(u.copy) ? { copy: u.copy } : {}), ...(u.notice?.text ? { notice: { id: Number(u.notice.id), text: String(u.notice.text), at: Number(u.notice.at) } } : {}), ...(Array.isArray(u.hidden) && u.hidden.length ? { hidden: u.hidden.map(String) } : {}) };
+    return { id: u.id, name: u.name, username: String(u.username ?? ""), ...lookOf(u), ...(u.admin === true ? { admin: true, ideas: Number(u.ideas) || 0 } : {}), ...(u.pause === true ? { pause: true } : {}), ...(u.tester === true ? { tester: true } : {}), ...(["enter", "set"].includes(u.code) ? { code: u.code } : {}), ...(u.refresh ? { refresh: Object.fromEntries(["laws", "rules"].filter((b) => Number.isFinite(u.refresh[b])).map((b) => [b, u.refresh[b]])) } : {}), ...(Array.isArray(u.closed) ? { closed: u.closed.map(String) } : {}), ...(Number.isFinite(u.copy) ? { copy: u.copy } : {}), ...(Number(u.talk?.open) > 0 ? { talk: { open: Number(u.talk.open), fresh: Number(u.talk.fresh) || 0 } } : {}), ...(u.notice?.text ? { notice: { id: Number(u.notice.id), text: String(u.notice.text), at: Number(u.notice.at) } } : {}), ...(Array.isArray(u.hidden) && u.hidden.length ? { hidden: u.hidden.map(String) } : {}) };
   }
   /** The shop, the ideas and the administrator's desk. Returns what the site sent, or {error} in words for the person. */
   async function api(secret, path, method = "GET", body, patience = 20_000) {
@@ -42,8 +42,15 @@ export function createSite({ url, version = "", using = () => false, fetch = glo
     } catch (e) { console.error("site:", e.message); }
     return { error: answer?.status === 401 ? T("Сайт не впізнав планшет. Увійдіть на сайті ще раз.") : T("Сайт не відповідає. Перевірте інтернет і спробуйте ще раз.") };
   }
+  /** A screenshot from an idea or a talk. Nothing when the site does not give it to this person. */
+  async function picture(secret, id) {
+    try {
+      const answer = await fetch(`${url}/binder/picture/${Number(id)}`, { redirect: "manual", headers: { authorization: `Bearer ${secret}`, "x-dodatok": version }, signal: AbortSignal.timeout(30_000) }), type = answer.headers.get("content-type") ?? "";
+      return answer.ok && ["image/jpeg", "image/png", "image/webp"].includes(type) ? { type, data: Buffer.from(await answer.arrayBuffer()) } : null;
+    } catch (e) { console.error("site:", e.message); return null; }
+  }
   return {
-    who, api,
+    who, api, picture,
     page: (secret, port) => `${url}/binder?key=${keyOf(secret)}&port=${port}`,
     home: `${url}/binder`,
     claim: (secret, ticket) => api(secret, "claim", "POST", { ticket }),

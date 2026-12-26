@@ -13,6 +13,7 @@ import { NEWS } from "../src/news.js";
 import { createSite, newSecret } from "../src/site.js";
 import { ACTS, SERVER, SYSTEM, actOf, createJournal, movesOf, scrub } from "../src/journal.js";
 import { EN } from "../ui/en.js";
+import { linksIn, safeLink } from "../ui/links.js";
 import { CORNERS, LISTS, LOOKS, NAVS } from "../ui/looks.js";
 import { EVERY, LONGEST, createSchedule, minutes } from "../src/schedule.js";
 import { WHEEL_MOST, spokeAt, spokeOf } from "../ui/wheel.js";
@@ -293,4 +294,17 @@ test("a technical break stops everybody but the administrator and the testers", 
   assert.deepEqual([null, {}, { pause: true }, { pause: true, code: "enter" }, { pause: true, admin: true }, { pause: true, tester: true }, { tester: true }].map(isFrozen), [false, false, true, true, false, false, false]);
   assert.deepEqual([null, {}, { tester: true }, { admin: true, tester: true }].map(statusOf), ["", "", "tester", "admin"]);
   for (const name of ["fire", "saveBind", "explain", "set", "desk", "pause"]) assert.ok(!DURING_BREAK.has(name), name);
+});
+
+test("addresses in somebody's text open in the browser, and nothing else does", () => {
+  assert.deepEqual(linksIn("Ось https://imgur.com/a/x?y=1#z, (див. www.quant.ua/вікі_(1)). Кінець"), ["Ось ", { link: "https://imgur.com/a/x?y=1#z" }, ", (див. ", { link: "www.quant.ua/вікі_(1)" }, "). Кінець"]);
+  assert.deepEqual(linksIn("без адрес"), ["без адрес"]); assert.deepEqual(linksIn("javascript:alert(1) file:///c:/x https://x"), ["javascript:alert(1) file:///c:/x https://x"]);
+  assert.equal(safeLink("www.quant.ua"), "https://www.quant.ua/");
+  for (const bad of ["javascript:alert(1)", "file:///C:/Windows", "discord://x", "ms-settings:x", "https://bank.ua@evil.test/", "", null, `https://a.b/${"x".repeat(2000)}`]) assert.equal(safeLink(bad), "", String(bad));
+});
+test("the lamp burns only while a talk is open, and a screenshot comes only as a picture", async () => {
+  const site = (answer) => createSite({ url: "https://s.test", fetch: async () => answer });
+  assert.deepEqual((await site(json(200, { ...marta, talk: { open: 2, fresh: 1 } })).who("x")).talk, { open: 2, fresh: 1 }); assert.equal((await site(json(200, { ...marta, talk: { open: 0 } })).who("x")).talk, undefined);
+  const picture = (type, status = 200) => site(new Response("x", { status, headers: { "content-type": type } })).picture("s", 5);
+  assert.deepEqual(await picture("image/png"), { type: "image/png", data: Buffer.from("x") }); assert.equal(await picture("text/html"), null); assert.equal(await picture("image/png", 404), null);
 });

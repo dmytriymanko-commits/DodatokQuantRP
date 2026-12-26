@@ -8,6 +8,7 @@ import { WHEEL_MOST, spokeAt } from "./wheel.js";
 import { isFrozen, statusOf } from "./pause.js";
 import { codeOf, inLaw, isArticle, marksFor } from "./codes.js";
 import { hits, snippet, wordsOf } from "./find.js";
+import { linksIn } from "./links.js";
 const { call, onState, onNote } = window.binder;
 /** The window above the game shows only the laws. */
 const TIMERS = location.hash === "#timers", WHEEL = location.hash === "#wheel" || TIMERS, ASK = location.hash === "#ask", ALONE = ASK || WHEEL || location.hash === "#laws";
@@ -62,7 +63,7 @@ const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new
 const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
-const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], code: null };
+const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], code: null, talk: 0 };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
@@ -98,6 +99,7 @@ async function restore() {
     const { law, query = "" } = v.books?.[name] ?? {}, there = law && state[name].list.some((l) => l.id === law);
     shelf[name] = { ...EMPTY, query, found: query ? await call("searchLaws", name, query) : EMPTY.found, ...(there ? { law, lawText: await call("law", name, law) } : {}) };
   }
+  if (at.page === "talk" && !state.user.talk) at.page = "home";
   const now = Object.hasOwn(BOOKS, at.page) ? at.page : "laws"; book = ""; turn(now);
 }
 /** Runs a request and shows what went wrong. True when it went well. */
@@ -184,8 +186,9 @@ function sidebar() {
     state.settings.order = order; call("set", "order", order); render();
     if (held) [...document.querySelectorAll(".nav button")].find((b) => b.getAttribute("aria-label") === held)?.focus({ focusVisible: false });
   });
-  return side = h("aside.side", brand(), menu, whatsNew(fresh),
-    h("button.me", { onclick: () => open("profile"), "aria-current": at.page === "profile" && "page", title: T("Профіль"), "aria-label": T`Профіль: ${state.user.name}` }, face(state.user), badge(state.user), h("span", state.user.name, h("small", `@${state.user.username}`)), state.user.ideas > 0 && h("span.count", { title: T("Нові ідеї") }, String(state.user.ideas))));
+  const { talk } = state.user, lampSays = talk && (talk.fresh ? T("Розробник відповів вам. Відкрити діалог") : T("Відкрити діалог із розробником"));
+  return side = h("aside.side", brand(), menu, whatsNew(fresh), h("div.mine", talk && h(`button.lamp${talk.fresh ? ".fresh" : ""}`, { onclick: () => open("talk"), title: lampSays, "aria-label": lampSays, "aria-current": at.page === "talk" && "page" }, icon("idea")),
+    h("button.me", { onclick: () => open("profile"), "aria-current": at.page === "profile" && "page", title: T("Профіль"), "aria-label": T`Профіль: ${state.user.name}` }, face(state.user), badge(state.user), h("span", state.user.name, h("small", `@${state.user.username}`)), state.user.ideas > 0 && h("span.count", { title: T("Нові ідеї") }, String(state.user.ideas)))));
 }
 let closing = 0;
 /** Closes the program itself. The first press asks, because beside it stands the button that only hides the tablet. */
@@ -550,21 +553,26 @@ function turnWheel(w) {
 // ---- A bind that shows a picture
 const PICTURES = "image/*,.tif,.tiff,.heic,.heif,.jxl,.jxr,.wdp,.dds,.psd";
 const wantsPicture = () => !closed("binder") && at.page === "binder" && !at.shop && at.edit?.image !== undefined;
-async function takePicture(file) {
-  const b = at.edit;
-  if (!file || !b) return;
+/** Keeps a picture on this computer and gives its name, or says why it cannot. */
+async function bringIn(file) {
   if (file.size > 25 * 1024 * 1024) return say(T("Зображення завелике. Оберіть файл до 25 МБ."), "error");
   const r = await call("pictureKeep", new Uint8Array(await file.arrayBuffer()), file.name);
   if (!r?.id) return say(r?.error, "error");
   const img = new Image(); img.src = pictureUrl(r.id);
   try { await img.decode(); } catch { return say(T("Не вдалося відкрити це зображення. Збережіть його як PNG або JPG і спробуйте ще раз."), "error"); }
-  if (at.edit !== b) return;
-  b.image = r.id; b.title ||= /^image\.png$/i.test(file.name) ? "" : file.name.replace(/\.[^.]+$/, "").slice(0, 60);
+  return r.id;
+}
+async function takePicture(file) {
+  const b = at.edit, id = file && b && await bringIn(file);
+  if (!id || at.edit !== b) return;
+  b.image = id; b.title ||= /^image\.png$/i.test(file.name) ? "" : file.name.replace(/\.[^.]+$/, "").slice(0, 60);
   capturing?.(); render(true);
 }
-addEventListener("paste", (e) => { const f = wantsPicture() && e.clipboardData.files[0]; if (f) { e.preventDefault(); takePicture(f); } });
-addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = wantsPicture() ? "copy" : "none"; });
-addEventListener("drop", (e) => { e.preventDefault(); if (wantsPicture()) takePicture(e.dataTransfer.files[0]); });
+/** Whoever takes a picture now: the bind that is open, or the field for words with a screenshot. */
+const taker = () => wantsPicture() ? takePicture : document.querySelector("[data-takes]")?.take;
+addEventListener("paste", (e) => { const f = e.clipboardData.files[0], take = f && taker(); if (take) { e.preventDefault(); take(f); } });
+addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = taker() ? "copy" : "none"; });
+addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) taker()?.(f); });
 /** A small screen with the picture where it will stand in the game. A press on one of the nine spots moves it. */
 function pictureField(b) {
   b.place ??= 4; b.scale ??= .5; b.opacity ??= 1;
@@ -737,10 +745,10 @@ function reader(L) {
 // ---- The rest
 function profilePage() {
   if (!state.user.admin) at.desk = "me";
-  const tab = (id, name, n) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => { at.desk = id; at.block = null; render(true); if (id !== "me") openDesk(); } }, name, n > 0 && h("span.n", String(n)));
+  const tab = (id, name, n) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => { at.desk = id; at.block = null; at.talk = 0; render(true); if (id !== "me") openDesk(); } }, name, n > 0 && h("span.n", String(n)));
   return h("section.page", h("div.head", h("h1", T("Профіль")), badge(state.user)),
     state.user.admin && h("div.tabs.many", tab("me", T("Профіль")), tab("stats", T("Статистика")), tab("ideas", T("Скринька ідей"), state.user.ideas), tab("blocked", T("Чорний список")), tab("sections", T("Розділи")), tab("notices", T("Оголошення")), tab("pause", T("Технічна перерва")), tab("user", T("Логи користувача")), tab("app", T("Логи Dodatok"))),
-    at.desk === "me" ? myProfile() : at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab }[at.desk]());
+    at.desk === "me" ? myProfile() : at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : at.desk === "ideas" && at.talk ? deskTalk() : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab }[at.desk]());
 }
 /** The owner's account is signed in, but on this computer the administrator's code has not been entered yet. */
 function codeBox() {
@@ -786,9 +794,24 @@ setInterval(async () => {
 }, 30_000);
 function ideasTab() {
   const { ideas } = desk.data;
-  return ideas.length ? h("ul.scroll.desk.ideas", ideas.map((i) => h(`li${i.done ? ".done" : ""}`, h("p.lines", i.text), h("div.rowed", h("span.hint", `${i.name} (@${i.username}), ${when.format(i.at)}`), h("div.rowed.push",
-    h("button.btn.second", { onclick: () => change(i.done ? T("Ідея знову серед нових.") : T("Ідею розглянуто."), "ideaDone", i.id, !i.done) }, i.done ? T("Повернути до нових") : T("Розглянуто")), sure(T("Видалити"), T("Точно видалити?"), () => change(T("Ідею видалено."), "ideaDrop", i.id), "btn.danger"))))))
+  const talk = (i) => { at.talk = i.id; render(true); };
+  return ideas.length ? h("ul.scroll.desk.ideas", ideas.map((i) => h(`li${i.done && !i.fresh ? ".done" : ""}`, h("p.lines", worded(i.text)), i.picture && shotSeen(i.picture),
+    h("div.rowed", h("span.hint", `${i.name} (@${i.username}), ${when.format(i.at)}`), i.fresh ? h("span.key.new", T("Нова відповідь")) : i.talk && h("span.key", i.talk === "open" ? T("Діалог триває") : T("Діалог завершено")), h("div.rowed.push",
+      h("button.btn", { onclick: () => talk(i) }, i.talk ? T("Діалог") : T("Відповісти")),
+      h("button.btn.second", { onclick: () => change(i.done ? T("Ідея знову серед нових.") : T("Ідею розглянуто."), "ideaDone", i.id, !i.done) }, i.done ? T("Повернути до нових") : T("Розглянуто")), sure(T("Видалити"), T("Точно видалити?"), () => change(T("Ідею видалено."), "ideaDrop", i.id), "btn.danger"))))))
     : h("div.empty", h("p", T("Ідей ще немає. Щойно хтось надішле свою, вона з'явиться тут, а біля вашої аватарки буде позначка.")));
+}
+/** The administrator's side of a talk. */
+function deskTalk() {
+  const id = at.talk, back = () => { at.talk = 0; openDesk(); render(true); };
+  const end = sure(T("Завершити діалог"), T("Точно завершити?"), async () => { if (await ask("ideaEnd", id)) { say(T("Діалог завершено. Його автор більше нічого не бачить, а переписка лишилася тут і в логах.")); render(true); } }, "btn.danger");
+  end.hidden = true;
+  return h("div.talking", h("div.rowed", h("button.btn.second", { type: "button", onclick: back }, T("До скриньки ідей")), h("div.push", end)), talkBox(id, async () => {
+    const r = await call("ideaTalk", id);
+    if (!r?.lines) return r;
+    end.hidden = r.talk !== "open";
+    return { talk: r, who: `${r.name} (@${r.username})`, over: r.talk === "ended" && T("Діалог завершено. Автор його більше не бачить.") };
+  }, "ideaSay"));
 }
 function blockedTab() {
   const who = h("input", { value: at.block ?? "", maxlength: "40", required: true, placeholder: T("Нік або Discord ID") }), why = h("input", { maxlength: "200", placeholder: T("Людина побачить цей текст") });
@@ -874,15 +897,95 @@ function logTab(kind) {
 }
 setInterval(() => refreshLog(), 10_000);
 
-// ---- Ideas for the administrator
+// ---- Ideas for the administrator, and the talks about them
+/** A text somebody wrote: what looks like an address opens in the browser. */
+const worded = (text) => linksIn(text).map((p) => typeof p === "string" ? p : h("button.link.away", { type: "button", title: T`Відкрити в браузері: ${p.link}`, onclick: () => call("openLink", p.link) }, p.link));
+/** A small screenshot that opens over the whole tablet. */
+function shotSeen(id) {
+  const img = h("img", { src: `picture://idea/${id}`, alt: T("Скріншот"), onerror: () => { img.replaceWith(h("span.hint", T("Скріншот не завантажився."))); } });
+  return h("button.shot", { type: "button", title: T("Відкрити скріншот"), onclick: () => showShot(img.src) }, img);
+}
+function showShot(src) {
+  const img = h("img", { src, alt: T("Скріншот") }), box = h("dialog.shown", { onclose: () => box.remove(), onclick: (e) => { if (e.target !== img) box.close(); } }, h("div.scroll", img), h("button.tool", { type: "button", title: T`Закрити (${"Esc"})`, "aria-label": T("Закрити скріншот") }, icon("cross")));
+  // The first press shows every dot of it, the next one the whole of it again.
+  img.addEventListener("click", () => box.classList.toggle("full"));
+  document.querySelector(".screen").append(box); box.showModal();
+}
+/** What is written and not sent yet, by the talk; "idea" is the new idea. Its words are kept in `at`, so they outlive a restart. */
+const drafts = {}, draftOf = (key) => drafts[key] ??= { text: "", shot: "" };
+/** The field with a screenshot beneath the words. `takes` gets a file from the button, the clipboard or the mouse. */
+function shotField(draft) {
+  const box = h("div.shot-field"), file = h("input", { type: "file", accept: PICTURES, hidden: true, onchange: () => { if (file.files[0]) box.take(file.files[0]); file.value = ""; } });
+  const show = () => box.replaceChildren(file, ...draft.shot ? [h("span.chosen", h("img", { src: pictureUrl(draft.shot), alt: T("Скріншот") }), h("button.cross", { type: "button", title: T("Прибрати скріншот"), "aria-label": T("Прибрати скріншот"), onclick: () => { draft.shot = ""; show(); } }, icon("cross")))] : [h("button.btn.second", { type: "button", onclick: () => file.click() }, icon("picture"), T("Додати скріншот")), h("span.hint", T("Або вставте його через Ctrl+V."))]);
+  box.dataset.takes = ""; box.show = show;
+  box.take = async (f) => { const id = await bringIn(f); if (id) { draft.shot = id; show(); } };
+  show();
+  return box;
+}
 function ideaPage() {
-  const text = h("textarea", { rows: "7", maxlength: "1000", required: true, placeholder: T("Чого бракує в Dodatok або що зробити зручнішим?") }), go = h("button.btn", T("Надіслати")); text.value = at.idea;
+  const draft = draftOf("idea"), shot = shotField(draft);
+  const text = h("textarea", { rows: "6", maxlength: "1000", required: true, placeholder: T("Чого бракує в Dodatok або що зробити зручнішим?") }), go = h("button.btn", T("Надіслати")); text.value = at.idea;
   text.addEventListener("input", () => { at.idea = text.value; keep(); });
   return h("section.page", h("div.head", h("h1", T("Поділитись ідеєю"))), h("form.form.scroll", { onsubmit: async (e) => {
     e.preventDefault(); go.disabled = true;
-    const sent = await ask("idea", text.value); go.disabled = false;
-    if (sent) { at.idea = ""; say(T("Дякуємо! Ідею надіслано адміністратору.")); open(at.before); }
-  } }, h("label", T("Ваша ідея"), text), h("p.hint", T("Адміністратор побачить текст і ваше ім'я.")), h("div.rowed", go, h("button.btn.second", { type: "button", onclick: () => open(at.before) }, T("Скасувати")))));
+    const sent = await ask("idea", text.value, draft.shot); go.disabled = false;
+    if (sent) { at.idea = ""; draft.shot = ""; say(T("Дякуємо! Ідею надіслано адміністратору.")); if (at.page === "idea") open(at.before); }
+  } }, h("label", T("Ваша ідея"), text), shot, h("p.hint", T("Адміністратор побачить текст, скріншот і ваше ім'я. Якщо він відповість, біля вашої аватарки замиготить лампочка.")), h("div.rowed", go, h("button.btn.second", { type: "button", onclick: () => open(at.before) }, T("Скасувати")))));
+}
+let refreshTalk = () => {};
+/** One talk: the idea, the answers under it and the field for the next one. `read` brings {talk, who, over}; only the lines are drawn anew, so nobody loses a half-written answer. */
+function talkBox(id, read, send) {
+  const draft = draftOf(id), list = h("div.scroll.lines-of", h("p.hint", T("Завантажую"))), shot = shotField(draft), over = h("p.hint"); over.hidden = true;
+  const text = h("textarea", { rows: "2", maxlength: "1000", "aria-label": T("Повідомлення"), placeholder: T("Напишіть повідомлення") }), go = h("button.btn", T("Надіслати")); text.value = draft.text;
+  text.addEventListener("input", () => { draft.text = text.value; });
+  text.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  const form = h("form.answer-form", { onsubmit: async (e) => {
+    e.preventDefault(); if (go.disabled || !text.value.trim() && !draft.shot) return text.focus();
+    go.disabled = true; const sent = await ask(send, id, text.value, draft.shot); go.disabled = false;
+    if (sent) { draft.text = text.value = ""; draft.shot = ""; shot.show(); text.focus(); }
+    load();
+  } }, text, h("div.rowed", shot, h("div.push", go))); form.hidden = true;
+  const line = (l, name) => h(`div.line${l.mine ? ".mine-line" : ""}`, h("small", name, ", ", when.format(l.at)), l.text && h("p.lines", worded(l.text)), l.picture && shotSeen(l.picture));
+  let drawn;
+  async function load() {
+    const got = await read();
+    if (!box.isConnected && drawn !== undefined) return;
+    if (!got?.talk) { if (drawn === undefined && got) list.replaceChildren(h("p.hint", got.error ?? T("Сайт не відповідає."))); return; }
+    const { talk, who, over: ended } = got, key = JSON.stringify(got);
+    if (key === drawn) return;
+    const low = drawn === undefined || list.scrollHeight - list.scrollTop - list.clientHeight < 60; drawn = key;
+    list.replaceChildren(h("div.line.first", h("small", T("Ідея"), ", ", when.format(talk.at)), h("p.lines", worded(talk.text)), talk.picture && shotSeen(talk.picture)), ...talk.lines.map((l) => line(l, l.mine ? T("Ви") : who)));
+    over.textContent = ended || ""; over.hidden = !ended; form.hidden = Boolean(ended);
+    // Pictures come later and push the last words down.
+    const down = () => { list.scrollTop = list.scrollHeight; };
+    if (low) { requestAnimationFrame(down); list.querySelectorAll("img").forEach((i) => i.addEventListener("load", down, { once: true })); }
+  }
+  const box = h("div.talk-box", list, over, form);
+  refreshTalk = () => { if (box.isConnected && !document.hidden) load(); };
+  load();
+  return box;
+}
+setInterval(() => refreshTalk(), 5000);
+let mineTalk = 0;
+/** The author's side. When the administrator ends the talk, the page closes and nothing of it stays. */
+function talkPage() {
+  const tabs = h("div.tabs"), place = h("div.talking"); let shown = "", talks = [], waiting;
+  const read = async (id) => {
+    const r = waiting ? { talks: waiting } : await call("talks"); waiting = undefined;
+    if (!r?.talks) return r;
+    talks = r.talks;
+    if (!talks.length) { if (page.isConnected) { for (const k in drafts) if (k !== "idea") delete drafts[k]; open("home"); } return null; }
+    if (!talks.some((t) => t.id === mineTalk)) mineTalk = talks[0].id;
+    if (id !== mineTalk) { waiting = talks; start(); return null; }
+    const key = JSON.stringify([mineTalk, talks.map((t) => t.id)]);
+    if (key !== shown) { shown = key; tabs.hidden = talks.length < 2; tabs.replaceChildren(...talks.map((t) => h("button", { type: "button", "aria-pressed": String(t.id === mineTalk), title: t.text, onclick: () => { mineTalk = t.id; start(); } }, t.text.length > 24 ? `${t.text.slice(0, 24)}…` : t.text))); }
+    return { talk: talks.find((t) => t.id === id), who: T("Розробник") };
+  };
+  const start = () => { const id = mineTalk; place.replaceChildren(talkBox(id, () => read(id), "talkSay")); };
+  tabs.hidden = true;
+  const page = h("section.page", h("div.head", h("h1", T("Діалог із розробником"))), tabs, place, h("p.hint", T("Коли розробник завершить діалог, він зникне у вас, а в розробника збережеться.")));
+  start();
+  return page;
 }
 /** What a person changed on top of the look. The wallpaper decides the colour of the text, so it is always readable. */
 function dress(s) {
@@ -1161,7 +1264,7 @@ function homePage() {
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));
 const binder = () => at.offer ? offerPage() : at.shop ? shopPage() : at.edit ? editPage() : binderPage();
-const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage };
+const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage, talk: talkPage };
 /** The page itself, "В розробці..." where the administrator closed it, or for the administrator the page with a word about that. */
 function pageNow() {
   if (closed(at.page)) return soonPage();
@@ -1176,7 +1279,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && [desk.version, state.user.ideas]], idea: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");
