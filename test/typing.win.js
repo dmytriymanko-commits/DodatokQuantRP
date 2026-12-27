@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createClip } from "../src/clip.js";
 import { createKeyboard, event, send } from "../src/keys.js";
 import { createSender } from "../src/sender.js";
+import { createTyped, expand, expansion } from "../src/triggers.js";
 
 const out = join(mkdtempSync(join(tmpdir(), "typing-")), "out.txt"), script = `${out}.ps1`;
 writeFileSync(out, "");
@@ -55,5 +56,19 @@ app.whenReady().then(async () => { try {
   assert.equal(keyboard.down().size, 0);
   for (const keys of ["Alt", "1", "Alt+1"]) { const held = keyboard.chord(keys); await sleep(25); assert.deepEqual([...keyboard.down()].sort(), keys.split("+").sort(), keys); await held; await sleep(60); assert.equal(keyboard.down().size, 0); }
   console.log("Alt and digits: seen");
+  // Triggers: a word typed with real keys and a space become a text, in the same window.
+  const typed = createTyped({ letter: keyboard.letter }), rules = [{ word: ".ok", text: "Так, прийнято", enter: true }, { word: ".no", text: "Ні, {|}дякую" }];
+  const tap = async (key) => { let found = null; for (const up of [false, true]) { send([event(key, up)]); await sleep(30); found = typed.step(keyboard.down(), rules, { opens: key === "T" ? "T" : "" }) ?? found; } return found; };
+  for (const instant of [false, true]) {
+    writeFileSync(out, ""); typed.reset(); typed.step(new Set(), rules);
+    let found; for (const key of ["T", ".", "O", "K", "Space"]) found = await tap(key);
+    assert.equal(found?.word, ".ok"); assert.equal(await expand({ keyboard, sleep }, found, expansion(found, {}), { instant }), true); await sleep(500);
+    typed.reset(); typed.step(new Set(), rules);
+    for (const key of ["T", "A", "Space", ".", "N", "O", "Space"]) found = await tap(key);
+    assert.equal(found?.word, ".no"); assert.equal(await expand({ keyboard, sleep }, found, expansion(found, {}), { instant }), false);
+    await sleep(200); await keyboard.write("ні, ", false); await sleep(100); keyboard.press("Enter"); await sleep(500);
+    assert.deepEqual(readFileSync(out, "utf8").trim().split("\n"), ["Так, прийнято", "a Ні, ні, дякую"], instant ? "at once" : "typed");
+  }
+  console.log("triggers: ok");
 } catch (e) { console.error(e); failed = 1; } finally { chat.kill(); }
 app.exit(failed); });

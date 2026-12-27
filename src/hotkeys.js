@@ -73,6 +73,8 @@ export function createWatcher() {
     typing: (now) => typing && now - touched <= SILENCE,
     /** A bind left its text in the chat for the player to finish. */
     chatLeftOpen(now) { typing = true; touched = now; },
+    /** The program itself sent the line. */
+    chatSent() { typing = false; },
     /** `down`: a set of names; `hotkeys`: all in use; `sending`: the program itself is pressing keys. */
     step(down, hotkeys, { chatKey, sending = false, now }) {
       const pressed = before ? [...down].filter((k) => !before.has(k)) : [], released = before ? [...before].filter((k) => !down.has(k)) : [];
