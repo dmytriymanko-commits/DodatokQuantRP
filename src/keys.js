@@ -7,6 +7,7 @@ import { VIRTUAL, partsOf } from "./hotkeys.js";
 const user = koffi.load("user32.dll"), kernel = koffi.load("kernel32.dll"), adv = koffi.load("advapi32.dll");
 const GetForegroundWindow = user.func("intptr_t __stdcall GetForegroundWindow()");
 const SetForegroundWindow = user.func("bool __stdcall SetForegroundWindow(intptr_t)");
+const OpenClipboard = user.func("bool __stdcall OpenClipboard(intptr_t)"), CloseClipboard = user.func("bool __stdcall CloseClipboard()");
 const IsWindow = user.func("bool __stdcall IsWindow(intptr_t)");
 const IsIconic = user.func("bool __stdcall IsIconic(intptr_t)");
 const ShowWindow = user.func("bool __stdcall ShowWindow(intptr_t, int)");
@@ -103,6 +104,10 @@ export function createKeyboard({ games, clipboard }) {
     owned = null;
     return false;
   });
+  /** Programs that watch the clipboard may open it after a change, and a paste at that moment brings nothing. Waits until it is free. */
+  const settled = async () => {
+    for (let i = 0, free = 0; i < 40 && free < 2; i++) { await sleep(5); if (OpenClipboard(0)) { CloseClipboard(); free++; } else free = 0; }
+  };
   return {
     inGame, elevated: self,
     frontName: () => front().name ?? "",
@@ -137,6 +142,7 @@ export function createKeyboard({ games, clipboard }) {
     async write(text, instant) {
       clearTimeout(returning);
       if (instant && await lend(text)) {
+        await settled();
         send([event("Ctrl"), event("V")]); send([event("V", true), event("Ctrl", true)]);
         // A slow game reads the clipboard late: given back too early, it would send the person's own copy into the chat.
         returning = setTimeout(giveBack, 1500);

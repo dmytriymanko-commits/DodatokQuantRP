@@ -9,7 +9,7 @@ import * as Laws from "../src/laws.js";
 import { DURING_BREAK, isFrozen, statusOf } from "../ui/pause.js";
 import { codeOf, isCode, marksFor } from "../ui/codes.js";
 import { isDue, isWeekDue } from "../src/laws.js";
-import { NEWS } from "../src/news.js";
+import { NEWS, shownAs } from "../src/news.js";
 import { createSite, newSecret } from "../src/site.js";
 import { ACTS, SERVER, SYSTEM, actOf, createJournal, movesOf, scrub } from "../src/journal.js";
 import { EN } from "../ui/en.js";
@@ -35,8 +35,8 @@ import { createTimers } from "../src/timers.js";
 import { DEFAULTS } from "../src/config.js";
 
 test("this version is described in «Що нового?»", () => {
-  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
-  assert.equal(NEWS[0].version, version);
+  const { version, build } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
+  assert.deepEqual([NEWS[0].version, NEWS[0].name, shownAs(version), shownAs("1.2.3")], [version, build.releaseInfo.releaseName, NEWS[0].name, "1.2.3"]); assert.match(NEWS[0].name, /^v\d+\.\d+( Beta)?$/);
   for (const n of NEWS) assert.ok(n.title && n.text && /^\d{4}-\d\d-\d\d$/.test(n.at));
 });
 
