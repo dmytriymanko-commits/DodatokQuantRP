@@ -318,10 +318,12 @@ test("every answer to an idea is told once, where the person will see it", async
   assert.equal(wayToTell({ focused: true, inGame: false }), "window"); assert.equal(wayToTell({ focused: false, inGame: true }), "game"); assert.equal(wayToTell({ focused: false, inGame: false }), "windows");
 });
 
-test("everybody begins with no pauses once, and what they choose afterwards stays", () => {
+test("everybody begins with the same short pauses once, and what they choose afterwards stays", () => {
   const pace = ({ openDelay, lineDelay, instant }) => [openDelay, lineDelay, instant];
-  assert.deepEqual(pace(settingsFrom({ openDelay: 200, lineDelay: 1500, instant: false })), [0, 0, true]);
-  assert.deepEqual(pace(settingsFrom({ ...settingsFrom({}), lineDelay: 3000, instant: false })), [0, 3000, false]);
-  const here = settingsFrom({}), old = { v: 1, binds: [], settings: { lineDelay: 1500, chatKey: "/" } }; takeCopy({ binds: [] }, here, old); assert.deepEqual([...pace(here), here.chatKey], [0, 0, true, "/"]);
-  takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, lineDelay: 10_000 } }); assert.equal(here.lineDelay, 10_000);
+  assert.deepEqual(pace(settingsFrom({ openDelay: 200, lineDelay: 1500, instant: false })), [100, 200, true]);
+  assert.deepEqual(pace(settingsFrom({ swift: true, openDelay: 0, lineDelay: 3000, instant: false })), [100, 200, false], "from 1.30.0: only the pauses");
+  assert.deepEqual(pace(settingsFrom({ ...settingsFrom({}), lineDelay: 3000, instant: false })), [100, 3000, false]);
+  const here = settingsFrom({}), old = { v: 1, binds: [], settings: { lineDelay: 1500, chatKey: "/" } }; takeCopy({ binds: [] }, here, old); assert.deepEqual([...pace(here), here.chatKey], [100, 200, true, "/"]);
+  takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, lineDelay: 0 } }); assert.equal(here.lineDelay, 200);
+  takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, paced: true, lineDelay: 10_000 } }); assert.equal(here.lineDelay, 10_000);
 });
