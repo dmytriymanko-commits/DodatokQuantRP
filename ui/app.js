@@ -400,6 +400,8 @@ const hintsOf = () => state.binds.filter((b) => b.hotkey && !state.off.includes(
 function hintsOver(list) {
   const shown = list.slice(0, HINTS_MOST), s = state.settings, box = h(`div.hints${state.hintsLoose ? ".loose" : ""}${s.hintsFrame ? ".framed" : ""}`, state.hintsLoose && h("p", T("Перетягніть підказку, куди зручно")),
     h("ul", shown.map((b) => h("li", h("span.combo", keysOf(b.hotkey).map((k) => h("kbd", k))), h("span.what", b.title)))), list.length > shown.length && h("p", T`і ще ${list.length - shown.length}`), state.hintsLoose && corner());
+  // While it can be moved it never fades away whole, or nobody would find it again.
+  box.style.opacity = state.hintsLoose ? Math.max(s.hintsSeen, .25) : s.hintsSeen;
   box.style.zoom = s.hintsScale; box.style.setProperty("--fill", `${Math.round(s.hintsFill * 100)}%`); box.style.setProperty("--rows", Math.min(HINTS_TALL, shown.length));
   return box;
 }
@@ -1258,6 +1260,7 @@ function settingsPage() {
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
     !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
     !closed("binder") && row(T("Підказка з клавішами поверх гри"), T("Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї."), hintsSwitch()),
+    !closed("binder") && row(T("Прозорість підказки"), T("Уся підказка разом із текстом: 0% видно повністю, 100% у грі не видно зовсім. Поки Dodatok відкрито, вона лишається ледь помітною, щоб її можна було знайти."), clear("hintsSeen", 1)),
     !closed("binder") && row(T("Тло підказки"), T("0% залишає тільки текст."), range("hintsFill", 0, 1, 0.05, percent)),
     !closed("binder") && row(T("Розмір підказки"), T("Або потягніть саму підказку за нижній правий кут, поки Dodatok відкрито."), range("hintsScale", 0.6, 2, 0.05, percent)),
     !closed("binder") && row(T("Рамка підказки"), T("Тонка лінія навколо підказки, у грі теж."), framed),
@@ -1516,7 +1519,7 @@ function render(force) {
   if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
   if (HINTS) {
     if (!state.user) return;
-    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, state.settings.hintsScale, state.settings.hintsFrame, lang]);
+    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, state.settings.hintsSeen, state.settings.hintsScale, state.settings.hintsFrame, lang]);
     if (key !== drawn) { drawn = key; hintsSize.disconnect(); const box = hintsOver(list); $("view").replaceChildren(box); hintsSize.observe(box); }
     return;
   }
