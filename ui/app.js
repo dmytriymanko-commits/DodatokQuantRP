@@ -377,6 +377,7 @@ function binderPage() {
       h("button.btn", { onclick: () => { at.edit = { folder: at.folder, enter: true }; render(true); } }, icon("plus"), T("Новий бінд")))),
     at.take && takeForm(),
     !state.settings.on && h("div.alert", h("p", T("Біндер вимкнено, клавіші в грі не діють.")), h("button.btn", { onclick: () => call("power") }, T("Увімкнути"))),
+    state.game.ownsScreen && h("div.alert", h("p", T("Гра займає екран повністю, тому Windows не показує поверх неї картинки, підказку й таймери. У налаштуваннях графіки гри оберіть «Вікно без рамок»."))),
     state.game.needsAdmin && h("div.alert", h("p", T("Гру запущено від імені адміністратора, тому Windows не пропускає до неї текст. Найкраще закрити гру й відкрити її звичайним запуском. Якщо не допоможе, перезапустіть Dodatok так само, але тоді він не оновлюватиметься.")), h("button.btn.second", { onclick: () => call("asAdmin") }, T("Перезапустити Dodatok так само"))),
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),

@@ -28,6 +28,7 @@ app.whenReady().then(async () => { try {
   for (let i = 0; i < 100 && !keyboard.inGame(); i++) await sleep(200);
   assert.ok(keyboard.inGame(), `the window in front is ${keyboard.frontName()}`);
   assert.equal(keyboard.needsAdmin(), false);
+  assert.equal(keyboard.ownsScreen(), false, "a window does not hold the whole screen");
   const said = ["/me дістає кайданки, п'ять їх: €100 «ґ» Її", "Друге повідомлення! T t Enter"];
   const sender = createSender({ keyboard, sleep });
   const say = async (lines, instant) => {

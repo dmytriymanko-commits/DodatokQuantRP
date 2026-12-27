@@ -1,3 +1,4 @@
+import { onePress } from "../src/over.js";
 import { LIMITS, settingsFrom } from "../src/config.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -355,4 +356,9 @@ test("the size of the cards and the transparency are saved with an interface, an
   assert.ok(useInterface(s, "Скло")); assert.deepEqual([s.card, s.seeWall, s.seeCards], [1.3, .4, .2]); assert.ok(!isWorn(s, s.saved[1]));
   assert.deepEqual([.7, 1, 1.5].map((n) => columns("tiles", n)), [3, 2, 1]); assert.equal(columns("small", 1), 3); assert.equal(columns("rows", .7), 1);
   const kept = settingsFrom({}); assert.deepEqual([kept.card, kept.seeWall, kept.seeCards], [1, 1, 1], "everybody begins as before"); assert.ok(LIMITS.seeWall[0] > 0, "a wallpaper that is not there at all would let the mouse through");
+});
+
+test("a key that is held shows a picture once, and the next press hides it", () => {
+  const press = onePress(); assert.ok(press("a", 1000)); for (let t = 1500; t < 4000; t += 33) assert.ok(!press("a", t));
+  assert.ok(press("b", 1600), "another picture has its own count"); assert.ok(press("a", 5000));
 });
