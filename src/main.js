@@ -716,7 +716,7 @@ async function start() {
     /** The hint is as large as what it shows. */
     hintsFit(width, height) {
       if (!hintsWin || hintsWin.isDestroyed() || !(width > 0 && height > 0)) return;
-      const size = { width: Math.min(1200, Math.ceil(width)), height: Math.min(1000, Math.ceil(height)) };
+      const size = { width: Math.min(2400, Math.ceil(width)), height: Math.min(1600, Math.ceil(height)) };
       const real = scaled(size), [x, y] = hintsWin.getPosition(), at = { x, y, ...placeOf("hintsPlace") }, { bounds: s } = screen.getDisplayNearestPoint(at);
       // A longer list by the edge moves in, and goes back to its place when it is short again.
       sizes.set(hintsWin, size); hintsWin.setResizable(true);
@@ -933,7 +933,7 @@ async function start() {
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
-      else if (["notifyLaws", "timerSound", "instant", "hints"].includes(key)) settings[key] = Boolean(value);
+      else if (["notifyLaws", "timerSound", "instant", "hints", "hintsFrame"].includes(key)) settings[key] = Boolean(value);
       else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }

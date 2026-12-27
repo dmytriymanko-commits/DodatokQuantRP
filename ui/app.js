@@ -1,4 +1,5 @@
 import { inOrder, moved, sortable, sortableTiles } from "./order.js";
+import { pulled } from "./pulled.js";
 import { risky } from "./risky.js";
 import { safeKey } from "./keys.js";
 import { PARTS, partOf } from "./rules.js";
@@ -397,10 +398,22 @@ const HINTS_MOST = 42, HINTS_TALL = 14;
 /** The binds that work now and have a key, in the order of the binder. */
 const hintsOf = () => state.binds.filter((b) => b.hotkey && !state.off.includes(b.folder));
 function hintsOver(list) {
-  const shown = list.slice(0, HINTS_MOST), box = h(`div.hints${state.hintsLoose ? ".loose" : ""}`, state.hintsLoose && h("p", T("Перетягніть підказку, куди зручно")),
-    h("ul", shown.map((b) => h("li", h("span.combo", keysOf(b.hotkey).map((k) => h("kbd", k))), h("span.what", b.title)))), list.length > shown.length && h("p", T`і ще ${list.length - shown.length}`));
-  box.style.setProperty("--fill", `${Math.round(state.settings.hintsFill * 100)}%`); box.style.setProperty("--rows", Math.min(HINTS_TALL, shown.length));
+  const shown = list.slice(0, HINTS_MOST), s = state.settings, box = h(`div.hints${state.hintsLoose ? ".loose" : ""}${s.hintsFrame ? ".framed" : ""}`, state.hintsLoose && h("p", T("Перетягніть підказку, куди зручно")),
+    h("ul", shown.map((b) => h("li", h("span.combo", keysOf(b.hotkey).map((k) => h("kbd", k))), h("span.what", b.title)))), list.length > shown.length && h("p", T`і ще ${list.length - shown.length}`), state.hintsLoose && corner());
+  box.style.zoom = s.hintsScale; box.style.setProperty("--fill", `${Math.round(s.hintsFill * 100)}%`); box.style.setProperty("--rows", Math.min(HINTS_TALL, shown.length));
   return box;
+}
+/** Pulling the corner makes the hint larger or smaller; the window follows (`hintsFit`), and the size is kept when the button is let go. */
+function corner() {
+  const el = h("i.corner", { title: T("Потягніть, щоб змінити розмір") });
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const box = el.parentElement, { width, height } = box.getBoundingClientRect(), from = state.settings.hintsScale; let to = from;
+    el.onpointermove = (m) => { to = pulled(from, (m.screenX - e.screenX) / state.settings.size, (m.screenY - e.screenY) / state.settings.size, width, height); box.style.zoom = to; };
+    el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (to !== from) call("set", "hintsScale", to); };
+  });
+  return el;
 }
 const hintsSize = new ResizeObserver(([e]) => { const { width, height } = e.target.getBoundingClientRect(); if (width) call("hintsFit", width, height); });
 function hintsSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Підказка з клавішами поверх гри"), onchange: () => call("set", "hints", box.checked) }); box.checked = state.settings.hints; return box; }
@@ -1210,6 +1223,7 @@ function settingsPage() {
   const seconds = (v) => T`${(v / 1000).toLocaleString(locale(), { maximumFractionDigits: 2 })} с`;
   const notify = h("input", { type: "checkbox", onchange: () => call("set", "notifyLaws", notify.checked) }); notify.checked = s.notifyLaws;
   const UPDATE = { none: T("Нові версії завантажуються самі."), latest: T("У вас найновіша версія."), loading: T`Завантажую версію ${u.version}.`, ready: T`Версія ${u.version} готова. Вона встановиться сама, коли ви не граєте.`, failed: T("Не вдалося перевірити оновлення. Планшет спробує ще раз."), elevated: T("Dodatok запущено від імені адміністратора, тож оновлення вимкнено. Закрийте його й відкрийте звичайним запуском.") };
+  const framed = h("input", { type: "checkbox", "aria-label": T("Рамка підказки"), onchange: () => call("set", "hintsFrame", framed.checked) }); framed.checked = s.hintsFrame;
   const add = h("button.link", { type: "button", onclick: async () => { add.textContent = T("Перейдіть у вікно гри"); const r = await ask("addGame"); if (r.name) say(T`Додано ${r.name}.`); render(true); } }, T("Додати іншу програму"));
   const tab = (id, name) => h("button", { type: "button", "aria-pressed": String(at.tab === id), onclick: () => { at.tab = id; render(true); } }, name);
   return h("section.page", h("div.head", h("h1", T("Налаштування"))), h("div.tabs", tab("interface", T("Інтерфейс")), tab("game", T("Клавіші та гра")), tab("cloud", T("Копія в хмарі")), tab("move", T("Перенесення за ключем")), state.user.admin && tab("forum", T("Оновлення з форуму"))), h("div.form.scroll", at.tab === "interface" ? interfaceTab() : at.tab === "cloud" ? cloudTab() : at.tab === "move" ? moveTab() : at.tab === "forum" && state.user.admin ? forumTab() : [
@@ -1219,6 +1233,8 @@ function settingsPage() {
     !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
     !closed("binder") && row(T("Підказка з клавішами поверх гри"), T("Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї."), hintsSwitch()),
     !closed("binder") && row(T("Тло підказки"), T("0% залишає тільки текст."), range("hintsFill", 0, 1, 0.05, percent)),
+    !closed("binder") && row(T("Розмір підказки"), T("Або потягніть саму підказку за нижній правий кут, поки Dodatok відкрито."), range("hintsScale", 0.6, 2, 0.05, percent)),
+    !closed("binder") && row(T("Рамка підказки"), T("Тонка лінія навколо підказки, у грі теж."), framed),
     !closed("binder") && row(T("Клавіша знімка екрана"), T("Та, якою робить знімок ваша програма, наприклад Steam чи NVIDIA. Dodatok натисне її після позначених біндів."), capture(s.shotKey, s.shotKey, (k) => ask("set", "shotKey", k))),
     !closed("binder") && row(T("Клавіша запису відео"), T("Так само для запису: її натискає Dodatok, а знімає ваша програма."), capture(s.recordKey, s.recordKey, (k) => ask("set", "recordKey", k))),
     row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
@@ -1474,7 +1490,7 @@ function render(force) {
   if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
   if (HINTS) {
     if (!state.user) return;
-    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, lang]);
+    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, state.settings.hintsScale, state.settings.hintsFrame, lang]);
     if (key !== drawn) { drawn = key; hintsSize.disconnect(); const box = hintsOver(list); $("view").replaceChildren(box); hintsSize.observe(box); }
     return;
   }
