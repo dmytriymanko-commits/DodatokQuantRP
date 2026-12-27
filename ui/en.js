@@ -1082,4 +1082,7 @@ export const EN = {
   "Розглянув профіль для магазину": "Looked a profile for the shop through",
   "Магазин зі схваленням": "A shop with approval",
   "Профіль, який ви викладаєте, з'являється в магазині після схвалення розробником. Поки він чекає, його бачите лише ви. Про рішення Dodatok повідомить, а в разі відмови покаже причину. Профілі, що вже були в магазині, лишилися.": "A profile you share appears in the shop once the developer approves it. While it waits, only you see it. Dodatok tells you the decision, and the reason if it is declined. Profiles that were already in the shop have stayed.",
+  "Прозорість підказки": "See-through key hint",
+  "Уся підказка разом із текстом: 0% видно повністю, 100% у грі не видно зовсім. Поки Dodatok відкрито, вона лишається ледь помітною, щоб її можна було знайти.": "The whole hint with its text: at 0% it is fully seen, at 100% it is not seen in the game at all. While Dodatok is open it stays faintly visible, so that you can find it.",
+  "Підказку з клавішами поверх гри можна зробити прозорою від 0 до 100%: «Налаштування», «Клавіші та гра», повзунок «Прозорість підказки».": "The key hint above the game can be see-through from 0 to 100%: “Settings”, “Keys and the game”, the slider “See-through key hint”.",
 };
