@@ -267,7 +267,7 @@ function bar() {
   const on = state.settings.on;
   $("idea").hidden = !state.user || still; at.page === "idea" ? $("idea").setAttribute("aria-current", "page") : $("idea").removeAttribute("aria-current");
   $("tools").replaceChildren(...[
-    state.user && !still && h("button.power", { onclick: () => call("power"), "aria-pressed": String(on), title: on ? T("Вимкнути біндер") : T("Увімкнути біндер") }, on ? T("Увімкнено") : T("Вимкнено"), h("span.switch", h("span", icon("power")))),
+    state.user && !still && h("button.power.lit", { onclick: () => call("power"), "aria-pressed": String(on), title: on ? T("Вимкнути біндер") : T("Увімкнути біндер") }, h("span.glowdot"), on ? T("Увімкнено") : T("Вимкнено")),
     h("button.tool.gear", { onclick: () => showMenu($("menu").hidden), "aria-haspopup": "true", "aria-expanded": String(!$("menu").hidden), "aria-current": at.page === "settings" && state.user && "page", title: T("Меню"), "aria-label": T("Меню") }, icon("gear")),
     h(`button.tool.exit${closing ? ".sure" : ""}`, { onclick: exit, title: T("Закрити програму"), "aria-label": closing ? T("Точно закрити програму?") : T("Закрити програму") }, closing ? T("Закрити?") : icon("cross")),
   ].filter(Boolean));

@@ -1,6 +1,8 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "«Увімкнено» з лампочкою": "“On” with a lamp",
+  "Замість повзунка вгорі тепер напис із лампочкою: світиться, коли біндер увімкнено. Натисніть на напис, щоб увімкнути або вимкнути.": "Instead of the switch at the top there are words with a lamp: it glows while the binder is on. Press the words to turn it on or off.",
   "Короткі паузи в біндах": "Short pauses in binds",
   "Пауза після відкриття чату тепер 0,1 секунди, а між повідомленнями 0,2 секунди. Так стало в усіх. Обидві можна змінити в налаштуваннях, від 0 до 10 секунд.": "The pause after opening the chat is 0.1 seconds now, and between messages 0.2 seconds. Everybody has it so. Both can be changed in the settings, from 0 to 10 seconds.",
   "Ще менші повзунки": "Even smaller switches",
