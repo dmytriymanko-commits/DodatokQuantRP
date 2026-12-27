@@ -349,3 +349,9 @@ test("the guide hides answers about closed sections and finds a question by any 
   const some = helpFound(all, "", (page) => page === "binder"); assert.ok(some.length < all.length && some.every((g) => g.need !== "binder"));
   assert.ok(helpFound(all, "шпалери", open)[0].list[0][0].includes("шпалери")); assert.deepEqual(helpFound(all, "абракадабра", open), []);
 });
+
+test("pulling the corner of the hint changes its size within limits", async () => {
+  const { pulled } = await import("../ui/pulled.js"), { DEFAULTS, LIMITS } = await import("../src/config.js");
+  assert.equal(pulled(1, 100, 50, 200, 100), 1.5); assert.equal(pulled(1, 0, 0, 200, 100), 1); assert.equal(pulled(1.5, -50, -25, 100, 50), .75);
+  assert.deepEqual([pulled(1, 900, 900, 200, 100), pulled(1, -900, -900, 200, 100)], LIMITS.hintsScale.toReversed()); assert.equal(DEFAULTS.hintsFrame, false);
+});
