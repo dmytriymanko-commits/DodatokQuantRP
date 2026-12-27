@@ -325,11 +325,18 @@ const pictureUrl = (id) => `picture://file/${id}`;
 function binderPage() {
   const folders = [...new Set(state.binds.map((b) => b.folder))].filter(Boolean);
   if (at.folder && !folders.includes(at.folder)) at.folder = "";
+  // The page opens on the profile that works, and follows it when a key in the game changes it.
+  const works = atWork(folders); if (works !== null && works !== at.works) at.folder = works; at.works = works;
   // Inside a category the binds stand under the headings their set came with, those without one first.
   const groupsOf = (list) => at.folder ? [...new Set(["", ...list.map((b) => b.group ?? "")])].flatMap((g) => list.filter((b) => (b.group ?? "") === g)) : list;
   const shown = groupsOf(state.binds.filter((b) => !at.folder || b.folder === at.folder));
   const off = (f) => state.off.includes(f);
-  const tab = (name, label) => h(`button${name && off(name) ? ".idle" : ""}`, { "aria-pressed": String(at.folder === name), title: name && off(name) ? T("Набір вимкнено") : "", onclick: () => { at.folder = name; at.code = null; render(true); } }, label);
+  // One press shows a profile and puts it to work alone; with Ctrl it joins the others or leaves them. What works in the game is lit.
+  const lit = (name) => works === null ? Boolean(name) && !off(name) : works === name;
+  const tab = (name, label) => h(`button${lit(name) ? ".lit" : ""}`, { "aria-pressed": String(at.folder === name), title: !name ? T("У грі працюватимуть усі бінди") : lit(name) ? T("Працює в грі") : T`У грі працюватиме лише «${name}». З Ctrl: разом з іншими`, onclick: (e) => {
+    if (name && (e.ctrlKey || e.metaKey)) return joinWork(name, !lit(name));
+    if (works === name) { at.folder = name; at.code = null; render(true); } else workWith(name);
+  } }, label);
   // The first press asks, the second deletes. Only this person's own copy goes.
   const drop = (b) => {
     const name = T`Видалити: ${b.title}`, calm = () => { delete go.dataset.sure; go.setAttribute("aria-label", name); go.replaceChildren(icon("trash")); };
@@ -373,9 +380,9 @@ function binderPage() {
     state.game.needsAdmin && h("div.alert", h("p", T("Гру запущено від імені адміністратора, тому Windows не пропускає до неї текст. Найкраще закрити гру й відкрити її звичайним запуском. Якщо не допоможе, перезапустіть Dodatok так само, але тоді він не оновлюватиметься.")), h("button.btn.second", { onclick: () => call("asAdmin") }, T("Перезапустити Dodatok так само"))),
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),
-    freshSets(folders), folders.length > 0 && profiles(folders),
-    h("div.tabs", folders.length > 0 && h("span.see", T("Показати")), tab("", T("Усі")), folders.map((f) => tab(f, f)), state.binds.length > 5 && find),
-    at.folder && setBar(at.folder, off(at.folder)), none,
+    freshSets(folders),
+    h("div.tabs", { role: "group", "aria-label": T("Профілі") }, tab("", T("Усі")), folders.map((f) => tab(f, f)), folders.length > 0 && nextKey()),
+    (at.folder || state.binds.length > 5) && h("div.set-bar", at.folder && setCode(at.folder), state.binds.length > 5 && find), worksNow(folders, works), none,
     list || h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
     h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування")), h("label.check", { title: T("Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.") }, hintsSwitch(), T("Підказка з клавішами поверх гри"))));
 }
@@ -397,14 +404,23 @@ async function workWith(folder) {
   const r = await call("bindOnly", folder); at.folder = folder; at.code = null; at.fresh = at.fresh.filter((f) => f !== folder); render(true);
   say(folder ? T`У грі працює лише «${folder}».` : r?.twice?.length ? T`У грі працюють усі бінди. Ці клавіші є в кількох біндах, спрацює лише один: ${r.twice.map((k) => keysOf(k).join(" + ")).join(", ")}.` : T("У грі працюють усі бінди."));
 }
-/** Which binds work in the game: all of them or one set. Several sets may work together too, by their own switches. */
-function profiles(folders) {
-  const on = folders.filter((f) => !state.off.includes(f)), bare = !state.off.includes(""), all = bare && on.length === folders.length, now = all ? "" : !bare && on.length === 1 ? on[0] : null;
-  const pick = (f) => h("button", { "aria-pressed": String(now === f), title: f ? T`У грі працюватиме лише «${f}», решта мовчатиме` : T("У грі працюватимуть усі бінди"), onclick: () => workWith(f) }, f || T("Усі"));
-  const names = [...on, bare && state.binds.some((b) => !b.folder) && T("бінди без категорії")].filter(Boolean);
-  return h("div.profiles", h("div.picks", { role: "group", "aria-label": T("Працює в грі") }, h("span", T("Працює в грі")), pick(""), folders.map(pick)),
-    h("div.next", h("span", T("Наступний профіль")), capture(state.settings.setKey, state.settings.setKey, (k) => ask("set", "setKey", k))),
-    now === null && h("p.hint", names.length ? T`Зараз працюють: ${names.join(", ")}.` : T("Зараз усі бінди мовчать. Оберіть, що ввімкнути.")));
+/** What works in the game: "" is all binds, a name is one set alone, null is some of them together. */
+function atWork(folders) {
+  const on = folders.filter((f) => !state.off.includes(f)), bare = !state.off.includes("");
+  return bare && on.length === folders.length ? "" : !bare && on.length === 1 ? on[0] : null;
+}
+/** One more set works beside the others, or stops. */
+async function joinWork(folder, on) {
+  const r = await call("bindSet", folder, on);
+  if (r?.gone?.length) say(T`Увімкнено «${folder}». Вимкнено, бо клавіші ті самі: ${r.gone.join(", ")}.`);
+  if (r?.kept?.length) say(T`Ці клавіші лишаються за біндами без категорії: ${r.kept.join(", ")}.`);
+}
+const nextKey = () => h("div.next", h("span", T("Наступний профіль")), capture(state.settings.setKey, state.settings.setKey, (k) => ask("set", "setKey", k)));
+/** Said only when neither all binds nor one set works. */
+function worksNow(folders, works) {
+  if (works !== null) return;
+  const names = [...folders.filter((f) => !state.off.includes(f)), !state.off.includes("") && state.binds.some((b) => !b.folder) && T("бінди без категорії")].filter(Boolean);
+  return h("p.hint.now-works", names.length ? T`Зараз працюють: ${names.join(", ")}.` : T("Зараз усі бінди мовчать. Оберіть, що ввімкнути."));
 }
 /** Sets that have just come: one press puts a new one to work alone. */
 function freshSets(folders) {
@@ -412,20 +428,14 @@ function freshSets(folders) {
   return list.length > 0 && h("div.alert.fresh", h("p", list.length > 1 ? T`Нові профілі: ${list.join(", ")}. Увімкнений працюватиме в грі сам, решта мовчатиме.` : T`Новий профіль: ${list[0]}. Якщо його ввімкнути, у грі працюватиме лише він.`),
     h("div.rowed", list.map((f) => h("button.btn", { onclick: () => workWith(f) }, list.length > 1 ? T`Увімкнути «${f}»` : T("Увімкнути цей профіль"))), h("button.btn.second", { onclick: () => { at.fresh = []; render(true); } }, T("Не зараз"))));
 }
-/** The set that is open: whether its keys work, and its code for a friend. */
-function setBar(folder, off) {
-  const box = h("input", { type: "checkbox", onchange: async () => {
-    const r = await call("bindSet", folder, box.checked);
-    if (r?.gone?.length) say(T`Увімкнено «${folder}». Вимкнено, бо клавіші ті самі: ${r.gone.join(", ")}.`);
-    if (r?.kept?.length) say(T`Ці клавіші лишаються за біндами без категорії: ${r.kept.join(", ")}.`);
-  } });
-  box.checked = !off;
+/** The code of the open set for a friend. */
+function setCode(folder) {
   const give = h("button.shop", { onclick: async () => {
     give.disabled = true; const r = await call("setGive", folder); give.disabled = false;
     if (r?.error) return say(r.error, "error");
     at.code = { folder, code: r.code, until: r.until }; await navigator.clipboard?.writeText(r.code).catch(() => {}); render(true);
   } }, icon("code"), T("Код для друга"));
-  return h("div.set-bar", h("label.check", box, h("span", off ? T("Набір вимкнено, його клавіші мовчать") : T("Набір увімкнено"))), at.code?.folder === folder ? h("p.given", T("Код:"), " ", h("strong", at.code.code), " ", h("span.hint", T`діє до ${day.format(at.code.until)}, і кожен, хто його має, побачить тексти набору`)) : give);
+  return at.code?.folder === folder ? h("p.given", T("Код:"), " ", h("strong", at.code.code), " ", h("span.hint", T`діє до ${day.format(at.code.until)}, і кожен, хто його має, побачить тексти набору`)) : give;
 }
 function takeForm() {
   const code = h("input", { maxlength: "20", required: true, placeholder: "7K3MDX9Q", "aria-label": T("Код набору"), autocomplete: "off", spellcheck: "false" }), go = h("button.btn", T("Відкрити"));
