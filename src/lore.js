@@ -2,7 +2,7 @@
 // They are kept on this computer and found at once, without the site. Each names its paragraphs by their prints: when a paragraph
 // is no longer in the library, the answer is not shown.
 import { createHash } from "node:crypto";
-import { COMMON, alikeOf, stem, words } from "./explain.js";
+import { alikeOf, fits, seeksOf, words } from "./explain.js";
 
 export const PIECE = 12_000, READY_MOST = 3;
 /** The site counts it the same way (src/lore.ts there). */
@@ -38,11 +38,11 @@ export function cardsIn(cards, books) {
 
 /** The ready answers closest to what a person is typing. Better none than one about something else. */
 export function readyFor(cards, question, most = READY_MOST) {
-  const asked = [...new Set(words(question).filter((w) => w.length > 2 && !COMMON.has(w)).map(stem))];
+  const asked = seeksOf(question);
   if (!asked.length) return [];
-  const ways = asked.map((s) => [s, ...alikeOf(words(question).find((w) => stem(w) === s))]);
+  const ways = asked.map(([s, w]) => [s, ...alikeOf(w)]);
   const bodies = cards.map((c) => words(`${c.question} ${c.words}`));
-  const has = ways.map((ws) => bodies.map((b) => b.some((w) => ws.some((s) => w.startsWith(s)))));
+  const has = ways.map((ws) => bodies.map((b) => b.some((w) => ws.some((s) => fits(w, s)))));
   const worth = has.map((row) => Math.log(1 + cards.length / (1 + row.filter(Boolean).length)));
   const all = worth.reduce((n, w) => n + w, 0), need = Math.min(2, asked.length);
   return cards.map((c, i) => ({ c, share: has.reduce((n, row, k) => n + (row[i] ? worth[k] : 0), 0) / all, met: has.filter((row) => row[i]).length }))

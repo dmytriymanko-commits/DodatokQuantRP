@@ -639,7 +639,7 @@ function shareForm(d, head, back) {
     h("div.field", T("Які категорії викласти"), folders.length ? folders.map((f, i) => h("label.check", boxes[i], h("span", f || T("Без категорії"), " ", h("span.hint", plural(texts.filter((b) => b.folder === f).length, T("бінд"), T("бінди"), T("біндів")))))) : h("p.hint", T("У вас ще немає біндів."))),
     texts.length < state.binds.length && h("p.hint", T("Бінди-зображення в магазин не потрапляють. Передати їх можна файлом .protocol: «Біндер», кнопка «У файл».")),
     !state.user.admin && h("p.hint", T("Профіль потрапить у магазин після схвалення розробником. Програма повідомить вас про рішення.")),
-    h("p.hint", T("Усі побачать тексти, клавіші та ваше ім'я на сайті. Дані з «Профілю» (ім'я в грі й жетон) не викладаються: замість {ім'я} кожен побачить своє.")),
+    h("p.hint", T("Усі побачать тексти, клавіші та ваше ім'я на сайті. Дані з «Профілю» (ім'я в грі та ідентифікаційний номер) не викладаються: замість {ім'я} кожен побачить своє.")),
     h("div.rowed", h("button.btn", d.id ? T("Оновити") : T("Викласти")), h("button.btn.second", { type: "button", onclick: back }, T("Скасувати")))));
 }
 
@@ -842,9 +842,17 @@ function lawsPage() {
     if (!lawText || !found.counts[lawText.id]) { const f = found.found[0]; openLaw(f.id, f.at); } else seek(e.shiftKey ? -1 : 1);
   });
   fillList();
+  const fresh = L.list.filter((l) => l.kind).length;
+  const readAll = fresh > 0 && h("div.read-all", h("button.btn", { type: "button", title: T("Прибрати позначки про зміни в цьому розділі"), onclick: async () => {
+    const r = await ask("acknowledgeAll", from); if (!r) return;
+    state = await call("state"); say(T("Ви ознайомилися з усіма змінами."));
+    if (from !== book) return;
+    if (lawText && state[from].list.some((l) => l.id === lawText.id)) await openLaw(lawText.id); else { lawText = null; at.law = null; }
+    render(true);
+  } }, T`Ознайомитися з усім (${fresh})`));
   const sync = L.busy ? (L.total ? T`Перевіряю: ${L.done} з ${L.total}` : T("Перевіряю форум")) : L.checkedAt ? T`Звірено ${when.format(L.checkedAt)}` : T("Ще не звірено");
   const inGame = !ALONE && h("div.ingame", h("span", T("Відкривати в грі")), capture(state.settings.lawsKey, state.settings.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true }));
-  return h("section.laws", h("div.index", input, total, items, inGame, h("div.sync", h("span", sync))), reader(L));
+  return h("section.laws", h("div.index", readAll, input, total, items, inGame, h("div.sync", h("span", sync))), reader(L));
 }
 /** The ranges of the open text where the search hits, paragraph by paragraph. Removed words do not count. */
 function hitRanges(text, words) {
@@ -925,7 +933,7 @@ function myProfile() {
   let later; const save = (e) => { const data = Object.fromEntries(new FormData(e.currentTarget)); clearTimeout(later); later = setTimeout(() => call("saveProfile", data), 200); };
   return h("form.form.scroll", { oninput: save, onsubmit: async (e) => { e.preventDefault(); if (await ask("saveProfile", Object.fromEntries(new FormData(e.target)))) say(T("Збережено.")); } },
     state.user.code && codeBox(),
-    h("p.hint", T("Ці дані підставляються в бінди замість {ім'я} та {жетон}.")), h("div.two", field("name", T("Ім'я в грі"), T("Іван Коваль")), field("badge", T("Номер жетона"), "77")), h("div", h("button.btn", T("Зберегти"))),
+    h("p.hint", T("Ці дані підставляються в бінди замість {ім'я} та {жетон}.")), h("div.two", field("name", T("Ім'я в грі"), T("Іван Коваль")), field("badge", T("Ідентифікаційний номер"), "77")), h("div", h("button.btn", T("Зберегти"))),
     h("div.set", h("div", h("h2", T`Ви увійшли як ${state.user.name}`), h("p.hint", T`Після виходу бінди залишаться на цьому комп'ютері.${state.user.admin ? "" : T(" Адміністратор бачить ваше ім'я, версію програми, час користування й журнал дій у Dodatok, зокрема назви біндів і пошукові запити. Тексти біндів, дані профілю й написане в грі до журналу не потрапляють.")}`)), h("button.btn.second", { type: "button", onclick: () => call("signOut") }, T("Вийти"))));
 }
 
@@ -1431,7 +1439,7 @@ function cloudTab() {
 // ---- The interpreter of laws and rules
 const VERDICTS = { right: T("Правильно, це дозволено"), wrong: T("Неправильно, це порушення"), depends: T("Залежить від обставин"), info: T("Пояснення"), unknown: T("У текстах немає відповіді") };
 function explainPage() {
-  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Чи мав він право?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю статті...") : T("Запитати адвоката"));
+  const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Або: що буде за ДМ у зеленій зоні?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю статті...") : T("Запитати адвоката"));
   text.value = busy ? state.explaining : at.event; text.readOnly = busy;
   const ready = h("div.ready"); let waiting;
   /** Answers written in advance come up while the person is still typing. */
@@ -1442,7 +1450,7 @@ function explainPage() {
       h("p.lines", h("strong", VERDICTS[a.verdict]), a.why && `\n${a.why}`), h("ul.articles", a.articles.map(article))))] : []));
   };
   text.addEventListener("input", () => { at.event = text.value; clearTimeout(waiting); waiting = setTimeout(look, 200); });
-  const article = (a) => h("li", h("button.go", { type: "button", title: T("Відкрити в законах"), onclick: () => { at.goto = a.text; follow(`${a.book}:${a.id}`); } }, h("small", a.title), h("span", a.text)));
+  const article = (a) => h("li", h("button.go", { type: "button", title: a.book === "rules" ? T("Відкрити в правилах") : T("Відкрити в законах"), onclick: () => { at.goto = a.text; follow(`${a.book}:${a.id}`); } }, h("small", a.book === "rules" ? T`Правила сервера: ${a.title}` : a.title), h("span", a.text)));
   look();
   return h("section.page", h("div.head", h("h1", T("«Адвокат Бігль»")), !ALONE && h("div.ingame.in-head", h("span", T("Відкривати в грі")), capture(state.settings.explainKey, state.settings.explainKey, (k) => ask("set", "explainKey", k), { everywhere: true }))), h("div.scroll.explain",
     h("form.form", { onsubmit: async (e) => {
@@ -1488,7 +1496,7 @@ function broughtPart(o) {
   } }, T("Замінити мої дані"));
   return [
     h("div.rowed", h("button.tool", { type: "button", onclick: back, title: T("Назад"), "aria-label": T("Назад") }, icon("back")), h("strong", o.own ? T`Ваші дані від ${when.format(o.at)}` : T`Дані від ${o.name}, ${when.format(o.at)}`)),
-    h("div.consents", consent(o, "binds", T`Бінди: ${o.items.length}. Замінять теперішні, крім біндів із зображеннями.`), consent(o, "profile", T("Профіль: ім'я та номер жетона")), consent(o, "settings", T("Налаштування й вигляд"))),
+    h("div.consents", consent(o, "binds", T`Бінди: ${o.items.length}. Замінять теперішні, крім біндів із зображеннями.`), consent(o, "profile", T("Профіль: ім'я та ідентифікаційний номер")), consent(o, "settings", T("Налаштування й вигляд"))),
     !o.own && h("p.hint.warn", T("Це дані іншої людини. Беріть їх лише в того, кому довіряєте.")), strangeHint(o.items), h("div.rowed", go),
     h("ul.binds.whole", o.items.map((b) => h("li.bind", h("h2", b.title || T("Без назви")), strangeLines(b), h("div.foot", strangeKeys(b), b.folder && h("span.hint", b.folder))))),
   ].filter(Boolean);

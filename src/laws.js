@@ -73,6 +73,13 @@ export function acknowledge(laws, id) {
   t.seen = t.now; t.changedAt = 0;
 }
 
+/** Marks everything in the book as read; says how many entries had changes. */
+export function acknowledgeAll(laws) {
+  const fresh = Object.values(laws.topics).filter((t) => t.changedAt);
+  for (const t of fresh) acknowledge(laws, t.id);
+  return fresh.length;
+}
+
 export const kindOf = (t) => !t.changedAt ? "" : !t.now.length ? "gone" : !t.seen.length ? "new" : "changed";
 const byTitle = new Intl.Collator("uk", { numeric: true });
 export const list = (laws) => Object.values(laws.topics)

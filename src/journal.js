@@ -63,6 +63,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "shopDelete": return ["shopDrop", `№${a}`];
     case "saveProfile": return ["profile", ""];
     case "idea": return ["idea", ""];
+    case "acknowledgeAll": return (r) => ["acknowledge", `${PAGES[a] ?? ""}, усі: ${r?.count ?? 0}`];
     case "acknowledge": return ["acknowledge", quoted(titleOf(a, b))];
     case "checkBook": return ["check", PAGES[a] ?? ""];
     case "refreshAll": return ["refresh", PAGES[a] ?? ""];
