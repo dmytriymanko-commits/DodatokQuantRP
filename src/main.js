@@ -29,6 +29,7 @@ import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { unheard, wayToTell } from "./told.js";
 import { keepUnseen } from "./unseen.js";
 import { onePress, overAll } from "./over.js";
+import * as Shelf from "./shelf.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
@@ -158,9 +159,9 @@ async function start() {
   function snapshot() {
     const base = { version: shownAs(app.getVersion()), names: NAMES, user, signing: Boolean(signing), settings };
     if (!user) return base;
-    const me = mine();
+    const me = mine(); Shelf.adopt(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -816,9 +817,33 @@ async function start() {
       const spokes = binds?.filter((b) => b.flags?.includes("showInWheel")).length ?? 0, unasked = far.length - wanted.length;
       Object.assign(done, { failed, bare, unasked, left: spokes > WHEEL_MOST ? [...file.left ?? [], T`у колесі лише перші ${WHEEL_MOST} біндів з ${spokes}`] : file.left });
       if (done.error) return failed.length ? { error: T`Не вдалося завантажити зображення: ${failed.join(", ")}.` } : unasked ? { error: T("У файлі лише зображення за посиланнями. Дозвольте їх завантажити.") } : done;
-      const before = new Set(me.binds.map((b) => b.folder));
+      const before = new Set(me.binds.map((b) => b.folder)), had = new Set(me.binds.map((b) => b.id));
+      Shelf.adopt(me, Date.now()); Shelf.shelve(me, { id: `file:${file.name}`, title: file.name.replace(/\.[^.]+$/, ""), from: "file", binds: binds.filter((b) => !had.has(b.id)), at: Date.now(), more: true });
       me.binds = binds; done.fresh = done.folders.filter((f) => f && !before.has(f)); done.waiting = settle(me, done.fresh); store.save(); hotkeys(true); push();
       return done;
+    },
+    /** The folder of downloaded profiles: puts one to work, bringing its binds back if they were taken out. */
+    shelfOn(id) {
+      const me = mine(), had = new Set(me.binds.map((b) => b.folder)), done = Shelf.bringBack(me, String(id), (folder) => ({ ...takenKeys(undefined, had.has(folder) ? folder : null), [settings.chatKey]: T("чат гри") }));
+      if (!done) return { error: T("Цього профілю вже немає в папці.") };
+      Shelf.workWith(me, done.folders);
+      for (const b of me.binds) if (!isOn(me, b.folder)) { schedule.stop(b.id); hidePicture(b.id); }
+      store.save(); hotkeys(true); push();
+      return done;
+    },
+    /** Takes its binds out of the binder; the folder keeps them as they are now. */
+    shelfOff(id) {
+      const me = mine(), gone = Shelf.takeOut(me, String(id));
+      for (const one of gone) { schedule.stop(one); hidePicture(one); if (sender.running() === one) sender.stop(); }
+      wake(me); store.save(); hotkeys(true); push();
+      return { gone: gone.length };
+    },
+    shelfDrop(id) { Shelf.discard(mine(), String(id)); store.save(); push(); },
+    /** A category the person made or loaded before there was a folder. */
+    shelfKeep(folder) {
+      const me = mine(), binds = me.binds.filter((b) => b.folder === String(folder));
+      if (!folder || !binds.length) return;
+      Shelf.shelve(me, { id: `own:${folder}`, title: folder, from: "own", binds, at: Date.now() }); store.save(); push();
     },
     shop: () => site.api(secretNow(), "shop"),
     async shopSet(id) { const set = await site.api(secretNow(), `shop/${Number(id)}`); looked = set.error ? null : { ...set, id: Number(id) }; return set; },
@@ -828,6 +853,7 @@ async function start() {
       const secret = secretNow(), { binds: list, bare } = vetted(looked.binds, keys === true);
       const me = mine(), { binds, ...done } = install(me.binds, { ...looked, binds: list }, { taken: takenKeys(undefined, null), chatKey: settings.chatKey });
       done.fresh = me.binds.some((b) => b.folder === done.folder) ? [] : [done.folder];
+      Shelf.adopt(me, Date.now()); Shelf.shelve(me, { id: `shop:${looked.id}`, title: looked.title || done.folder, from: typeof looked.id === "number" ? "shop" : "code", binds: binds.filter((b) => b.from === looked.id), at: Date.now() });
       me.binds = binds; done.waiting = settle(me, isOn(me, "") ? [done.folder] : done.fresh); wake(me); store.save(); hotkeys(true); push();
       if (typeof looked.id === "number") site.api(secret, `shop/${Number(id)}/take`, "POST");
       return { ...done, bare };
