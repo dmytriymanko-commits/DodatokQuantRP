@@ -1,6 +1,8 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Dodatok v2.2: бета-тест завершено": "Dodatok v2.2: the beta test is over",
+  "Dodatok виходить із бета-тесту. Дякуємо всім, хто пробував програму першим і писав, що варто виправити. Усе ваше лишається на місці: бінди, профілі, нотатки й вигляд. Оновлення й далі встановлюються самі, а ідеї можна надсилати кнопкою «Поділитись ідеєю».": "Dodatok leaves the beta test. Thank you to everyone who tried it first and told us what to fix. Everything of yours stays in place: binds, profiles, notes and the look. Updates still install themselves, and ideas can be sent with the “Share an idea” button.",
   "Dodatok v1.1 Beta": "Dodatok v1.1 Beta",
   "Dodatok перейшов на нові номери версій, і це перша з них. У програмі є «Біндер» із профілями та «Магазином», законодавча база й правила сервера, «Адвокат Бігль», таймери та блокнот. Оновлення й далі встановлюються самі.": "Dodatok has new version numbers, and this is the first of them. The program has the binder with profiles and the shop, the laws and the rules of the server, “Lawyer Beagle”, timers and a notepad. Updates still install themselves.",
   "Для перемикання потрібен хоча б один профіль біндів.": "Switching needs at least one profile of binds.",
