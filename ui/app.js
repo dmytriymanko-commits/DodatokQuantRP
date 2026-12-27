@@ -12,7 +12,7 @@ import { hits, snippet, wordsOf } from "./find.js";
 import { helpFor, helpFound } from "./help.js";
 import { linksIn } from "./links.js";
 const { call, onState, onNote } = window.binder;
-/** The window above the game shows only the laws. */
+/** The window above the game shows only the laws, the rules and the lawyer. */
 const TIMERS = location.hash === "#timers", HINTS = location.hash === "#hints", WHEEL = location.hash === "#wheel" || TIMERS || HINTS, ASK = location.hash === "#ask", ALONE = ASK || WHEEL || location.hash === "#laws";
 let state = await call("state");
 setLang(state.settings.lang); document.documentElement.lang = lang;
@@ -74,6 +74,8 @@ const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
   rules: { count: T("Правил зі змінами"), often: T("Правила взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у правилах сервера"), choose: T("Оберіть правила зліва"), loading: T("Завантажую правила сервера"), none: T("Правил ще немає"), fresh: T("Це нові правила."), gone: T("Ці правила прибрали з форуму. Після ознайомлення вони зникнуть зі списку.") },
 };
+/** What the window above the game may show. */
+const IN_GAME = (page) => page === "explain" || Object.hasOwn(BOOKS, page ?? "");
 const EMPTY = { law: null, query: "", hit: -1, lawText: null, found: { found: [], counts: {}, total: 0 } }, shelf = {};
 let book = "laws", { lawText, found } = EMPTY;
 function turn(to) {
@@ -88,7 +90,7 @@ function keep(now) {
   if (!state.user || ASK || WHEEL || isFrozen(state.user)) return;
   const books = { ...shelf, [book]: { law: at.law, query: at.query } };
   for (const b in books) books[b] = { law: books[b].law, query: books[b].query };
-  const view = ALONE ? { page: at.page, books } : { page: at.page === "news" ? "home" : at.page, news: at.page === "news", folder: at.folder, tab: at.tab, books, edit: at.edit, idea: at.idea, folded: at.folded, parts: at.parts, note: at.note, before: at.before }, text = JSON.stringify(view);
+  const view = ALONE ? { page: at.page, book, books } : { page: at.page === "news" ? "home" : at.page, news: at.page === "news", folder: at.folder, tab: at.tab, books, edit: at.edit, idea: at.idea, folded: at.folded, parts: at.parts, note: at.note, before: at.before }, text = JSON.stringify(view);
   if (text === kept) return;
   clearTimeout(keeping);
   const save = () => { kept = text; return call("view", ALONE ? "laws" : "main", view); };
@@ -96,7 +98,7 @@ function keep(now) {
 }
 async function restore() {
   const v = state.view?.[ALONE ? "laws" : "main"];
-  if (ALONE) at.page = Object.hasOwn(BOOKS, v?.page) ? v.page : "laws";
+  if (ALONE) at.page = IN_GAME(v?.page) ? v.page : "laws";
   if (!v) return;
   for (const k of ALONE ? [] : ["folder", "tab", "edit", "idea", "folded", "parts", "before", "note"]) if (v[k] !== undefined) at[k] = v[k];
   if (!ALONE && Object.hasOwn(PAGES, v.page)) at.page = v.page;
@@ -105,7 +107,7 @@ async function restore() {
     shelf[name] = { ...EMPTY, query, found: query ? await call("searchLaws", name, query) : EMPTY.found, ...(there ? { law, lawText: await call("law", name, law) } : {}) };
   }
   if (at.page === "talk" && !state.user.talk) at.page = "home";
-  const now = Object.hasOwn(BOOKS, at.page) ? at.page : "laws"; book = ""; turn(now);
+  const now = [at.page, v.book].find((b) => Object.hasOwn(BOOKS, b ?? "")) ?? "laws"; book = ""; turn(now);
 }
 /** Runs a request and shows what went wrong. True when it went well. */
 /** The name of a version for people; older ones have only their number. */
@@ -277,8 +279,9 @@ function bar() {
     return;
   }
   if (ALONE) {
-    $("status").replaceChildren(...state.user ? NAV.filter(([b]) => Object.hasOwn(BOOKS, b) && !closed(b)).map(([b, name]) => h("button.book", { "aria-pressed": String(at.page === b), onclick: () => open(b) }, name)) : []); $("idea").hidden = true;
-    $("tools").replaceChildren(h("button.tool", { onclick: () => call("hideLaws"), title: T`Закрити (${["Esc", state.settings.lawsKey && keysOf(state.settings.lawsKey).join(" + ")].filter(Boolean).join(T(" або "))})`, "aria-label": T("Закрити вікно законів") }, icon("cross")));
+    $("status").replaceChildren(...state.user ? NAV.filter(([b]) => IN_GAME(b) && !closed(b)).map(([b, name]) => h("button.book", { "aria-pressed": String(at.page === b), onclick: () => open(b) }, name)) : []); $("idea").hidden = true;
+    const key = state.settings[at.page === "explain" ? "explainKey" : "lawsKey"];
+    $("tools").replaceChildren(h("button.tool", { onclick: () => call("hideLaws"), title: T`Закрити (${["Esc", key && keysOf(key).join(" + ")].filter(Boolean).join(T(" або "))})`, "aria-label": T("Закрити вікно") }, icon("cross")));
     return;
   }
   const on = state.settings.on;
@@ -1264,13 +1267,16 @@ function settingsPage() {
   const notify = h("input", { type: "checkbox", onchange: () => call("set", "notifyLaws", notify.checked) }); notify.checked = s.notifyLaws;
   const UPDATE = { none: T("Нові версії завантажуються самі."), latest: T("У вас найновіша версія."), loading: T`Завантажую версію ${u.version}.`, ready: T`Версія ${u.version} готова. Вона встановиться сама, коли ви не граєте.`, failed: T("Не вдалося перевірити оновлення. Планшет спробує ще раз."), elevated: T("Dodatok запущено від імені адміністратора, тож оновлення вимкнено. Закрийте його й відкрийте звичайним запуском.") };
   const framed = h("input", { type: "checkbox", "aria-label": T("Рамка підказки"), onchange: () => call("set", "hintsFrame", framed.checked) }); framed.checked = s.hintsFrame;
+  const beep = h("input", { type: "checkbox", "aria-label": T("Звук після бінда"), onchange: () => { call("set", "bindSound", beep.checked); if (beep.checked) blip("sent"); } }); beep.checked = s.bindSound;
   const add = h("button.link", { type: "button", onclick: async () => { add.textContent = T("Перейдіть у вікно гри"); const r = await ask("addGame"); if (r.name) say(T`Додано ${r.name}.`); render(true); } }, T("Додати іншу програму"));
   const tab = (id, name) => h("button", { type: "button", "aria-pressed": String(at.tab === id), onclick: () => { at.tab = id; render(true); } }, name);
   return h("section.page", h("div.head", h("h1", T("Налаштування"))), h("div.tabs", tab("interface", T("Інтерфейс")), tab("game", T("Клавіші та гра")), tab("cloud", T("Копія в хмарі")), tab("move", T("Перенесення за ключем")), state.user.admin && tab("forum", T("Оновлення з форуму"))), h("div.form.scroll", at.tab === "interface" ? interfaceTab() : at.tab === "cloud" ? cloudTab() : at.tab === "move" ? moveTab() : at.tab === "forum" && state.user.admin ? forumTab() : [
     row(T("Показати або приховати планшет"), null, capture(s.showKey, s.showKey, (k) => ask("set", "showKey", k), { clear: false, everywhere: true })), row(T("Увімкнути або вимкнути біндер"), T("Діє в грі та коли планшет відкрито."), capture(s.powerKey, s.powerKey, (k) => ask("set", "powerKey", k), { everywhere: true })),
     row(T("Відкрити закони в грі"), T("Окреме вікно поверх гри, лише для читання законів і правил."), capture(s.lawsKey, s.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true })),
+    !closed("explain") && row(T("Відкрити «Адвоката Бігля» в грі"), T("Те саме вікно поверх гри: запитайте адвоката й одразу відкрийте статтю під відповіддю."), capture(s.explainKey, s.explainKey, (k) => ask("set", "explainKey", k), { everywhere: true })),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
     !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
+    !closed("binder") && row(T("Звук після бінда"), T("Короткий високий звук: бінд надіслано. Низький: надіслати не вдалося."), beep),
     !closed("binder") && row(T("Підказка з клавішами поверх гри"), T("Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї."), hintsSwitch()),
     !closed("binder") && row(T("Прозорість підказки"), T("Уся підказка разом із текстом: 0% видно повністю, 100% у грі не видно зовсім. Поки Dodatok відкрито, вона лишається ледь помітною, щоб її можна було знайти."), clear("hintsSeen", 1)),
     !closed("binder") && row(T("Тло підказки"), T("0% залишає тільки текст."), range("hintsFill", 0, 1, 0.05, percent)),
@@ -1305,6 +1311,17 @@ const lasts = (s) => left(Date.now() + s * 1000);
 const countdown = (end) => h("strong.count-down", { "data-end": String(end) }, left(end));
 setInterval(() => { for (const e of document.querySelectorAll("[data-end]")) e.textContent = left(Number(e.dataset.end)); }, 250);
 /** Three soft notes, louder than the game's birds and quieter than its shots. */
+/** A tone and a loudness for one short sound: the bind has gone, or it could not. */
+const BLIPS = { sent: [[1320, 0, .06], [1760, .05, .08]], failed: [[330, 0, .16]] };
+function blip(which) {
+  const audio = new AudioContext();
+  for (const [pitch, at, long] of BLIPS[which] ?? []) {
+    const tone = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime + at;
+    tone.frequency.value = pitch; volume.gain.setValueAtTime(0, t); volume.gain.linearRampToValueAtTime(.16, t + .008); volume.gain.exponentialRampToValueAtTime(.001, t + long);
+    tone.connect(volume).connect(audio.destination); tone.start(t); tone.stop(t + long + .01);
+  }
+  setTimeout(() => audio.close(), 600);
+}
 function chime() {
   const audio = new AudioContext();
   [0, .28, .56].forEach((at, i) => {
@@ -1427,7 +1444,7 @@ function explainPage() {
   text.addEventListener("input", () => { at.event = text.value; clearTimeout(waiting); waiting = setTimeout(look, 200); });
   const article = (a) => h("li", h("button.go", { type: "button", title: T("Відкрити в законах"), onclick: () => { at.goto = a.text; follow(`${a.book}:${a.id}`); } }, h("small", a.title), h("span", a.text)));
   look();
-  return h("section.page", h("div.head", h("h1", T("«Адвокат Бігль»"))), h("div.scroll.explain",
+  return h("section.page", h("div.head", h("h1", T("«Адвокат Бігль»")), !ALONE && h("div.ingame.in-head", h("span", T("Відкривати в грі")), capture(state.settings.explainKey, state.settings.explainKey, (k) => ask("set", "explainKey", k), { everywhere: true }))), h("div.scroll.explain",
     h("form.form", { onsubmit: async (e) => {
       e.preventDefault(); if (busy) return; const asked = text.value; at.refusal = ""; const r = await call("explain", asked);
       if (r?.error) at.refusal = r.error; else if (r) { if (at.event === asked) at.event = ""; say(T`Готово. На сьогодні лишилося питань: ${r.left}.`); }
@@ -1549,7 +1566,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");
@@ -1615,13 +1632,15 @@ onState(async (next) => {
   if (state.user && !isFrozen(state.user) && !WHEEL) await freshen();
   render();
 });
-onNote(({ text, kind, go, open: now, sound }) => sound ? chime() : now ? follow(go) : say(text, kind, go));
+onNote(({ text, kind, go, open: now, sound }) => sound === true ? chime() : sound ? blip(sound) : now ? (follow(go), begin()) : say(text, kind, go));
+/** The lawyer above the game waits for the question at once. */
+function begin() { if (ALONE && at.page === "explain") { const box = document.querySelector(".explain textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); } }
 if (!WHEEL) setInterval(bar, 10_000);
 if (ALONE) {
   document.title = T("Законодавча база"); document.documentElement.dataset.alone = "";
   if (ASK) document.title = T("Оберіть варіант");
   if (WHEEL) { document.title = T("Колесо біндів"); document.documentElement.dataset.wheel = ""; }
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !WHEEL && (ASK || !e.target.value)) call(ASK ? "askClose" : "hideLaws"); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !WHEEL && (ASK || !e.target.value || e.target.matches("textarea"))) call(ASK ? "askClose" : "hideLaws"); });
 }
 if (state.user && !isFrozen(state.user) && !ASK && !WHEEL) await restore();
-render(true);
+render(true); begin();

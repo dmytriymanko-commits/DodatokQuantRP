@@ -36,6 +36,6 @@ export function takePack(me, settings, pack, parts, own = true) {
   if (pack?.v !== 1 || !Array.isArray(pack.binds)) return false;
   const here = copyOf(me, settings), binds = own ? pack.binds : vetted(pack.binds, true).binds;
   // The keys of the program itself are a habit of its person, so a friend's do not come along.
-  const { showKey, powerKey, lawsKey, wheelKey, setKey, shotKey, recordKey, chatKey, ...looks } = pack.settings ?? {}, theirs = own ? pack.settings : { ...here.settings, ...looks };
+  const { showKey, powerKey, lawsKey, explainKey, wheelKey, setKey, shotKey, recordKey, chatKey, ...looks } = pack.settings ?? {}, theirs = own ? pack.settings : { ...here.settings, ...looks };
   return takeCopy(me, settings, { ...here, ...parts.binds && { binds, off: pack.off ?? [] }, ...parts.profile && { profile: pack.profile }, ...parts.settings && { settings: theirs } });
 }

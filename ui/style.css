@@ -184,7 +184,7 @@ output { display: inline-block; width: 3.6rem; text-align: right; font-variant-n
 
 /* ---- The laws alone, above the game, and the button that closes the program */
 .shell.alone { grid-template: minmax(0, 1fr) / minmax(0, 1fr); } [data-alone] .laws { grid-template-columns: 250px minmax(0, 1fr); }
-.ingame { display: grid; gap: 4px; padding: 10px 4px 2px 12px; font-size: .82rem; color: var(--soft); } .ingame .rowed { gap: 8px; } .ingame .capture { min-width: 0; flex: 1; min-height: 34px; font-size: .82rem; color: var(--ink); }
+.ingame { display: grid; gap: 4px; padding: 10px 4px 2px 12px; font-size: .82rem; color: var(--soft); } .ingame.in-head { display: flex; align-items: center; gap: 10px; padding: 0; } .ingame .rowed { gap: 8px; } .ingame .capture { min-width: 0; flex: 1; min-height: 34px; font-size: .82rem; color: var(--ink); }
 .exit.sure { width: auto; padding: 0 .8rem; border-radius: calc(99px * var(--pill)); background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); font-size: .84rem; font-weight: 600; }
 
 .bar .book { height: 34px; padding: 0 1rem; border: 0; border-radius: calc(99px * var(--pill)); background: none; color: var(--soft); font-weight: 500; cursor: pointer; -webkit-app-region: no-drag; } .bar .book[aria-pressed=true] { background: var(--lift); color: var(--ink); }
