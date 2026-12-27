@@ -104,6 +104,8 @@ async function restore() {
   const now = Object.hasOwn(BOOKS, at.page) ? at.page : "laws"; book = ""; turn(now);
 }
 /** Runs a request and shows what went wrong. True when it went well. */
+/** The name of a version for people; older ones have only their number. */
+const versionName = (v) => state.names?.[v] ?? v;
 async function ask(name, ...args) { const r = await call(name, ...args); if (r?.error) { say(r.error, "error"); return false; } return r ?? true; }
 
 function say(text, kind = "info", go) {
@@ -870,7 +872,7 @@ const personOf = (p) => p.name ? h("div.who", h("button.link", { type: "button",
 const spent = (ms) => { const m = Math.floor(ms / 60_000), hours = Math.floor(m / 60); return hours ? T`${hours} год ${m % 60} хв` : T`${m} хв`; };
 function statsTab() {
   const { totals: t, people } = desk.data, box = (n, label) => h("div.stat", h("strong", String(n)), h("span", label));
-  const about = (p) => [p.online ? T("Зараз онлайн") : T`Офлайн, востаннє ${when.format(p.seen)}`, p.version ? T`версія ${p.version}` : T("стара версія")].join(", ");
+  const about = (p) => [p.online ? T("Зараз онлайн") : T`Офлайн, востаннє ${when.format(p.seen)}`, p.version ? T`версія ${versionName(p.version)}` : T("стара версія")].join(", ");
   return h("div.scroll.desk", h("div.stats", box(t.online, T("зараз онлайн")), box(t.people, T("усього людей")), box(t.day, T("були за добу")), box(t.fresh, T("нові за тиждень")), box(t.sets, T("профілів у магазині")), box(t.takes, T("встановлень із магазину"))),
     h("p.hint", T("Час іде, поки планшет на екрані або запущено гру.")),
     h("ul.lines-list", people.map((p) => h("li", h(`span.dot${p.online ? ".on" : ""}`), personOf(p), h("div.times", h("span", T`Сьогодні ${spent(p.today)}, усього ${spent(p.total)}`), h("span.hint", about(p))),
@@ -969,7 +971,7 @@ function logTab(kind) {
   const mine = logs[kind], list = h("ul.log"), more = h("button.btn.second", { type: "button", onclick: () => load(true) }, T("Показати давніші")), hint = h("p.hint", T("Завантажую")), box = h("div.scroll.desk", hint, list, h("div.rowed", more));
   const input = h("input", { type: "search", value: mine.q, maxlength: "100", placeholder: T("Нік, дія, версія чи дата"), "aria-label": T("Пошук у логах") });
   let last = null, asked = 0, later;
-  const line = (e) => h("li", h("time", moment.format(e.at)), e.who ? h("button.link", { type: "button", title: `@${e.username}`, onclick: () => { input.value = e.username; search(); } }, e.name) : h("span.hint", T("Сервер")), h("p", h("strong", T(e.what)), e.detail && ` ${e.detail}`), h("small", e.version));
+  const line = (e) => h("li", h("time", moment.format(e.at)), e.who ? h("button.link", { type: "button", title: `@${e.username}`, onclick: () => { input.value = e.username; search(); } }, e.name) : h("span.hint", T("Сервер")), h("p", h("strong", T(e.what)), e.detail && ` ${e.detail}`), h("small", versionName(e.version)));
   more.hidden = true;
   async function load(older) {
     const now = ++asked, r = await call("log", kind, input.value.trim(), older && last ? `${last.at}-${last.id}` : "");
@@ -1176,7 +1178,7 @@ function newsPage() {
     } }, icon("cross"));
     return b;
   };
-  return h("section.page", h("div.head", h("h1", T("Що нового?"))), state.news.length ? h("ul.news.form.scroll", state.news.map((n) => h("li", h("div.rowed", h("h2", T(n.title), n.version === unread && h("span.count", T("нове"))), state.user.admin && cross(n)), h("p", T(n.text)), h("small", T`Версія ${n.version}, ${day.format(new Date(n.at))}`)))) : h("div.empty", h("p", T("Поки що нічого нового."))));
+  return h("section.page", h("div.head", h("h1", T("Що нового?"))), state.news.length ? h("ul.news.form.scroll", state.news.map((n) => h("li", h("div.rowed", h("h2", T(n.title), n.version === unread && h("span.count", T("нове"))), state.user.admin && cross(n)), h("p", T(n.text)), h("small", T`Версія ${n.name}, ${day.format(new Date(n.at))}`)))) : h("div.empty", h("p", T("Поки що нічого нового."))));
 }
 
 // ---- Timers

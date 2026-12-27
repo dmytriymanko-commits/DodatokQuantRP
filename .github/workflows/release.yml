@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
+      name: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -26,7 +27,10 @@ jobs:
       - run: npm run test:packed
       - id: version
         shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "name=$(node -p "require('./package.json').build.releaseInfo.releaseName")" >> "$GITHUB_OUTPUT"
+          grep -F "releaseName: $(node -p "require('./package.json').build.releaseInfo.releaseName")" dist/latest.yml
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -54,8 +58,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
+          NAME: ${{ needs.build.outputs.name }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version"; exit 1; }
+          [[ "$NAME" =~ ^v[0-9]+\.[0-9]+(\ Beta)?$ ]] || { echo "not a name"; exit 1; }
           v="$VERSION"
           if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already released"; exit 0; fi
-          gh release create "v$v" "dist/Dodatok-Setup-$v.exe" "dist/Dodatok-Setup-$v.exe.blockmap" dist/latest.yml --target "$GITHUB_SHA" --title "Dodatok $v" --notes "Завантажте файл Dodatok-Setup-$v.exe і відкрийте його. Далі застосунок оновлюється сам."
+          gh release create "v$v" "dist/Dodatok-Setup-$v.exe" "dist/Dodatok-Setup-$v.exe.blockmap" dist/latest.yml --target "$GITHUB_SHA" --title "Dodatok $NAME" --notes "Завантажте файл Dodatok-Setup-$v.exe і відкрийте його. Далі застосунок оновлюється сам."

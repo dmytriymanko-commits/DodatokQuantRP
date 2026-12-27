@@ -13,8 +13,8 @@ export function startUpdates({ packaged, elevated = false, busyAt, onState, befo
   const { autoUpdater } = updater;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on("update-available", (i) => set("loading", i.version));
-  autoUpdater.on("update-downloaded", (i) => set("ready", i.version));
+  autoUpdater.on("update-available", (i) => set("loading", i.releaseName ?? i.version));
+  autoUpdater.on("update-downloaded", (i) => set("ready", i.releaseName ?? i.version));
   autoUpdater.on("update-not-available", () => { if (state.status !== "ready") set("latest"); });
   autoUpdater.on("error", (e) => { console.error("update:", e.message); if (state.status !== "ready") set("failed"); });
   const check = () => { if (state.status !== "loading") autoUpdater.checkForUpdates().catch(() => {}); };

@@ -17,7 +17,7 @@ import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, o
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
-import { NEWS, hasFresh, visibleNews } from "./news.js";
+import { NAMES, NEWS, hasFresh, shownAs, visibleNews } from "./news.js";
 import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf } from "./pictures.js";
 import { forSite, toPng } from "./convert.js";
 import { download } from "./protocol.js";
@@ -155,7 +155,7 @@ async function start() {
 
   // ---- What the tablet shows
   function snapshot() {
-    const base = { version: app.getVersion(), user, signing: Boolean(signing), settings };
+    const base = { version: shownAs(app.getVersion()), names: NAMES, user, signing: Boolean(signing), settings };
     if (!user) return base;
     const me = mine();
     return {

@@ -104,11 +104,9 @@ export function createKeyboard({ games, clipboard }) {
     owned = null;
     return false;
   });
-  /** Programs that watch the clipboard open it after every change, and a paste at that moment brings nothing. Waits until they are done. */
+  /** Programs that watch the clipboard may open it after a change, and a paste at that moment brings nothing. Waits until it is free. */
   const settled = async () => {
-    if (globalThis.__unsettled) return;
-    await sleep(30);
-    for (let i = 0, free = 0; i < 40 && free < 2; i++) { if (OpenClipboard(0)) { CloseClipboard(); free++; } else { globalThis.__busy = (globalThis.__busy ?? 0) + 1; free = 0; } await sleep(5); }
+    for (let i = 0, free = 0; i < 40 && free < 2; i++) { await sleep(5); if (OpenClipboard(0)) { CloseClipboard(); free++; } else free = 0; }
   };
   return {
     inGame, elevated: self,

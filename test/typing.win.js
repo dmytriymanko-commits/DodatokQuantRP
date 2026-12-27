@@ -41,12 +41,6 @@ app.whenReady().then(async () => { try {
   writeFileSync(out, ""); await keyboard.chord("T"); await sleep(200); await keyboard.write("знімок", false); await sleep(60); await keyboard.chord("Enter"); await sleep(500);
   assert.equal(readFileSync(out, "utf8").trim(), "знімок"); console.log("chord: ok");
   await clipboard.writeText("моє");
-  for (const off of [true, false, true, false]) {
-    globalThis.__unsettled = off; globalThis.__busy = 0; writeFileSync(out, "");
-    const many = Array.from({ length: 80 }, (_, i) => `${i} ${"довге ".repeat(i % 2 ? 40 : 3).trim()}`), at = Date.now();
-    await sender.send({ id: "1", enter: true, text: many.join("\n") }, {}, { chatKey: "T", openDelay: 0, lineDelay: 0, instant: true }); const took = Date.now() - at; await sleep(1000);
-    const got = readFileSync(out, "utf8").split("\n").slice(0, -1); console.log("MEASURE", off ? "before" : "after", "lines", got.length, "empty", got.filter((l) => !l).length, "wrong", got.filter((l, i) => l && l !== many[i]).length, "busy", globalThis.__busy, "ms", took);
-  }
   await say([...said, "довге ".repeat(40).trim(), "Останнє"], true); console.log("sent at once");
   await sleep(1500); assert.equal(await clipboard.readText(), "моє", "the person's own copy is back");
   await clipboard.write([new ClipboardItem({ "image/png": new Blob([nativeImage.createFromBitmap(Buffer.alloc(16, 255), { width: 2, height: 2 }).toPNG()], { type: "image/png" }) })]);
