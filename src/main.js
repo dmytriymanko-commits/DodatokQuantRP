@@ -896,6 +896,7 @@ async function start() {
     },
     /** The administrator's rights open on this computer after the code. It goes only to the site and is kept nowhere. */
     async adminCode(code) { const r = await site.api(secretNow(), "code", "POST", { code: String(code) }); if (!r.error) await confirmSession(); return r; },
+    lesson() { act("lesson", "Відкрив відеоурок"); return shell.openExternal(`${site.home}#lesson`); },
     adminSite: () => shell.openExternal(site.home),
     readNotice(id) { mine().noticeRead = Number(id); store.save(); push(); },
     async closeSection(id, closed) {

@@ -341,3 +341,11 @@ test("the picture on the wallpaper stays on its computer and keeps its file", as
   const dir = mkdtempSync(join(tmpdir(), "paper-")), pictures = createPictures(dir), kept = pictures.put(Buffer.from("GIF89a, wallpaper")), gone = pictures.put(Buffer.from("GIF89a, other"));
   pictures.tidy(JSON.stringify({ settings: { paper: kept } })); assert.deepEqual([pictures.has(kept), pictures.has(gone)], [true, false]);
 });
+
+test("the guide hides answers about closed sections and finds a question by any of its words", async () => {
+  const { helpFor, helpFound } = await import("../ui/help.js"), all = helpFor({ showKey: "F9" }, (k) => `<${k}>`, 10), open = () => false;
+  assert.ok(all.flatMap((g) => g.list).length > 25); assert.equal(new Set(all.flatMap((g) => g.list.map(([q]) => q))).size, all.flatMap((g) => g.list).length);
+  assert.ok(all[0].list.some(([, a]) => a.includes("<F9>")), "the person's own key");
+  const some = helpFound(all, "", (page) => page === "binder"); assert.ok(some.length < all.length && some.every((g) => g.need !== "binder"));
+  assert.ok(helpFound(all, "шпалери", open)[0].list[0][0].includes("шпалери")); assert.deepEqual(helpFound(all, "абракадабра", open), []);
+});
