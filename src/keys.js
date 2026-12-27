@@ -14,6 +14,8 @@ const ShowWindow = user.func("bool __stdcall ShowWindow(intptr_t, int)");
 const GetWindowThreadProcessId = user.func("uint32_t __stdcall GetWindowThreadProcessId(intptr_t, void*)");
 const SendInput = user.func("uint32_t __stdcall SendInput(uint32_t, void*, int)");
 const MapVirtualKeyW = user.func("uint32_t __stdcall MapVirtualKeyW(uint32_t, uint32_t)");
+const GetKeyboardLayout = user.func("intptr_t __stdcall GetKeyboardLayout(uint32_t)");
+const ToUnicodeEx = user.func("int __stdcall ToUnicodeEx(uint32_t, uint32_t, void*, void*, int, uint32_t, intptr_t)");
 const GetAsyncKeyState = user.func("int16_t __stdcall GetAsyncKeyState(int)");
 const OpenProcess = kernel.func("intptr_t __stdcall OpenProcess(uint32_t, bool, uint32_t)");
 const CloseHandle = kernel.func("bool __stdcall CloseHandle(intptr_t)");
@@ -116,6 +118,19 @@ export function createKeyboard({ games, clipboard }) {
     found: () => Boolean(game && IsWindow(game.hwnd)),
     /** The names of all keys and mouse buttons that are down now. */
     down: () => new Set(VIRTUALS.filter(([, vk]) => GetAsyncKeyState(vk) & 0x8000).map(([name]) => name)),
+    /** What a key writes in the layout the window in front has now. A sign that waits for the next letter gives nothing. */
+    letter(name, { shift = false, altGr = false } = {}) {
+      const vk = VIRTUAL.get(name);
+      if (!vk || vk < 0x20) return "";
+      const state = Buffer.alloc(256), text = Buffer.alloc(16);
+      if (shift) state[0x10] = 0x80;
+      if (altGr) state[0x11] = state[0x12] = 0x80;
+      // 4: only asks, and leaves the keyboard as it was.
+      const n = ToUnicodeEx(vk, MapVirtualKeyW(vk, 0), state, text, 8, 4, GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), null)));
+      return n > 0 ? text.toString("utf16le", 0, n * 2) : "";
+    },
+    /** Whether a mouse button is held: a click moves the cursor of the text. */
+    clicked: () => Boolean((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000),
     needsAdmin: () => Boolean(game && IsWindow(game.hwnd) && game.elevated && !self),
     /** Whether the game holds the whole screen for itself (not a window as large as the screen): Windows then draws nothing above it. */
     ownsScreen() { const state = [0]; return inGame() && SHQueryUserNotificationState(state) === 0 && state[0] === 3; },

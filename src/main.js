@@ -39,6 +39,7 @@ import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
+import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion } from "./triggers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
@@ -162,7 +163,7 @@ async function start() {
     if (!user) return base;
     const me = mine(); Shelf.adopt(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -420,10 +421,32 @@ async function start() {
     if (to === null) return tellInGame(T("Для перемикання потрібен хоча б один профіль біндів."));
     closed.bindOnly(to); tellInGame(T`Профіль: ${to || T("Усі")}`); act("bindSet", to ? `«${to}»: лише він, клавішею` : "усі бінди, клавішею");
   }
+  // ---- Triggers: a word and a space in any line of the game become a text
+  const typed = createTyped({ letter: keyboard.letter });
+  let expanding = false;
+  const shutTriggers = () => !user?.admin && (user?.closed ?? []).includes("triggers");
+  const triggersNow = () => user && !frozen() && settings.on && !choosing && !shutTriggers() ? mine().triggers ?? [] : [];
+  async function replaceWord(trigger) {
+    const empty = missing(trigger.text, mine().profile);
+    if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name)).join(", ")}.`);
+    if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
+    const what = expansion(trigger, mine().profile);
+    if (!what) return;
+    expanding = true;
+    try { if (await expand({ keyboard, sleep }, trigger, what, settings)) watcher.chatSent(); }
+    catch (e) { console.error(e); note(T("Не вдалося надіслати текст у гру."), "error"); }
+    finally { expanding = false; }
+  }
   let choosing = false;
   function watchKeys() {
-    if (!inGame || (!watched.size && !schedule.size && !Object.keys(actions).some((k) => k.startsWith("Alt+")))) return;
-    const down = keyboard.down(), hotkey = watcher.step(down, Object.keys(actions), { chatKey: settings.chatKey, sending: Boolean(sender.running()), now: Date.now() });
+    const triggers = inGame ? triggersNow() : [];
+    if (!inGame || (!triggers.length && !watched.size && !schedule.size && !Object.keys(actions).some((k) => k.startsWith("Alt+")))) return;
+    const down = keyboard.down(), busy = expanding || Boolean(sender.running()), now = Date.now(), writing = watcher.typing(now);
+    const hotkey = watcher.step(down, expanding ? [] : Object.keys(actions), { chatKey: settings.chatKey, sending: busy, now });
+    if (triggers.length) {
+      const done = typed.step(down, triggers, { opens: writing ? "" : settings.chatKey, clicked: keyboard.clicked(), busy });
+      if (done) return void replaceWord(done);
+    }
     if (watched.has(hotkey) || byAltGr(hotkey, down)) actions[hotkey]?.();
   }
   /** `folder`: the set a bind is in; without it every bind that works now holds its key. `null`: no bind counts, only the program and the timers. */
@@ -439,7 +462,7 @@ async function start() {
     if (now) lastUse = Date.now();
     if (now === inGame) return;
     if (picture && !picture.glance) now ? overAll(picture.win) : picture.win.hide();
-    inGame = now; watcher.reset(); hotkeys(); showTimers(); push();
+    inGame = now; watcher.reset(); typed.reset(); hotkeys(); showTimers(); push();
   }
 
   /** Kept while the tablet is in front, so the person can read about it there. */
@@ -1025,6 +1048,14 @@ async function start() {
     },
     timerDrop(id) { const me = mine(); me.timers = (me.timers ?? []).filter((t) => t.id !== id); store.save(); hotkeys(true); showTimers(); push(); },
     timer: (id) => timers.toggle(id),
+    triggerSave(input) {
+      const me = mine(), all = me.triggers ??= [], old = all.find((t) => t.id === input?.id), { trigger, error } = cleanTrigger(input, all.filter((t) => t !== old));
+      if (error) return { error };
+      if (!old && all.length >= TRIGGERS_MAX) return { error: T`Тригерів уже ${TRIGGERS_MAX}. Видаліть зайвий.` };
+      if (old) Object.assign(old, trigger); else all.push({ ...trigger, id: randomUUID() });
+      typed.reset(); store.save(); push();
+    },
+    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); push(); },
     /** Saved as it is written. Returns the id: a new note gets one with its first letter. */
     noteSave(id, text) {
       const me = mine(), all = me.notes ??= [], old = all.find((n) => n.id === id), now = { text: String(text ?? "").slice(0, NOTE_MAX), at: Date.now() };

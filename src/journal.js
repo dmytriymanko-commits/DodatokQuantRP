@@ -12,7 +12,7 @@ export const ACTS = {
   profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
   keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
   explain: "Запитав «Адвоката Бігля»", bindSet: "Увімкнув або вимкнув набір", bindMove: "Змінив порядок біндів", setGive: "Створив код набору", setTake: "Відкрив набір за кодом",
-  adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", pause: "Технічна перерва", testers: "Тестувальники", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", setJudge: "Розглянув профіль для магазину", discord: "Відкрив людину в Discord",
+  adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", pause: "Технічна перерва", testers: "Тестувальники", notice: "Прочитав оголошення", timer: "Таймер", trigger: "Тригери", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", setJudge: "Розглянув профіль для магазину", discord: "Відкрив людину в Discord",
 };
 export const SYSTEM = {
   start: "Програму запущено", stop: "Програму закрито", broken: "Попередній запуск обірвався", updated: "Програму оновлено", update: "Оновлення", error: "Помилка", refused: "Дію не виконано", window: "Збій вікна",
@@ -21,7 +21,7 @@ export const SYSTEM = {
 /** Texts that come from the site's own side. */
 export const SERVER = ["Сайт запущено", "Помилка на сайті", "Діалог: ідея", "Діалог: відповідь адміністратора", "Діалог: повідомлення", "Діалог завершено"];
 
-const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", explain: "«Адвокат Бігль»", timers: "Таймери", notes: "Блокнот", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю", talk: "Діалог із розробником", help: "Питання й відповіді" };
+const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", explain: "«Адвокат Бігль»", timers: "Таймери", triggers: "Тригери", notes: "Блокнот", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю", talk: "Діалог із розробником", help: "Питання й відповіді" };
 const SETTINGS = {
   look: "вигляд", wall: "колір обоїв", paper: "картинка на обоях", paperDim: "затемнення обоїв", pen: "колір акценту", font: "шрифт", nav: "меню", binds: "список біндів", corners: "кути", size: "розмір планшета", opacity: "прозорість програми", card: "розмір карток біндів", seeWall: "прозорість тла", seeCards: "прозорість карток", text: "розмір шрифту", icons: "розмір іконок", order: "порядок розділів", tiles: "порядок плиток на головній",
   instant: "надсилання одразу", borderless: "гра у вікні без рамок", hints: "підказка поверх гри", hintsFill: "тло підказки", hintsSeen: "прозорість підказки", hintsScale: "розмір підказки", hintsFrame: "рамка підказки", openDelay: "пауза після відкриття чату", lineDelay: "пауза між повідомленнями", notifyLaws: "сповіщення про закони", timerSound: "звук таймерів", timerPlace: "місце таймерів", shotKey: "клавіша знімка екрана", recordKey: "клавіша запису", showKey: "клавіша планшета", powerKey: "клавіша біндера", lawsKey: "клавіша законів", setKey: "клавіша наступного профілю", wheelKey: "клавіша колеса", chatKey: "клавіша чату",
@@ -96,6 +96,8 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "ideaDrop": return ["ideaDrop", ""];
     case "timerSave": return ["timer", a?.id ? "змінив" : "створив"];
     case "timerDrop": return ["timer", "видалив"];
+    case "triggerSave": return ["trigger", a?.id ? "змінив" : "створив"];
+    case "triggerDrop": return ["trigger", "видалив"];
     case "noteDrop": return ["note", "видалив нотатку"];
     case "star": return ["star", quoted(titleOf(a, b))];
     case "lawSend": return ["lawSend", quoted(titleOf(a, b))];

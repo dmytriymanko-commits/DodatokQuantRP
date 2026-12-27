@@ -44,7 +44,7 @@ const ICONS = {
   stream: "M4 5h16v11H4zM9 20h6M12 16v4", explain: "M4.500 5h15v11h-8l-4 3.500V16h-3zM10 9a2 2 0 1 1 2.800 1.800c-.600.300-.800.600-.800 1.200M12 13.800v.100", enter: "M19 6v5a3 3 0 0 1-3 3H5M9 10l-4 4 4 4", grip: "M9 6h.100M15 6h.100M9 12h.100M15 12h.100M9 18h.100M15 18h.100", fold: "M7 10l5 5 5-5", code: "M9 8l-4 4 4 4M15 8l4 4-4 4", timers: "M12 20.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM12 9v4l2.500 2M10 3h4M12 3v2.500", notes: "M6.500 4h11v16h-11zM9.500 8.500h5M9.500 12h5M9.500 15.500h3M4.500 8h3M4.500 12h3M4.500 16h3",
   help: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9.800 10a2.200 2.200 0 1 1 3.200 2c-.700.400-1 .800-1 1.500M12 16.200v.100",
   star: "M12 4.500l2.300 4.900 5.200.7-3.800 3.700.9 5.300L12 16.500l-4.600 2.600.9-5.300L4.500 10.100l5.200-.7z", chat: "M4.500 5.500h15v10.500h-9l-4 3.500V16h-2z",
-  cross: "M7 7l10 10M17 7L7 17",
+  cross: "M7 7l10 10M17 7L7 17", triggers: "M4 6.500h9M4 11h6M13 13l7 3-3 1.200L15.500 20.500zM4 15.500h5", caret: "M9 4.500c2 0 3 .800 3 2.500v10c0 1.700-1 2.500-3 2.500M15 4.500c-2 0-3 .800-3 2.500v10c0 1.700 1 2.500 3 2.500M10 12h4",
   clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.500V12l3 2",
   trash: "M5 7.5h14M9.5 7.5V5h5v2.5M7 7.5l.8 11.5h8.4L17 7.5M10.5 11v4.5M13.5 11v4.5",
   folder: "M3.5 7.5v10a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z",
@@ -65,10 +65,10 @@ const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", y
 const when = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new.svg")).text(), "text/html").querySelector("svg");
 
-const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
+const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["triggers", T("Тригери"), "triggers"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
-const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], fresh: [], parts: [], code: null, talk: 0, ask: "", asked: [] };
+const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], fresh: [], parts: [], code: null, talk: 0, ask: "", asked: [], group: "", trigger: null };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
@@ -1327,6 +1327,44 @@ function timerForm(t) {
       h("div.rowed", h("button.btn", T("Зберегти")), h("button.btn.second", { type: "button", onclick: back }, T("Скасувати")), t.id && sure(T("Видалити"), T("Точно видалити?"), async () => { await call("timerDrop", t.id); state = await call("state"); back(); }, "btn.danger.push"))));
 }
 
+// ---- Triggers: a word that turns into a text while a person writes in the game
+const NEW_TRIGGER = { id: "", word: "", text: "", enter: false };
+function triggersPage() {
+  const all = state.triggers, groups = [...new Set(all.map((t) => t.group))].filter(Boolean);
+  if (at.group && !groups.includes(at.group)) at.group = "";
+  // What is being written stays through a redraw.
+  const d = at.trigger ??= { ...NEW_TRIGGER, group: at.group };
+  const word = h("input.word", { value: d.word, maxlength: "30", placeholder: T(".тригер"), "aria-label": T("Тригер"), spellcheck: "false" }), text = h("input", { value: d.text, maxlength: "500", placeholder: T("Текст заміни..."), "aria-label": T("Текст заміни") });
+  const group = h("input", { value: d.group, maxlength: "30", placeholder: T("Без групи"), list: "trigger-groups", "aria-label": T("Група") });
+  const caret = h("button.tool", { type: "button", "aria-label": T("Залишити курсор тут"), onclick: () => {
+    const from = text.selectionStart ?? text.value.length, had = text.value.includes("{|}"), before = text.value.slice(0, from).replaceAll("{|}", ""), after = text.value.slice(from).replaceAll("{|}", "");
+    text.value = had && !after && text.value.endsWith("{|}") ? before : `${before}{|}${after}`; d.text = text.value; draw(); text.focus(); text.setSelectionRange(before.length, before.length);
+  } }, icon("caret"));
+  const enter = h("button.tool", { type: "button", "aria-label": T("Автонадсилання"), onclick: () => { d.enter = !d.enter; draw(); } }, icon("enter"));
+  function draw() {
+    const marked = text.value.includes("{|}"); if (marked) d.enter = false;
+    caret.setAttribute("aria-pressed", String(marked)); caret.title = T("Залишити курсор тут: поставте його в тексті й натисніть");
+    enter.disabled = marked; enter.setAttribute("aria-pressed", String(d.enter)); enter.title = marked ? T("Недоступно разом із місцем курсора") : T("Автонадсилання: Enter одразу після заміни");
+  }
+  draw();
+  const clear = () => { at.trigger = { ...NEW_TRIGGER, group: at.group }; render(true); };
+  const form = h("form.trigger-form", { oninput: () => { Object.assign(d, { word: word.value, text: text.value, group: group.value }); draw(); }, onsubmit: async (e) => {
+    e.preventDefault(); if (!await ask("triggerSave", { ...d, word: word.value, text: text.value, group: group.value })) return;
+    const to = group.value.trim(); state = await call("state"); if (at.group && at.group !== to) at.group = to; clear(); document.querySelector(".trigger-form .word")?.focus();
+  } }, word, text, group, h("datalist", { id: "trigger-groups" }, groups.map((g) => h("option", { value: g }))), caret, enter,
+    h("button.btn", { "aria-label": d.id ? T("Зберегти") : T("Додати") }, d.id ? T("Зберегти") : icon("plus")), d.id && h("button.tool", { type: "button", onclick: clear, title: T("Скасувати"), "aria-label": T("Скасувати") }, icon("cross")));
+  const shown = all.filter((t) => !at.group || t.group === at.group), sorted = ["", ...groups].flatMap((g) => shown.filter((t) => t.group === g));
+  const texted = (t) => h("p", t.text.split("{|}").flatMap((part, i) => [i > 0 && h("span.caret", { title: T("Тут стане курсор") }), part]));
+  const tab = (g, name) => h("button", { "aria-pressed": String(at.group === g), onclick: () => { at.group = g; if (!d.id && !d.word) d.group = g; render(true); } }, name);
+  return h("section.page", h("div.head", h("h1", T("Тригери"))),
+    h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл: замість нього з'явиться ваш текст. Працює в чаті та будь-якому іншому полі гри.")),
+    !state.settings.on && h("p.hint.warn", T("Біндер вимкнено, тож тригери зараз не працюють.")),
+    form, h("div.rowed.marks", h("span.hint", T("Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v)))),
+    groups.length > 0 && h("div.tabs", tab("", T("Усі")), groups.map((g) => tab(g, g))),
+    shown.length ? h("ul.triggers.scroll", sorted.map((t) => h(`li${t.id === d.id ? ".now" : ""}`, h("kbd.key", t.word), texted(t), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
+      h("div.acts", h("button.tool", { onclick: () => { at.trigger = { ...t }; render(true); document.querySelector(".trigger-form .word")?.focus(); }, title: T("Змінити"), "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit")), sure(T("Видалити"), T("Точно видалити?"), async () => { await call("triggerDrop", t.id); state = await call("state"); if (d.id === t.id) at.trigger = null; render(true); }, "link"))))) : h("div.empty", h("p", T("Немає тригерів"))));
+}
+
 // ---- Notes. The first line is the title; everything is saved as it is written.
 function notesPage() {
   const search = h("input", { type: "search", value: at.find, placeholder: T("Пошук у нотатках"), "aria-label": T("Пошук у нотатках") }), items = h("ul.scroll");
@@ -1445,6 +1483,7 @@ function homePage() {
     binder: () => none(state.binds.length ? T`У вас ${plural(state.binds.length, T("бінд"), T("бінди"), T("біндів"))}` : T("Біндів ще немає")),
     timers: () => state.timers.length ? h("ul", [...state.timers].sort((a, b) => Boolean(b.end) - Boolean(a.end)).slice(0, 4).map((t) => h("li.clocked", h("span", t.title), t.end ? countdown(t.end) : h("strong.count-down", lasts(t.seconds)),
       h("button.tool", { onclick: () => call("timer", t.id), title: t.end ? T("Зупинити") : T("Запустити"), "aria-label": `${t.end ? T("Зупинити") : T("Запустити")}: ${t.title}` }, icon(t.end ? "stop" : "play"))))) : none(T("Таймерів ще немає")),
+    triggers: () => state.triggers.length ? h("ul", state.triggers.slice(0, 3).map((t) => line(t.word, () => open("triggers"), h("small", t.text.replaceAll("{|}", "").slice(0, 120))))) : none(T("Напишіть у грі .бейдж і пробіл, а з'явиться цілий текст.")),
     notes: () => state.notes.length ? h("ul", [...state.notes].sort((a, b) => b.at - a.at).slice(0, 3).map((n) => { const [title, ...rest] = n.text.trim().split("\n"); return line(title.slice(0, 80) || T("Порожня нотатка"), () => { at.note = n.id; open("notes"); }, rest.length > 0 && h("small", rest.join(" ").slice(0, 120))); })) : none(T("Нотаток ще немає")),
   };
   const tile = (id, title, i, go, inside) => [id, h("section.tile", { "data-tile": id }, h("h2", h("button", { onclick: go }, icon(i), h("span", title))), inside)];
@@ -1484,7 +1523,7 @@ function helpPage() {
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));
 const binder = () => at.offer ? offerPage() : at.shop ? shopPage() : at.edit ? editPage() : at.shelf ? shelfPage() : binderPage();
-const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage, talk: talkPage, help: helpPage };
+const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, triggers: triggersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage, talk: talkPage, help: helpPage };
 /** The page itself, "В розробці..." where the administrator closed it, or for the administrator the page with a word about that. */
 function pageNow() {
   if (closed(at.page)) return soonPage();
@@ -1499,7 +1538,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");

@@ -1,4 +1,4 @@
-// The copy of a person's own things that the site keeps for them, if they turn it on: binds, profile, notes, timers, favourites and settings.
+// The copy of a person's own things that the site keeps for them, if they turn it on: binds, profile, notes, timers, triggers, favourites and settings.
 // Pictures stay on the computer. What comes back is checked like anything from outside.
 import { createHash, randomUUID } from "node:crypto";
 import { PLAIN, SIZES, interfaceValue } from "../ui/looks.js";
@@ -8,6 +8,7 @@ import { isChatKey, knownHotkey, opensChat, orderedHotkey } from "./hotkeys.js";
 import { FLAGS } from "./protocol.js";
 import { minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer } from "./timers.js";
+import { TRIGGERS_MAX, cleanTrigger } from "./triggers.js";
 
 export const NOTES_MAX = 200, NOTE_MAX = 20_000, STARS_MAX = 200, STAR_MAX = 8000;
 /** Those that belong to this computer stay here: the language, the programs of the game, the picture on the wallpaper, and whether it is on. */
@@ -17,7 +18,7 @@ const MINE = Object.keys(DEFAULTS).filter((k) => !HERE.has(k));
 export function copyOf(me, settings) {
   return {
     v: 1, binds: me.binds.filter((b) => b.image === undefined), profile: me.profile, off: me.off ?? [], notes: me.notes ?? [], stars: me.stars ?? [],
-    timers: (me.timers ?? []).map(({ end, ...t }) => t), settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
+    triggers: me.triggers ?? [], timers: (me.timers ?? []).map(({ end, ...t }) => t), settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
   };
 }
 export const printOf = (copy) => createHash("sha256").update(JSON.stringify(copy)).digest("base64url");
@@ -73,6 +74,8 @@ export function takeCopy(me, settings, data) {
   me.profile = Object.fromEntries(["name", "badge"].map((k) => [k, String(data.profile?.[k] ?? "").slice(0, 60)]));
   me.notes = list(data.notes, NOTES_MAX).map((n) => ({ id: own(n.id), text: String(n.text ?? "").slice(0, NOTE_MAX), at: Number(n.at) || 0 }));
   me.stars = list(data.stars, STARS_MAX).filter((s) => ["laws", "rules"].includes(s.book)).map((s) => ({ book: s.book, id: String(s.id).slice(0, 40), text: String(s.text ?? "").slice(0, STAR_MAX) }));
+  // A copy made before there were triggers takes none away.
+  if (Array.isArray(data.triggers)) { me.triggers = []; for (const t of list(data.triggers, TRIGGERS_MAX)) { const { trigger } = cleanTrigger(t, me.triggers); if (trigger) me.triggers.push({ ...trigger, id: own(t.id) }); } }
   me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); return timer ? [{ ...timer, id: own(t.id), hotkey: free(t.hotkey) }] : []; });
   return true;
 }
