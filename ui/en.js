@@ -295,6 +295,7 @@ export const EN = {
   "Бінд не надіслано": "A bind was not sent",
   "Клавіші зайняті іншою програмою": "Keys are held by another program",
   "Гру закрито": "The game closed",
+  "Гра займає екран повністю, поверх неї нічого не видно": "The game holds the whole screen, nothing is seen above it",
   "Гру запущено від імені адміністратора": "The game runs as administrator",
   "Правила сервера": "Server rules",
   "Правил зі змінами": "Rules with changes",
