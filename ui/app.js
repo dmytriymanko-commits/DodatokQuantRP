@@ -1096,6 +1096,8 @@ function dress(s) {
   const look = lookOf(s.look), root = document.documentElement, own = {}, from = (name) => getComputedStyle(root).getPropertyValue(name).trim();
   Object.assign(root.dataset, { look: look.id, nav: state.user && !ALONE ? s.nav || look.nav : "", binds: s.binds || look.binds });
   for (const k of ["--wall", "--ink", "--scheme", "--pen", "--on-pen", "--good", "--bad", "--lamp", "--mark", "--on-mark", "--law-name", "--metal", "--font", "--head", "--big", "--r", "--pill"]) root.style.removeProperty(k);
+  // The person's own picture covers the whole tablet; the colour of the wallpaper lies over it as a veil, so words stay readable.
+  root.toggleAttribute("data-paper", Boolean(s.paper && !ALONE)); root.style.setProperty("--paper", s.paper && !ALONE ? `url("${pictureUrl(s.paper)}")` : "none"); root.style.setProperty("--veil", percent(s.paperDim));
   root.style.setProperty("--text", s.text); root.style.setProperty("--icons", s.icons);
   if (s.wall || s.pen) {
     const wall = s.wall || from("--wall"), ink = s.wall ? inkOn(wall) : "", pen = penOn(s.pen || from("--pen"), wall);
@@ -1138,11 +1140,22 @@ function interfaceTab() {
     h("div.looks", LOOKS.map((l) => h("button", { type: "button", "aria-pressed": String(l === now), onclick: () => call("set", "look", l.id) }, mini(l), h("span", T(l.name))))),
     savedLooks(s),
     row(T("Розмір шрифту"), null, range("text", .85, 1.3, .05, percent, (text) => dress({ ...s, text }))), row(T("Розмір іконок"), null, range("icons", .8, 1.6, .1, percent, (icons) => dress({ ...s, icons }))),
+    wide(row(T("Картинка на шпалери"), null, paperField(s))), s.paper && row(T("Затемнення шпалер"), T("Що більше, то легше читати текст."), range("paperDim", 0, .9, .05, percent, (paperDim) => dress({ ...s, paperDim }))),
     wide(row(T("Колір обоїв"), null, colours("wall", WALLS, T("Обої")))), wide(row(T("Колір акценту"), null, colours("pen", PENS, T("Акцент")))),
     row(T("Шрифт"), null, pick("font", FONTS)), row(T("Меню"), null, pick("nav", NAVS)), row(T("Список біндів"), null, pick("binds", LISTS)), row(T("Кути"), null, pick("corners", CORNERS)),
     row(T("Розмір планшета"), null, range("size", .7, 1.4, .05, percent)), row(T("Непрозорість"), null, range("opacity", .4, 1, .05, percent)),
     row(T("Повернути початковий вигляд"), T("Скине все, що ви змінили в цьому розділі, крім обраного вигляду."), h("button.btn.second", { type: "button", onclick: () => call("plainInterface") }, T("Скинути"))),
   ];
+}
+/** A picture of the person's own on the wallpaper: from a file, dragged in or pasted. */
+function paperField(s) {
+  const put = async (f) => { const id = f && await bringIn(f); if (id) { await call("set", "paper", id); say(T("Шпалери змінено.")); } };
+  const file = h("input", { type: "file", accept: PICTURES, hidden: true, onchange: () => put(file.files[0]) });
+  const box = h("div.paper", { "data-takes": "" }, file, s.paper && h("img", { src: pictureUrl(s.paper), alt: T("Ваші шпалери") }),
+    h("div", h("div.rowed", h("button.btn", { type: "button", onclick: () => file.click() }, s.paper ? T("Інша картинка") : T("Обрати файл")), s.paper && h("button.btn.second", { type: "button", onclick: () => call("set", "paper", "") }, T("Прибрати"))),
+      h("p.hint", T("Або вставте скопійовану картинку через Ctrl+V чи перетягніть її сюди. Вона займе весь планшет, зайве по краях обріжеться."))));
+  box.take = put;
+  return box;
 }
 /** Only for the administrator: reads the forum anew on everybody's computer. */
 function forumTab() {

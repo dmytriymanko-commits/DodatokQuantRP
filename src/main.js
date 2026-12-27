@@ -896,6 +896,7 @@ async function start() {
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
       else if (["notifyLaws", "timerSound", "instant", "hints"].includes(key)) settings[key] = Boolean(value);
+      else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
       else if (["showKey", "powerKey", "lawsKey", "wheelKey", "setKey", "shotKey", "recordKey"].includes(key)) {
@@ -919,7 +920,7 @@ async function start() {
     dropInterface(name) { settings.saved = (settings.saved ?? []).filter((s) => s.name !== name); store.save(); push(); },
     plainInterface() {
       const { size, opacity, text, icons } = DEFAULTS;
-      Object.assign(settings, PLAIN, settings.look === DEFAULTS.look && { corners: DEFAULTS.corners }, { size, opacity, text, icons });
+      Object.assign(settings, PLAIN, settings.look === DEFAULTS.look && { corners: DEFAULTS.corners }, { size, opacity, text, icons, paper: "", paperDim: DEFAULTS.paperDim });
       store.save(); resize(); fade(); push();
     },
     /** Remembers whichever program the person switches to in the next seconds. */

@@ -26,6 +26,7 @@ import { startUpdates } from "../src/updates.js";
 import { safeKey } from "../ui/keys.js";
 import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
+import { createPictures } from "../src/pictures.js";
 import { copyOf, takeCopy } from "../src/copy.js";
 import { answerOf, partsFor } from "../src/explain.js";
 import { PIECE, cardsIn, piecesOf, printOf, readyFor, tidyCards, topicsOf } from "../src/lore.js";
@@ -331,4 +332,12 @@ test("everybody begins with the same short pauses once, and what they choose aft
 test("no button of the top bar is eaten by the bar one drags the window with", async () => {
   const css = readFileSync(new URL("../ui/style.css", import.meta.url), "utf8");
   assert.match(css, /^\.bar \{[^}]*-webkit-app-region: drag/m); assert.match(css, /^\.bar button \{ -webkit-app-region: no-drag; \}/m);
+});
+
+test("the picture on the wallpaper stays on its computer and keeps its file", async () => {
+  const id = "a".repeat(32) + ".png", from = { ...settingsFrom({}), paper: id, paperDim: .3 }, copy = copyOf({ binds: [], profile: {} }, from);
+  assert.equal("paper" in copy.settings, false); assert.equal(copy.settings.paperDim, .3);
+  const there = { ...settingsFrom({}), paper: "b".repeat(32) + ".jpg" }; takeCopy({ binds: [] }, there, copy); assert.deepEqual([there.paper, there.paperDim], ["b".repeat(32) + ".jpg", .3]);
+  const dir = mkdtempSync(join(tmpdir(), "paper-")), pictures = createPictures(dir), kept = pictures.put(Buffer.from("GIF89a, wallpaper")), gone = pictures.put(Buffer.from("GIF89a, other"));
+  pictures.tidy(JSON.stringify({ settings: { paper: kept } })); assert.deepEqual([pictures.has(kept), pictures.has(gone)], [true, false]);
 });
