@@ -16,6 +16,7 @@ import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
 import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
+import { makeBorderless, playing } from "./screen.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
 import { NAMES, NEWS, hasFresh, shownAs, visibleNews } from "./news.js";
 import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf } from "./pictures.js";
@@ -452,8 +453,25 @@ async function start() {
   function noteGame() {
     const now = keyboard.found(), rights = keyboard.needsAdmin();
     if (now !== gameWas) sys(now ? "gameOn" : "gameOff");
+    if (gameWas && !now) screenDue = true;
     if (rights && !rightsWas) sys("rights");
     gameWas = now; rightsWas = rights; if (!now) ownsScreen = false; noteScreen();
+  }
+
+  /** Due at the start, after each game and when the person switches it on; waits until no game runs. */
+  let screenDue = true, screenBusy = false;
+  async function tidyScreen() {
+    if (!screenDue || screenBusy || !settings.borderless || keyboard.found()) return;
+    screenBusy = true;
+    try {
+      const list = await new Promise((yes, no) => execFile("tasklist", ["/FO", "CSV", "/NH"], { windowsHide: true, maxBuffer: 4e6 }, (e, out) => e ? no(e) : yes(out)));
+      if (playing(list, settings.games) || !settings.borderless) return;
+      screenDue = false;
+      const { changed, failed } = await makeBorderless(app.getPath("documents"));
+      if (changed) { sys("borderless"); note(T("У грі ввімкнено «Вікно без рамок», тож Dodatok буде видно поверх неї. Вимкнути це можна в налаштуваннях, «Клавіші та гра».")); }
+      if (failed) sys("borderlessFailed", failed);
+    } catch (e) { screenDue = false; sys("borderlessFailed", e.code ?? e.message); }
+    finally { screenBusy = false; }
   }
 
   async function fire(id) {
@@ -948,7 +966,7 @@ async function start() {
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
-      else if (["notifyLaws", "timerSound", "instant", "hints", "hintsFrame"].includes(key)) settings[key] = Boolean(value);
+      else if (["notifyLaws", "timerSound", "instant", "hints", "hintsFrame", "borderless"].includes(key)) { settings[key] = Boolean(value); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
       else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
@@ -1149,7 +1167,7 @@ async function start() {
   app.on("will-quit", () => { globalShortcut.unregisterAll(); sys("stop"); journal.save(); store.data.awake = false; store.save(); });
   hotkeys(true);
   setInterval(watchGame, 250); setInterval(watchKeys, 15); setInterval(schedule.tick, 1000); setInterval(timers.tick, 250); setInterval(saveCopy, 20_000);
-  setInterval(noteGame, 5000); setTimeout(journal.flush, 3000); setInterval(journal.flush, 20_000);
+  setInterval(noteGame, 5000); setTimeout(tidyScreen, 4000); setInterval(tidyScreen, 20_000); setTimeout(journal.flush, 3000); setInterval(journal.flush, 20_000);
   seenIn(inStream());
   confirmSession(); setInterval(confirmSession, SITE_EVERY);
   setTimeout(() => { booksOnTime(); loreOnTime(); setInterval(() => { booksOnTime(); loreOnTime(); }, 20_000); }, 5000);
