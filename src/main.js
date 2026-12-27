@@ -39,7 +39,7 @@ import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
-import { PLAIN, interfaceValue, keepInterface, useInterface, wear } from "../ui/looks.js";
+import { PLAIN, SIZES, interfaceValue, keepInterface, useInterface, wear } from "../ui/looks.js";
 
 const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 }, HINTS_SIZE = { width: 240, height: 300 };
 const setFiles = (...extensions) => [{ name: T("Профіль біндів"), extensions }];
@@ -919,8 +919,8 @@ async function start() {
     useInterface(name) { if (useInterface(settings, name)) { store.save(); resize(); fade(); push(); } },
     dropInterface(name) { settings.saved = (settings.saved ?? []).filter((s) => s.name !== name); store.save(); push(); },
     plainInterface() {
-      const { size, opacity, text, icons } = DEFAULTS;
-      Object.assign(settings, PLAIN, settings.look === DEFAULTS.look && { corners: DEFAULTS.corners }, { size, opacity, text, icons, paper: "", paperDim: DEFAULTS.paperDim });
+      const sizes = Object.fromEntries(SIZES.map((k) => [k, DEFAULTS[k]]));
+      Object.assign(settings, PLAIN, settings.look === DEFAULTS.look && { corners: DEFAULTS.corners }, { ...sizes, paper: "", paperDim: DEFAULTS.paperDim });
       store.save(); resize(); fade(); push();
     },
     /** Remembers whichever program the person switches to in the next seconds. */

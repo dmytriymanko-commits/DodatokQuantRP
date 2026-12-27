@@ -33,7 +33,12 @@ export function interfaceValue(key, value) {
 }
 
 // ---- What a person made of the looks. Nothing they chose is thrown away.
-const OWN = Object.keys(PLAIN), WHOLE = ["look", ...OWN, "size", "opacity", "text", "icons"], SAVED_MAX = 12;
+/** Sizes and transparency. Interfaces saved before 1.37.0 know nothing of the last three, for them those are as at the start. */
+export const SIZES = ["size", "opacity", "text", "icons", "card", "seeWall", "seeCards"];
+const OWN = Object.keys(PLAIN), WHOLE = ["look", ...OWN, ...SIZES], SAVED_MAX = 12;
+const whole = (one) => ({ ...one, card: one.card ?? 1, seeWall: one.seeWall ?? 1, seeCards: one.seeCards ?? 1 });
+/** How many binds stand side by side: fewer when they are bigger, more when they are smaller. */
+export const columns = (list, card) => list === "rows" ? 1 : Math.max(1, Math.round((list === "small" ? 3 : 2) / card));
 const pick = (from, keys) => Object.fromEntries(keys.map((k) => [k, from[k]]));
 /** Another look: it comes with what the person had changed in it before, and the present one remembers its own changes. */
 export function wear(settings, id) {
@@ -56,10 +61,10 @@ export function useInterface(settings, name) {
   const one = settings.saved?.find((s) => s.name === name);
   if (!one) return false;
   wear(settings, one.look);
-  Object.assign(settings, pick(one, WHOLE));
+  Object.assign(settings, pick(whole(one), WHOLE));
   return true;
 }
-export const isWorn = (settings, one) => WHOLE.every((k) => (k === "look" ? lookOf(settings.look).id : settings[k]) === one[k]);
+export const isWorn = (settings, one) => WHOLE.every((k) => (k === "look" ? lookOf(settings.look).id : whole(settings)[k]) === whole(one)[k]);
 
 // ---- Colours: whatever is chosen, the text stays readable.
 const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

@@ -1,3 +1,4 @@
+import { LIMITS, settingsFrom } from "../src/config.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STARTER, choicesOf, choose, cleanBind, fill, missing, ownFolders, withoutRank, steps } from "../src/binds.js";
@@ -7,7 +8,7 @@ import { download, publicLink, theirHotkey } from "../src/protocol.js";
 import { hasFresh, visibleNews } from "../src/news.js";
 import { inOrder, moved, stand } from "../ui/order.js";
 import { install, packed } from "../src/shop.js";
-import { PLAIN, isWorn, keepInterface, useInterface, wear } from "../ui/looks.js";
+import { PLAIN, columns, isWorn, keepInterface, useInterface, wear } from "../ui/looks.js";
 import { createPictures, kindOf, spot } from "../src/pictures.js";
 import { openStore } from "../src/store.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -345,4 +346,13 @@ test("one press leaves a single profile at work, and the key goes round them", a
   onlySet(me, "LSPD"); me.binds.push({ id: "n", folder: "FIB", hotkey: "" }); assert.deepEqual(settle(me, ["FIB"]), []); assert.deepEqual(on(), ["LSPD"], "a new one waits while one works alone");
   assert.deepEqual(turnSet(me, "FIB", true), { gone: [], kept: [] }); assert.deepEqual([on(), isOn(me, "")], [["LSPD", "FIB"], false]);
   onlySet(me, "LSPD"); wake(me); assert.deepEqual(on(), ["LSPD"]); me.binds = me.binds.filter((b) => b.folder !== "LSPD"); wake(me); assert.equal(on().length, 4, "nobody is left with silent keys");
+});
+
+test("the size of the cards and the transparency are saved with an interface, and an old one goes on as it was", () => {
+  const s = { ...PLAIN, look: "day", size: 1, opacity: 1, text: 1, icons: 1, card: 1.3, seeWall: .4, seeCards: .2 };
+  keepInterface(s, "Скло"); s.saved.push({ ...PLAIN, name: "Давній", look: "day", size: 1, opacity: 1, text: 1, icons: 1 });
+  assert.ok(useInterface(s, "Давній")); assert.deepEqual([s.card, s.seeWall, s.seeCards], [1, 1, 1]); assert.ok(isWorn(s, s.saved[1]));
+  assert.ok(useInterface(s, "Скло")); assert.deepEqual([s.card, s.seeWall, s.seeCards], [1.3, .4, .2]); assert.ok(!isWorn(s, s.saved[1]));
+  assert.deepEqual([.7, 1, 1.5].map((n) => columns("tiles", n)), [3, 2, 1]); assert.equal(columns("small", 1), 3); assert.equal(columns("rows", .7), 1);
+  const kept = settingsFrom({}); assert.deepEqual([kept.card, kept.seeWall, kept.seeCards], [1, 1, 1], "everybody begins as before"); assert.ok(LIMITS.seeWall[0] > 0, "a wallpaper that is not there at all would let the mouse through");
 });
