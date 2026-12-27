@@ -28,6 +28,7 @@ import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { unheard, wayToTell } from "./told.js";
 import { keepUnseen } from "./unseen.js";
+import { onePress, overAll } from "./over.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
@@ -160,7 +161,7 @@ async function start() {
     const me = mine();
     return {
       ...base, timers: me.timers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
-      game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin() },
+      game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
     };
@@ -258,7 +259,7 @@ async function start() {
   const overGame = () => Boolean(user && !frozen() && inGame && (said || timers.shown().length));
   function showTimers() {
     if (!overGame()) { if (timersWin && !timersWin.isDestroyed()) timersWin.hide(); return; }
-    const appear = () => { if (!overGame()) return; placeTimers(); timersWin.showInactive(); timersWin.setAlwaysOnTop(true, "screen-saver"); timersWin.moveTop(); };
+    const appear = () => { if (!overGame()) return; placeTimers(); overAll(timersWin); };
     if (timersWin && !timersWin.isDestroyed()) return timersWin.isVisible() ? undefined : appear();
     timersWin = makeWindow(TIMERS_SIZE, "", T("Таймери"), "timers");
     timersWin.setFocusable(false); timersWin.setIgnoreMouseEvents(true); timersWin.setSkipTaskbar(true);
@@ -277,7 +278,7 @@ async function start() {
     if (hintsWin && !hintsWin.isDestroyed()) {
       const hidden = !hintsWin.isVisible();
       if (hidden || hintsLoose !== own) hold();
-      if (hidden) { hintsWin.showInactive(); hintsWin.setAlwaysOnTop(true, "screen-saver"); hintsWin.moveTop(); }
+      if (hidden) overAll(hintsWin);
       return;
     }
     const placed = "x" in placeOf("hintsPlace");
@@ -339,6 +340,9 @@ async function start() {
 
   // ---- A picture above the game. The mouse and the keys go through it.
   let picture = null;
+  const firstPress = onePress();
+  /** In the game the tablet is hidden, so what went wrong is said above the game too. */
+  const tellHere = (text) => { note(text, "error"); if (inGame) tellInGame(text); };
   function hidePicture(id) {
     if (!picture || (id && picture.id !== id)) return;
     clearTimeout(picture.timer); const w = picture.win; picture = null;
@@ -348,17 +352,17 @@ async function start() {
   /** `glance` is for a look without the game: there is no key to close it then, so it goes by itself. */
   function showPicture(bind, glance) {
     hidePicture();
-    if (!pictures.has(bind.image)) return note(T`Файл зображення «${bind.title}» зник. Оберіть його ще раз.`, "error");
+    if (!pictures.has(bind.image)) return tellHere(T`Файл зображення «${bind.title}» зник. Оберіть його ще раз.`);
     const w = new BrowserWindow({
       ...spot(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds, bind.place, bind.scale), title: "Dodatok", frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, show: false, hasShadow: false,
       webPreferences: { sandbox: true, contextIsolation: true, javascript: false },
     });
     const mine = picture = { id: bind.id, win: w, glance };
-    w.setIgnoreMouseEvents(true); w.setAlwaysOnTop(true, "screen-saver");
-    w.once("ready-to-show", () => { if (picture === mine) { w.showInactive(); w.moveTop(); } });
-    w.loadURL(`picture://show/${bind.image}?place=${bind.place}&opacity=${bind.opacity ?? 1}`).catch((e) => { if (picture === mine) console.error("picture:", e.message); });
+    w.setIgnoreMouseEvents(true);
+    w.once("ready-to-show", () => { if (picture !== mine) return; overAll(w); setTimeout(() => { if (picture === mine && w.isVisible()) overAll(w); }, 400); });
+    w.loadURL(`picture://show/${bind.image}?place=${bind.place}&opacity=${bind.opacity ?? 1}`).catch((e) => { if (picture === mine) { hidePicture(); console.error("picture:", e.message); tellHere(T`Не вдалося показати зображення «${bind.title}».`); } });
     if (glance) mine.timer = setTimeout(() => hidePicture(bind.id), GLANCE);
-    act("picture", `«${bind.title}»`); push();
+    act("picture", `«${bind.title}»`); noteScreen(); push();
   }
 
   function show() { if (!win.isVisible()) act("show"); win.show(); stayOnTop(); win.moveTop(); win.focus(); }
@@ -432,22 +436,29 @@ async function start() {
     const now = keyboard.inGame();
     if (now) lastUse = Date.now();
     if (now === inGame) return;
-    if (picture && !picture.glance) now ? picture.win.showInactive() : picture.win.hide();
+    if (picture && !picture.glance) now ? overAll(picture.win) : picture.win.hide();
     inGame = now; watcher.reset(); hotkeys(); showTimers(); push();
   }
 
+  /** Kept while the tablet is in front, so the person can read about it there. */
+  let ownsScreen = false;
+  function noteScreen() {
+    if (!inGame) return;
+    const now = keyboard.ownsScreen();
+    if (now !== ownsScreen) { ownsScreen = now; if (now) sys("wholeScreen"); push(); }
+  }
   let gameWas = false, rightsWas = false;
   function noteGame() {
     const now = keyboard.found(), rights = keyboard.needsAdmin();
     if (now !== gameWas) sys(now ? "gameOn" : "gameOff");
     if (rights && !rightsWas) sys("rights");
-    gameWas = now; rightsWas = rights;
+    gameWas = now; rightsWas = rights; if (!now) ownsScreen = false; noteScreen();
   }
 
   async function fire(id) {
     const bind = user && !frozen() && settings.on && mine().binds.find((b) => b.id === id);
     if (!bind) return;
-    if (bind.image) return picture?.id === id ? hidePicture() : showPicture(bind);
+    if (bind.image) return !firstPress(id, Date.now()) ? undefined : picture?.id === id ? hidePicture() : showPicture(bind);
     const empty = missing(bind.text, mine().profile);
     if (empty.length) sys("bind", `«${bind.title}»: порожній профіль`);
     if (empty.length) return note(T`Заповніть у профілі: ${empty.map((name) => T(name)).join(", ")}.`, "error", "profile");

@@ -21,6 +21,8 @@ const QueryFullProcessImageNameW = kernel.func("bool __stdcall QueryFullProcessI
 const OpenProcessToken = adv.func("bool __stdcall OpenProcessToken(intptr_t, uint32_t, void*)");
 const GetTokenInformation = adv.func("bool __stdcall GetTokenInformation(intptr_t, int, void*, uint32_t, void*)");
 
+const SHQueryUserNotificationState = koffi.load("shell32.dll").func("int32_t __stdcall SHQueryUserNotificationState(_Out_ int32_t *state)");
+
 const VIRTUALS = [...VIRTUAL];
 const UP = 2, UNICODE = 4, EXTENDED = 1;
 const INPUT = 40; // sizeof(INPUT) on 64-bit Windows
@@ -115,6 +117,8 @@ export function createKeyboard({ games, clipboard }) {
     /** The names of all keys and mouse buttons that are down now. */
     down: () => new Set(VIRTUALS.filter(([, vk]) => GetAsyncKeyState(vk) & 0x8000).map(([name]) => name)),
     needsAdmin: () => Boolean(game && IsWindow(game.hwnd) && game.elevated && !self),
+    /** Whether the game holds the whole screen for itself (not a window as large as the screen): Windows then draws nothing above it. */
+    ownsScreen() { const state = [0]; return inGame() && SHQueryUserNotificationState(state) === 0 && state[0] === 3; },
     async focusGame() {
       if (!game || !IsWindow(game.hwnd)) return false;
       if (IsIconic(game.hwnd)) ShowWindow(game.hwnd, 9);
