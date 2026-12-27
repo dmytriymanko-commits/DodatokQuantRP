@@ -438,7 +438,7 @@ async function start() {
   const triggersNow = () => user && !frozen() && settings.on && !choosing && !shutTriggers() ? mine().triggers ?? [] : [];
   async function replaceWord(trigger) {
     const empty = missing(trigger.text, mine().profile);
-    if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name)).join(", ")}.`);
+    if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`);
     if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
     const what = expansion(trigger, mine().profile);
     if (!what) return;
@@ -513,7 +513,7 @@ async function start() {
     if (bind.image) return !firstPress(id, Date.now()) ? undefined : picture?.id === id ? hidePicture() : showPicture(bind);
     const empty = missing(bind.text, mine().profile);
     if (empty.length) { sys("bind", `«${bind.title}»: порожній профіль`); bindSound(false); }
-    if (empty.length) return note(T`Заповніть у профілі: ${empty.map((name) => T(name)).join(", ")}.`, "error", "profile");
+    if (empty.length) return note(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`, "error", "profile");
     if (keyboard.needsAdmin()) { bindSound(false); return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings"); }
     if (sender.running() !== id && choicesOf(bind.text).length) return askFor(bind);
     await sendNow(bind);
@@ -618,7 +618,8 @@ async function start() {
         const r = await site.api(secretNow(), "admin/lore/text", "POST", pieces[n]); if (r.error) { sys("lore", r.error); break; }
       }
       let left = plan.left;
-      for (const n of plan.missing) {
+      // The rules of the server are few and asked about most, so they do not wait behind all the laws.
+      for (const n of [...plan.missing].sort((a, b) => (pieces[b]?.book === "rules") - (pieces[a]?.book === "rules") || a - b)) {
         if (!left || loreNow.again || user?.id !== who || !user.admin) break;
         const r = await site.api(secretNow(), "admin/lore", "POST", pieces[n], 90_000);
         if (r.error) { sys("lore", r.error); break; }
@@ -1117,7 +1118,7 @@ async function start() {
       if (!parts.length) return { error: T("У законах і правилах не знайдено нічого схожого. Опишіть подію іншими словами.") };
       explaining = { who, question }; push();
       try {
-        const r = await site.api(secretNow(), "explain", "POST", { question, parts: parts.map(({ title, text }) => ({ title, text })) }, 150_000);
+        const r = await site.api(secretNow(), "explain", "POST", { question, parts: parts.map(({ book, title, text }) => ({ title: `${book === "rules" ? "Правила сервера" : "Закон"}. ${title}`, text })) }, 150_000);
         if (r.error) return r;
         const answer = answerOf(r, parts);
         if (!answer) return { error: T("«Адвокат Бігль» відповів нерозбірливо. Спробуйте ще раз або опишіть інакше.") };
@@ -1168,6 +1169,7 @@ async function start() {
     checkBook: (name, withPerson) => checkBook(name, withPerson === true),
     law: (name, id) => Laws.read(books[name].library.data, id),
     searchLaws: (name, q) => Laws.search(books[name].library.data, String(q).slice(0, 200)),
+    acknowledgeAll(name) { const { library } = books[name], count = Laws.acknowledgeAll(library.data); if (count) { library.save(); push(); } return { count }; },
     acknowledge(name, id) { const { library } = books[name]; Laws.acknowledge(library.data, id); library.save(); push(); },
     openLaw(name, id) { const url = books[name].library.data.topics[id]?.url; if (url?.startsWith(`${new URL(LAWS_URL).origin}/`)) shell.openExternal(url); },
     update: () => updates.install(),

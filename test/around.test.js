@@ -360,3 +360,17 @@ test("a decision about a set for the shop is told once", async () => {
   const { freshVerdicts } = await import("../src/told.js"), judged = [{ title: "Б", at: 9 }, { title: "А", at: 5 }];
   assert.deepEqual(freshVerdicts(judged).map((s) => s.title), ["А", "Б"]); assert.deepEqual(freshVerdicts(judged, 5).map((s) => s.title), ["Б"]); assert.deepEqual(freshVerdicts(judged, 9), []); assert.deepEqual(freshVerdicts(undefined, 1), []);
 });
+
+test("the lawyer keeps a place for the rules of the server and knows their short names", () => {
+  const laws = { topics: { 1: { id: "1", title: "Кримінальний кодекс", now: Array.from({ length: 400 }, (_, i) => `${i}.1 Покарання за вбивство особи в зоні номер ${i}, штраф і розшук.`) } } };
+  const rules = { topics: { 9: { id: "9", title: "Загальні правила", now: ["1.1 DM (DeathMatch) заборонено, покарання деморган.", "1.2 Банк відкрито.", "1.3 За порушення бан на 7 днів."] } } }, books = { laws, rules };
+  for (const q of ["що буде за дм", "Яке покарання за вбивство?"]) { const found = partsFor(books, q, 3000); assert.ok(found.some((p) => p.book === "rules" && p.at === 0), q); assert.ok(found.reduce((n, p) => n + p.title.length + p.text.length, 0) <= 3000); }
+  assert.ok(partsFor(books, "Яке покарання за вбивство?", 3000).some((p) => p.book === "laws"), "the laws are still there");
+  const card = (question, words) => ({ question, words, verdict: "wrong", short: "", why: "", articles: [] }), cards = [card("Чи можна вбити гравця без причини?", "deathmatch"), card("Де взяти кредит у банку?", "гроші"), card("За що дають бан?", "блокування")];
+  assert.deepEqual(readyFor(cards, "що таке дм").map((c) => c.question), [cards[0].question]); assert.deepEqual(readyFor(cards, "бан").map((c) => c.question), [cards[2].question], "a ban is not a bank");
+});
+
+test("one press marks every change in a book as read", () => {
+  const t = (id, now, seen, changedAt) => ({ id, title: id, url: "", now, seen, changedAt }), laws = { checkedAt: 1, topics: { a: t("a", ["1"], ["0"], 5), b: t("b", ["1"], [], 5), c: t("c", [], ["1"], 5), d: t("d", ["1"], ["1"], 0) } };
+  assert.equal(Laws.acknowledgeAll(laws), 3); assert.deepEqual(Laws.list(laws).map((l) => [l.id, l.kind]), [["a", ""], ["b", ""], ["d", ""]]); assert.equal(Laws.acknowledgeAll(laws), 0);
+});
