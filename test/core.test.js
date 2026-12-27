@@ -151,7 +151,7 @@ test("searches every law", () => {
 
 function rig(over = {}) {
   const log = []; let clock = 0, game = true;
-  const sender = createSender({ sleep: async (ms) => { clock += ms; await null; }, onState: (s) => log.push(["state", s.id, s.problem]), keyboard: {
+  const sender = createSender({ sleep: async (ms) => { clock += ms; await null; }, onState: (s) => log.push(["state", s.id, s.problem, s.done]), keyboard: {
     inGame: () => game, releaseModifiers: async () => {}, press: (k) => log.push(k), write: async (t) => { log.push(t); over.after?.(t, sender, (v) => (game = v)); },
   } });
   return { log, sender, clock: () => clock };
@@ -172,6 +172,13 @@ test("stops when the game goes away and when the bind is pressed again", async (
   assert.match(await a.sender.send(bind("1", "раз\nдва"), {}, set), /зупинився/); assert.ok(!a.log.includes("два"));
   const b = rig({ after: (_, s) => void s.send(bind("1", "раз\nдва"), {}, set) });
   await b.sender.send(bind("1", "раз\nдва"), {}, set); assert.ok(!b.log.includes("два")); assert.equal(b.sender.running(), null);
+});
+test("says that a bind has gone only when all of it did", async () => {
+  const ends = (r) => r.log.filter((x) => Array.isArray(x) && x[1] === null).map((x) => x[3]);
+  const whole = rig(); await whole.sender.send(bind("1", "раз\nдва"), {}, set); assert.deepEqual(ends(whole), [true]);
+  const left = rig(); await left.sender.send(bind("1", "раз", false), {}, set); assert.deepEqual(ends(left), [true]);
+  const lost = rig({ after: (_, __, game) => game(false) }); await lost.sender.send(bind("1", "раз\nдва"), {}, set); assert.deepEqual(ends(lost), [false]);
+  const stopped = rig({ after: (_, s) => s.stop() }); await stopped.sender.send(bind("1", "раз\nдва"), {}, set); assert.deepEqual(ends(stopped), [false]);
 });
 test("another bind takes the place of the running one", async () => {
   let second; const r = rig({ after: (t, s) => { if (t === "раз") second = s.send(bind("2", "інше"), {}, set); } });

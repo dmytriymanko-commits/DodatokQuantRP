@@ -1267,6 +1267,7 @@ function settingsPage() {
   const notify = h("input", { type: "checkbox", onchange: () => call("set", "notifyLaws", notify.checked) }); notify.checked = s.notifyLaws;
   const UPDATE = { none: T("Нові версії завантажуються самі."), latest: T("У вас найновіша версія."), loading: T`Завантажую версію ${u.version}.`, ready: T`Версія ${u.version} готова. Вона встановиться сама, коли ви не граєте.`, failed: T("Не вдалося перевірити оновлення. Планшет спробує ще раз."), elevated: T("Dodatok запущено від імені адміністратора, тож оновлення вимкнено. Закрийте його й відкрийте звичайним запуском.") };
   const framed = h("input", { type: "checkbox", "aria-label": T("Рамка підказки"), onchange: () => call("set", "hintsFrame", framed.checked) }); framed.checked = s.hintsFrame;
+  const beep = h("input", { type: "checkbox", "aria-label": T("Звук після бінда"), onchange: () => { call("set", "bindSound", beep.checked); if (beep.checked) blip("sent"); } }); beep.checked = s.bindSound;
   const add = h("button.link", { type: "button", onclick: async () => { add.textContent = T("Перейдіть у вікно гри"); const r = await ask("addGame"); if (r.name) say(T`Додано ${r.name}.`); render(true); } }, T("Додати іншу програму"));
   const tab = (id, name) => h("button", { type: "button", "aria-pressed": String(at.tab === id), onclick: () => { at.tab = id; render(true); } }, name);
   return h("section.page", h("div.head", h("h1", T("Налаштування"))), h("div.tabs", tab("interface", T("Інтерфейс")), tab("game", T("Клавіші та гра")), tab("cloud", T("Копія в хмарі")), tab("move", T("Перенесення за ключем")), state.user.admin && tab("forum", T("Оновлення з форуму"))), h("div.form.scroll", at.tab === "interface" ? interfaceTab() : at.tab === "cloud" ? cloudTab() : at.tab === "move" ? moveTab() : at.tab === "forum" && state.user.admin ? forumTab() : [
@@ -1275,6 +1276,7 @@ function settingsPage() {
     !closed("explain") && row(T("Відкрити «Адвоката Бігля» в грі"), T("Те саме вікно поверх гри: запитайте адвоката й одразу відкрийте статтю під відповіддю."), capture(s.explainKey, s.explainKey, (k) => ask("set", "explainKey", k), { everywhere: true })),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
     !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
+    !closed("binder") && row(T("Звук після бінда"), T("Короткий високий звук: бінд надіслано. Низький: надіслати не вдалося."), beep),
     !closed("binder") && row(T("Підказка з клавішами поверх гри"), T("Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї."), hintsSwitch()),
     !closed("binder") && row(T("Прозорість підказки"), T("Уся підказка разом із текстом: 0% видно повністю, 100% у грі не видно зовсім. Поки Dodatok відкрито, вона лишається ледь помітною, щоб її можна було знайти."), clear("hintsSeen", 1)),
     !closed("binder") && row(T("Тло підказки"), T("0% залишає тільки текст."), range("hintsFill", 0, 1, 0.05, percent)),
@@ -1309,6 +1311,17 @@ const lasts = (s) => left(Date.now() + s * 1000);
 const countdown = (end) => h("strong.count-down", { "data-end": String(end) }, left(end));
 setInterval(() => { for (const e of document.querySelectorAll("[data-end]")) e.textContent = left(Number(e.dataset.end)); }, 250);
 /** Three soft notes, louder than the game's birds and quieter than its shots. */
+/** A tone and a loudness for one short sound: the bind has gone, or it could not. */
+const BLIPS = { sent: [[1320, 0, .06], [1760, .05, .08]], failed: [[330, 0, .16]] };
+function blip(which) {
+  const audio = new AudioContext();
+  for (const [pitch, at, long] of BLIPS[which] ?? []) {
+    const tone = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime + at;
+    tone.frequency.value = pitch; volume.gain.setValueAtTime(0, t); volume.gain.linearRampToValueAtTime(.16, t + .008); volume.gain.exponentialRampToValueAtTime(.001, t + long);
+    tone.connect(volume).connect(audio.destination); tone.start(t); tone.stop(t + long + .01);
+  }
+  setTimeout(() => audio.close(), 600);
+}
 function chime() {
   const audio = new AudioContext();
   [0, .28, .56].forEach((at, i) => {
@@ -1619,7 +1632,7 @@ onState(async (next) => {
   if (state.user && !isFrozen(state.user) && !WHEEL) await freshen();
   render();
 });
-onNote(({ text, kind, go, open: now, sound }) => sound ? chime() : now ? (follow(go), begin()) : say(text, kind, go));
+onNote(({ text, kind, go, open: now, sound }) => sound === true ? chime() : sound ? blip(sound) : now ? (follow(go), begin()) : say(text, kind, go));
 /** The lawyer above the game waits for the question at once. */
 function begin() { if (ALONE && at.page === "explain") { const box = document.querySelector(".explain textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); } }
 if (!WHEEL) setInterval(bar, 10_000);

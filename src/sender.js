@@ -52,7 +52,7 @@ export function createSender({ keyboard, sleep, onState = () => {}, onSent = () 
       job.done = type(job, settings).then((p) => { problem = p; }, (e) => { console.error(e); problem = T("Не вдалося надіслати текст у гру."); });
       await job.done;
       if (running === job) running = undefined;
-      onState({ id: null, problem, left: !problem && !job.stopped && !bind.enter });
+      onState({ id: null, problem, left: !problem && !job.stopped && !bind.enter, done: !problem && !job.stopped });
       if (!problem && !job.stopped && bind.enter) onSent(bind);
       return problem;
     },

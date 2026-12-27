@@ -126,7 +126,9 @@ async function start() {
     ? (await import("./keys.js")).createKeyboard({ games: () => settings.games, clipboard: createClip(clipboard, ClipboardItem) })
     : (await import("./nokeys.js")).createKeyboard();
   const watcher = createWatcher();
-  const sender = createSender({ keyboard, sleep, onState: ({ problem, left }) => { if (left) watcher.chatLeftOpen(Date.now()); if (problem) { note(problem, "error"); sys("bind", problem); } push(); }, onSent: afterBind });
+  const sender = createSender({ keyboard, sleep, onState: ({ problem, left, done }) => { if (done || problem) bindSound(done); if (left) watcher.chatLeftOpen(Date.now()); if (problem) { note(problem, "error"); sys("bind", problem); } push(); }, onSent: afterBind });
+  /** A very short sound: high when the bind has gone, low when it could not. In the game nothing else would tell. */
+  const bindSound = (good) => { if (settings.bindSound) win?.webContents.send("note", { sound: good ? "sent" : "failed" }); };
   /** Another program takes the picture or the film; Dodatok only presses its key, once the message is on the screen. */
   function afterBind(bind) {
     const keys = [["screenshotAfterBind", settings.shotKey], ["recordAfterBind", settings.recordKey]].filter(([flag, key]) => key && bind.flags?.includes(flag));
@@ -510,9 +512,9 @@ async function start() {
     if (!bind) return;
     if (bind.image) return !firstPress(id, Date.now()) ? undefined : picture?.id === id ? hidePicture() : showPicture(bind);
     const empty = missing(bind.text, mine().profile);
-    if (empty.length) sys("bind", `«${bind.title}»: порожній профіль`);
+    if (empty.length) { sys("bind", `«${bind.title}»: порожній профіль`); bindSound(false); }
     if (empty.length) return note(T`Заповніть у профілі: ${empty.map((name) => T(name)).join(", ")}.`, "error", "profile");
-    if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
+    if (keyboard.needsAdmin()) { bindSound(false); return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings"); }
     if (sender.running() !== id && choicesOf(bind.text).length) return askFor(bind);
     await sendNow(bind);
   }
@@ -997,7 +999,7 @@ async function start() {
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
-      else if (["notifyLaws", "timerSound", "instant", "hints", "hintsFrame", "borderless"].includes(key)) { settings[key] = Boolean(value); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
+      else if (["notifyLaws", "timerSound", "bindSound", "instant", "hints", "hintsFrame", "borderless"].includes(key)) { settings[key] = Boolean(value); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
       else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
