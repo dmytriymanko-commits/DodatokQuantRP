@@ -1,6 +1,7 @@
 // What changed in the program, the newest first. Every version gets at least one entry; the first one always
 // belongs to the version in package.json and has the same name as `releaseName` there, and each has its English in ui/en.js (test/around.test.js checks this).
 export const NEWS = [
+  { version: "1.34.0", name: "v1.2 Beta", at: "2026-12-27", title: "«Біндер» займає менше місця", text: "Верх «Біндера» став компактнішим, і біндам лишилося більше місця. З'явилася кнопка «Зображення»: оберіть картинку й клавішу, і вона покаже її поверх гри. Стрілки «Назад» і «Вперед» угорі тепер натискаються мишкою." },
   { version: "1.33.5", name: "v1.1 Beta", at: "2026-12-27", title: "Dodatok v1.1 Beta", text: "Dodatok перейшов на нові номери версій, і це перша з них. У програмі є «Біндер» із профілями та «Магазином», законодавча база й правила сервера, «Адвокат Бігль», таймери та блокнот. Оновлення й далі встановлюються самі." },
 ];
 /** What people see instead of the number. The number itself has to grow with every release, or the programs would not update. */

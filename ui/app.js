@@ -362,10 +362,11 @@ function binderPage() {
     none.hidden = !words.length || seen > 0;
   }
   sift();
-  return h(`section.page${state.settings.on ? "" : ".off"}`, h("div.head", h("h1", T("Біндер")), h("div.rowed.push", h("button.shop", { onclick: openShop, title: T("Готові профілі від інших гравців") }, icon("cart"), T("Магазин")),
+  return h(`section.page.compact${state.settings.on ? "" : ".off"}`, h("div.head", h("h1", T("Біндер")), h("div.rowed.push", h("button.shop", { onclick: openShop, title: T("Готові профілі від інших гравців") }, icon("cart"), T("Магазин")),
       h("button.shop", { onclick: () => { at.take = !at.take; render(true); document.querySelector(".take input")?.focus(); }, "aria-expanded": String(Boolean(at.take)), title: T("Додати набір за кодом від друга") }, icon("code"), T("За кодом")),
       h("button.shop", { onclick: loadFile, title: T("Додати бінди з файлу .protocol, .bb або .json") }, icon("down"), T("З файлу")),
       h("button.shop", { onclick: saveFile, disabled: !state.binds.length, title: at.folder ? T`Зберегти категорію «${at.folder}» у файл .protocol` : T("Зберегти всі бінди у файл .protocol") }, icon("up"), T("У файл")),
+      h("button.btn.second", { onclick: () => { at.edit = { folder: at.folder, enter: true, image: "" }; render(true); }, title: T("Клавіша, що показує зображення поверх гри") }, icon("picture"), T("Зображення")),
       h("button.btn", { onclick: () => { at.edit = { folder: at.folder, enter: true }; render(true); } }, icon("plus"), T("Новий бінд")))),
     at.take && takeForm(),
     !state.settings.on && h("div.alert", h("p", T("Біндер вимкнено, клавіші в грі не діють.")), h("button.btn", { onclick: () => call("power") }, T("Увімкнути"))),
