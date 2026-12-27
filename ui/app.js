@@ -382,7 +382,7 @@ function binderPage() {
       h("button.btn", { onclick: () => { at.edit = { folder: at.folder, enter: true }; render(true); } }, icon("plus"), T("Новий бінд")))),
     at.take && takeForm(),
     !state.settings.on && h("div.alert", h("p", T("Біндер вимкнено, клавіші в грі не діють.")), h("button.btn", { onclick: () => call("power") }, T("Увімкнути"))),
-    state.game.ownsScreen && h("div.alert", h("p", T("Гра займає екран повністю, тому Windows не показує поверх неї картинки, підказку й таймери. У налаштуваннях графіки гри оберіть «Вікно без рамок»."))),
+    state.game.ownsScreen && h("div.alert", h("p", T("Гра займає екран повністю, тому Windows не показує поверх неї картинки, підказку й таймери. У налаштуваннях графіки гри оберіть «Вікно без рамок» або закрийте гру: Dodatok увімкне його сам, якщо це дозволено в налаштуваннях."))),
     state.game.needsAdmin && h("div.alert", h("p", T("Гру запущено від імені адміністратора, тому Windows не пропускає до неї текст. Найкраще закрити гру й відкрити її звичайним запуском. Якщо не допоможе, перезапустіть Dodatok так само, але тоді він не оновлюватиметься.")), h("button.btn.second", { onclick: () => call("asAdmin") }, T("Перезапустити Dodatok так само"))),
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),
@@ -1246,6 +1246,7 @@ function forumTab() {
 }
 /** Whole messages at once, or letter by letter as before. */
 function instantSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Надсилати одразу, без друкування"), onchange: () => call("set", "instant", box.checked) }); box.checked = state.settings.instant; return box; }
+function framelessSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Гра у вікні без рамок"), onchange: () => call("set", "borderless", box.checked) }); box.checked = state.settings.borderless; return box; }
 function settingsPage() {
   const s = state.settings, u = state.update;
   const seconds = (v) => T`${(v / 1000).toLocaleString(locale(), { maximumFractionDigits: 2 })} с`;
@@ -1269,7 +1270,8 @@ function settingsPage() {
     row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
     row(T("Пауза після відкриття чату"), T("Збільште, якщо зникає початок фрази."), range("openDelay", 0, 10_000, 100, seconds)), row(T("Пауза між повідомленнями"), T("Без паузи всі рядки бінда йдуть одразу. Збільште, якщо сервер вважає це флудом."), range("lineDelay", 0, 10_000, 100, seconds)),
     row(T("Сповіщати Windows про зміни в законах і правилах"), null, notify),
-    row(T("Програми гри"), T("Бінди діють лише в цих програмах. Щоб планшет був видно поверх гри, оберіть у її налаштуваннях графіки вікно без рамки."), h("div.field", s.games.map((g) => h("div.rowed", g, h("button.link", { type: "button", onclick: () => call("removeGame", g) }, T("Прибрати")))), add)),
+    row(T("Гра у вікні без рамок"), T("Поки гру закрито, Dodatok сам перемикає її з повного екрана на «Вікно без рамок», щоб його було видно поверх гри. Вимкніть, якщо хочете обирати режим у грі самі."), framelessSwitch()),
+    row(T("Програми гри"), T("Бінди діють лише в цих програмах. Ті, що додали ви самі, перемкніть у вікно без рамок у їхніх налаштуваннях."), h("div.field", s.games.map((g) => h("div.rowed", g, h("button.link", { type: "button", onclick: () => call("removeGame", g) }, T("Прибрати")))), add)),
     row(T`Версія ${state.version}`, UPDATE[u.status], u.status === "ready" ? h("button.btn", { onclick: () => call("update") }, T("Оновити зараз")) : h("button.btn.second", { onclick: () => call("checkUpdate"), disabled: u.status === "loading" || u.status === "elevated" }, T("Перевірити"))),
     row(T("Вийти з програми"), T("Якщо лише приховати планшет, він і далі працює біля годинника Windows."), h("button.btn.danger", { onclick: () => call("quit") }, T("Вийти")))]));
 }
