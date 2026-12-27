@@ -233,8 +233,10 @@ function sidebar() {
     if (held) [...document.querySelectorAll(".nav button")].find((b) => b.getAttribute("aria-label") === held)?.focus({ focusVisible: false });
   });
   const { talk } = state.user, lampSays = talk && (talk.fresh ? T("Розробник відповів вам. Відкрити діалог") : T("Відкрити діалог із розробником"));
-  return side = h("aside.side", brand(), menu, whatsNew(fresh), h("div.mine", talk && h(`button.lamp${talk.fresh ? ".fresh" : ""}`, { onclick: () => open("talk"), title: lampSays, "aria-label": lampSays, "aria-current": at.page === "talk" && "page" }, icon("idea")),
+  side = h("aside.side", brand(), menu, whatsNew(fresh), h("div.mine", talk && h(`button.lamp${talk.fresh ? ".fresh" : ""}`, { onclick: () => open("talk"), title: lampSays, "aria-label": lampSays, "aria-current": at.page === "talk" && "page" }, icon("idea")),
     h("button.me", { onclick: () => open("profile"), "aria-current": at.page === "profile" && "page", title: T("Профіль"), "aria-label": T`Профіль: ${state.user.name}` }, face(state.user), badge(state.user), h("span", state.user.name, h("small", `@${state.user.username}`)), (state.user.ideas ?? 0) + (state.user.sets ?? 0) > 0 && h("span.count", { title: T("Нові ідеї та профілі на схвалення") }, String((state.user.ideas ?? 0) + (state.user.sets ?? 0))))));
+  fittingSide.disconnect(); for (const box of [side, ...side.children]) fittingSide.observe(box);
+  return side;
 }
 let closing = 0;
 /** Closes the program itself. The first press asks, because beside it stands the button that only hides the tablet. */
@@ -253,6 +255,15 @@ function fit() {
     if (end(left) + 8 <= middle.getBoundingClientRect().left && middle.getBoundingClientRect().right + 8 <= tools.getBoundingClientRect().left && BAR.scrollWidth <= BAR.clientWidth) break;
   }
 }
+/** The menu keeps every section and the profile inside the tablet: first it stands closer together, and only then it gets smaller. */
+function fitSide() {
+  if (!side?.isConnected) return;
+  const lying = document.documentElement.dataset.nav === "dock", over = () => lying ? side.parentElement.clientWidth / side.scrollWidth : side.clientHeight / side.scrollHeight;
+  side.style.zoom = "";
+  for (const tight of ["", "some", "more"]) { side.dataset.tight = tight; if (over() >= 1) return; }
+  for (let zoom = 1; zoom > .4 && over() < 1;) side.style.zoom = String(zoom = Math.floor(Math.min(zoom - .01, zoom * over()) * 100) / 100);
+}
+const fittingSide = new ResizeObserver(fitSide);
 const fitting = new ResizeObserver(fit); for (const box of [BAR, ...BAR.children]) fitting.observe(box);
 function bar() {
   $("clock").replaceChildren(h("b", new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })), h("span", day.format(new Date())));

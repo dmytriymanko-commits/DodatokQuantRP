@@ -231,10 +231,22 @@ output { display: inline-block; width: 3.6rem; text-align: right; font-variant-n
 [data-nav=rail] .shell { grid-template-columns: 76px minmax(0, 1fr); } [data-nav=rail] .side { padding: 10px 6px; }
 :is([data-nav=dock], [data-nav=rail]) .side .brand :is(span, small) { display: none; } [data-nav=rail] .side .logo { width: 49px; height: 49px; margin: 8px 0 12px; }
 [data-nav=rail] .nav { justify-items: center; } [data-nav=rail] .nav button { width: calc(30px + 19px * var(--icons, 1)); min-height: 0; height: calc(30px + 19px * var(--icons, 1)); padding: 0; } :is([data-nav=rail], [data-nav=dock]) .nav button > span:first-of-type { display: none; }
-[data-nav=rail] .nav .count { top: -3px; } [data-nav=rail] .whats-new { flex-direction: column; gap: .2rem; } [data-nav=rail] .whats-new svg { width: 58px; } [data-nav=rail] .me { width: auto; padding: .3rem; } :is([data-nav=dock], [data-nav=rail]) .me > span:last-child:not(.face) { display: none; }
+[data-nav=rail] .nav .count { top: -3px; } [data-nav=rail] .whats-new { flex-direction: column; gap: .2rem; } [data-nav=rail] .whats-new svg { width: 58px; } [data-nav=rail] .me { width: auto; padding: .3rem; } :is([data-nav=dock], [data-nav=rail]) .me > span:not(.face, .status, .count) { display: none; }
 [data-nav=dock] .shell { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; } [data-nav=dock] .side { order: 2; flex-direction: row; align-items: center; gap: 10px; justify-self: center; padding: 4px 12px; border-radius: calc(24px * var(--r)); background: var(--tile); }
 [data-nav=dock] .side .logo { width: 44px; height: 44px; margin: 0 4px; } [data-nav=dock] .nav { display: flex; gap: 6px; width: auto; margin: 0; } [data-nav=dock] .nav button { flex-direction: row; gap: .7rem; width: 50px; min-height: 0; height: 50px; padding: 0; border-radius: calc(16px * var(--r)); } [data-nav=dock] .nav button[aria-current] > span:first-of-type { display: inline; } [data-nav=dock] .nav button[aria-current] { width: auto; padding: 0 1.1rem; }
 [data-nav=dock] .nav .count { top: -4px; left: auto; right: -4px; } [data-nav=dock] .whats-new { margin: 0 4px; } [data-nav=dock] .me { width: auto; padding: 0; } :is([data-nav=dock], [data-nav=rail]) .mine { width: auto; } [data-nav=dock] .lamp { top: -16px; right: -14px; width: 26px; height: 26px; }
+/* A menu that does not fit the height stands closer together (fitSide in app.js). */
+html:not([data-nav=dock], [data-nav=rail]) .side:is([data-tight=some], [data-tight=more]) {
+  padding-block: 0 2px;
+  .logo { width: 70px; height: 70px; margin: 4px 0 6px; }
+  .nav { gap: 2px; } .nav button { min-height: 50px; padding-block: .3rem; gap: .2rem; }
+  .whats-new { margin-bottom: 2px; padding-block: .1rem; }
+}
+html:not([data-nav=dock], [data-nav=rail]) .side[data-tight=more] {
+  .logo { width: 52px; height: 52px; margin: 2px 0 4px; } .brand { font-size: 1.25rem; }
+  .nav { gap: 0; } .nav button { min-height: 44px; padding-block: .15rem; gap: .1rem; }
+  .me { padding-block: .2rem; gap: .15rem; }
+}
 [data-binds=small] .bind { min-height: 124px; padding: 12px 10px 8px 14px; }
 .sets { display: grid; gap: 10px; align-content: start; } .sets > li { padding: 12px 14px; border-radius: calc(14px * var(--r)); background: var(--tile); display: grid; gap: 8px; } .sets h2 { font-size: 1rem; margin: 0; } .sets .texts { display: grid; gap: 8px; max-height: 260px; overflow: auto; } .sets .texts > li { display: grid; gap: 2px; } .sets .lines { white-space: pre-wrap; margin: 0; } .sets .why { flex: 1; min-width: 160px; }
 [data-binds=rows] .binds { grid-template-columns: 1fr; gap: 6px; } [data-binds=rows] .bind { grid-template: max-content max-content / minmax(0, 1fr) auto; min-height: 0; gap: 0 16px; padding: 10px 10px 10px 16px; } [data-binds=rows] .bind p { -webkit-line-clamp: 1; } [data-binds=rows] .foot { grid-area: 1 / 2 / 3 / 3; gap: 14px; flex-wrap: nowrap; }
