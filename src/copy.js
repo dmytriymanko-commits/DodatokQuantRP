@@ -1,7 +1,7 @@
 // The copy of a person's own things that the site keeps for them, if they turn it on: binds, profile, notes, timers, favourites and settings.
 // Pictures stay on the computer. What comes back is checked like anything from outside.
 import { createHash, randomUUID } from "node:crypto";
-import { PLAIN, interfaceValue } from "../ui/looks.js";
+import { PLAIN, SIZES, interfaceValue } from "../ui/looks.js";
 import { cleanBind } from "./binds.js";
 import { DEFAULTS, LIMITS, stale } from "./config.js";
 import { isChatKey, knownHotkey, opensChat, orderedHotkey } from "./hotkeys.js";
@@ -43,7 +43,7 @@ function settingsOf(raw) {
     else if (typeof v === typeof DEFAULTS[k]) out[k] = v;
   }
   out.own = Object.fromEntries(Object.entries(raw?.own ?? {}).filter(([id]) => interfaceValue("look", id)).map(([id, o]) => [id, plain(o)]));
-  out.saved = list(raw?.saved, 12).filter((s) => typeof s.name === "string" && s.name && interfaceValue("look", s.look)).map((s) => ({ name: s.name.slice(0, 30), look: s.look, ...plain(s), ...Object.fromEntries(["size", "opacity", "text", "icons"].map((k) => [k, number(k, s[k])])) }));
+  out.saved = list(raw?.saved, 12).filter((s) => typeof s.name === "string" && s.name && interfaceValue("look", s.look)).map((s) => ({ name: s.name.slice(0, 30), look: s.look, ...plain(s), ...Object.fromEntries(SIZES.map((k) => [k, number(k, s[k])])) }));
   return out;
 }
 export const TIMER_PLACES = ["top-left", "top", "top-right", "bottom-left", "bottom-right"];

@@ -2,7 +2,7 @@ import { inOrder, moved, sortable, sortableTiles } from "./order.js";
 import { risky } from "./risky.js";
 import { safeKey } from "./keys.js";
 import { PARTS, partOf } from "./rules.js";
-import { CORNERS, FONTS, LISTS, LOOKS, NAVS, PENS, WALLS, inkOn, isWorn, lookOf, penOn } from "./looks.js";
+import { CORNERS, FONTS, LISTS, LOOKS, NAVS, PENS, WALLS, columns, inkOn, isWorn, lookOf, penOn } from "./looks.js";
 import { LANGS, T, lang, locale, setLang } from "./lang.js";
 import { WHEEL_MOST, spokeAt } from "./wheel.js";
 import { isFrozen, statusOf } from "./pause.js";
@@ -1098,6 +1098,8 @@ function dress(s) {
   for (const k of ["--wall", "--ink", "--scheme", "--pen", "--on-pen", "--good", "--bad", "--lamp", "--mark", "--on-mark", "--law-name", "--metal", "--font", "--head", "--big", "--r", "--pill"]) root.style.removeProperty(k);
   // The person's own picture covers the whole tablet; the colour of the wallpaper lies over it as a veil, so words stay readable.
   root.toggleAttribute("data-paper", Boolean(s.paper && !ALONE)); root.style.setProperty("--paper", s.paper && !ALONE ? `url("${pictureUrl(s.paper)}")` : "none"); root.style.setProperty("--veil", percent(s.paperDim));
+  for (const [k, v] of [["--card", s.card], ["--cols", columns(s.binds || look.binds, s.card)], ["--see-wall", s.seeWall], ["--see-cards", s.seeCards]]) root.style.setProperty(k, v);
+  root.toggleAttribute("data-clear", s.seeWall < .9);
   root.style.setProperty("--text", s.text); root.style.setProperty("--icons", s.icons);
   if (s.wall || s.pen) {
     const wall = s.wall || from("--wall"), ink = s.wall ? inkOn(wall) : "", pen = penOn(s.pen || from("--pen"), wall);
@@ -1114,6 +1116,12 @@ const row = (title, hint, control) => h("div.set", h("div", h("h2", title), hint
 function range(key, min, max, step, show, live) {
   const o = h("output", show(state.settings[key])), i = h("input", { type: "range", min: String(min), max: String(max), step: String(step), oninput: () => { o.textContent = show(Number(i.value)); live?.(Number(i.value)); }, onchange: () => call("set", key, Number(i.value)) });
   i.value = state.settings[key];
+  return h("div", i, o);
+}
+/** A slider of transparency: kept as how solid a thing is, shown as how much is seen through it. */
+function clear(key, most, live) {
+  const o = h("output"), i = h("input", { type: "range", min: "0", max: String(most), step: ".05", oninput: () => { o.textContent = percent(Number(i.value)); live?.(solid()); }, onchange: () => call("set", key, solid()) }), solid = () => Math.round((1 - i.value) * 100) / 100;
+  i.value = 1 - state.settings[key]; o.textContent = percent(Number(i.value));
   return h("div", i, o);
 }
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -1142,8 +1150,10 @@ function interfaceTab() {
     row(T("Розмір шрифту"), null, range("text", .85, 1.3, .05, percent, (text) => dress({ ...s, text }))), row(T("Розмір іконок"), null, range("icons", .8, 1.6, .1, percent, (icons) => dress({ ...s, icons }))),
     wide(row(T("Картинка на шпалери"), null, paperField(s))), s.paper && row(T("Затемнення шпалер"), T("Що більше, то легше читати текст."), range("paperDim", 0, .9, .05, percent, (paperDim) => dress({ ...s, paperDim }))),
     wide(row(T("Колір обоїв"), null, colours("wall", WALLS, T("Обої")))), wide(row(T("Колір акценту"), null, colours("pen", PENS, T("Акцент")))),
-    row(T("Шрифт"), null, pick("font", FONTS)), row(T("Меню"), null, pick("nav", NAVS)), row(T("Список біндів"), null, pick("binds", LISTS)), row(T("Кути"), null, pick("corners", CORNERS)),
-    row(T("Розмір планшета"), null, range("size", .7, 1.4, .05, percent)), row(T("Непрозорість"), null, range("opacity", .4, 1, .05, percent)),
+    row(T("Шрифт"), null, pick("font", FONTS)), row(T("Меню"), null, pick("nav", NAVS)), row(T("Список біндів"), null, pick("binds", LISTS)), row(T("Розмір карток біндів"), T("Більші картки стають по одній у ряд, менші по три й більше."), range("card", .7, 1.5, .05, percent, (card) => dress({ ...s, card }))), row(T("Кути"), null, pick("corners", CORNERS)),
+    row(T("Розмір планшета"), null, range("size", .7, 1.4, .05, percent)),
+    row(T("Прозорість тла"), T("Крізь шпалери видно гру, а текст і кнопки лишаються чіткими."), clear("seeWall", .95, (seeWall) => dress({ ...s, seeWall }))), row(T("Прозорість карток"), T("Картки біндів, плитки на головній та інші віконця."), clear("seeCards", 1, (seeCards) => dress({ ...s, seeCards }))),
+    row(T("Прозорість усієї програми"), T("Разом із текстом і кнопками."), clear("opacity", .6)),
     row(T("Повернути початковий вигляд"), T("Скине все, що ви змінили в цьому розділі, крім обраного вигляду."), h("button.btn.second", { type: "button", onclick: () => call("plainInterface") }, T("Скинути"))),
   ];
 }
