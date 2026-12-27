@@ -1,6 +1,8 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Ще менші повзунки": "Even smaller switches",
+  "Повзунки ввімкнення стали ще трохи меншими в кожному інтерфейсі.": "The on and off switches are a little smaller still, in every look.",
   "Менші повзунки": "Smaller switches",
   "Повзунки ввімкнення стали помітно меншими скрізь: угорі, у «Біндері», у меню шестерні та в налаштуваннях, у кожному інтерфейсі.": "The on and off switches are much smaller everywhere: at the top, in the binder, in the gear menu and in the settings, in every look.",
   "Показати": "Show",
