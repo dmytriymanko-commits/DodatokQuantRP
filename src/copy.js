@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { PLAIN, interfaceValue } from "../ui/looks.js";
 import { cleanBind } from "./binds.js";
-import { DEFAULTS, LIMITS, PACE } from "./config.js";
+import { DEFAULTS, LIMITS, stale } from "./config.js";
 import { isChatKey, knownHotkey, opensChat, orderedHotkey } from "./hotkeys.js";
 import { FLAGS } from "./protocol.js";
 import { minutes } from "./schedule.js";
@@ -32,8 +32,8 @@ function settingsOf(raw) {
   const out = {};
   for (const k of MINE) {
     const v = raw?.[k];
-    // A copy made before 1.30.0 does not bring the old pauses back.
-    if (v === undefined || (!raw.swift && PACE.includes(k))) continue;
+    // An old copy does not bring the old pauses back.
+    if (v === undefined || stale(raw, k)) continue;
     if (k in LIMITS) out[k] = number(k, v);
     else if (k === "look" || k in PLAIN) { const kept = v === "" ? "" : interfaceValue(k, v); if (kept !== undefined) out[k] = kept; }
     else if (KEYS.includes(k)) { const one = key(v); if (one || k !== "showKey") out[k] = one; }
