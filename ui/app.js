@@ -64,7 +64,7 @@ const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new
 const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
-const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], parts: [], code: null, talk: 0 };
+const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], fresh: [], parts: [], code: null, talk: 0 };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
@@ -327,7 +327,7 @@ function binderPage() {
   const groupsOf = (list) => at.folder ? [...new Set(["", ...list.map((b) => b.group ?? "")])].flatMap((g) => list.filter((b) => (b.group ?? "") === g)) : list;
   const shown = groupsOf(state.binds.filter((b) => !at.folder || b.folder === at.folder));
   const off = (f) => state.off.includes(f);
-  const tab = (name, label) => h(`button${off(name) ? ".idle" : ""}`, { "aria-pressed": String(at.folder === name), title: off(name) ? T("Набір вимкнено") : "", onclick: () => { at.folder = name; at.code = null; render(true); } }, label);
+  const tab = (name, label) => h(`button${name && off(name) ? ".idle" : ""}`, { "aria-pressed": String(at.folder === name), title: name && off(name) ? T("Набір вимкнено") : "", onclick: () => { at.folder = name; at.code = null; render(true); } }, label);
   // The first press asks, the second deletes. Only this person's own copy goes.
   const drop = (b) => {
     const name = T`Видалити: ${b.title}`, calm = () => { delete go.dataset.sure; go.setAttribute("aria-label", name); go.replaceChildren(icon("trash")); };
@@ -370,8 +370,8 @@ function binderPage() {
     state.game.needsAdmin && h("div.alert", h("p", T("Гру запущено від імені адміністратора, тому Windows не пропускає до неї текст. Найкраще закрити гру й відкрити її звичайним запуском. Якщо не допоможе, перезапустіть Dodatok так само, але тоді він не оновлюватиметься.")), h("button.btn.second", { onclick: () => call("asAdmin") }, T("Перезапустити Dodatok так само"))),
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),
-    folders.length > 1 && profiles(folders),
-    h("div.tabs", tab("", T("Усі")), folders.map((f) => tab(f, f)), state.binds.length > 5 && find),
+    freshSets(folders), folders.length > 0 && profiles(folders),
+    h("div.tabs", folders.length > 0 && h("span.see", T("Показати")), tab("", T("Усі")), folders.map((f) => tab(f, f)), state.binds.length > 5 && find),
     at.folder && setBar(at.folder, off(at.folder)), none,
     list || h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
     h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування")), h("label.check", { title: T("Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.") }, hintsSwitch(), T("Підказка з клавішами поверх гри"))));
@@ -389,12 +389,25 @@ function hintsOver(list) {
 }
 const hintsSize = new ResizeObserver(([e]) => { const { width, height } = e.target.getBoundingClientRect(); if (width) call("hintsFit", width, height); });
 function hintsSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Підказка з клавішами поверх гри"), onchange: () => call("set", "hints", box.checked) }); box.checked = state.settings.hints; return box; }
-/** Which set works in the game: one press leaves only it. Several may work together too, by their own switches. */
+/** Leaves one set at work in the game, or with "" brings all binds back, and says so. */
+async function workWith(folder) {
+  const r = await call("bindOnly", folder); at.folder = folder; at.code = null; at.fresh = at.fresh.filter((f) => f !== folder); render(true);
+  say(folder ? T`У грі працює лише «${folder}».` : r?.twice?.length ? T`У грі працюють усі бінди. Ці клавіші є в кількох біндах, спрацює лише один: ${r.twice.map((k) => keysOf(k).join(" + ")).join(", ")}.` : T("У грі працюють усі бінди."));
+}
+/** Which binds work in the game: all of them or one set. Several sets may work together too, by their own switches. */
 function profiles(folders) {
-  const on = folders.filter((f) => !state.off.includes(f)), now = on.length === 1 ? on[0] : "";
-  const list = h("select", { "aria-label": T("Профіль у грі"), title: T("Працюватимуть клавіші лише цього профілю й біндів без категорії."), onchange: async () => { const to = list.value; await call("bindOnly", to); at.folder = to; at.code = null; render(true); say(T`Профіль у грі: ${to}.`); } },
-    !now && h("option", { value: "", selected: true, disabled: true }, on.length ? T`Увімкнено кілька: ${on.length}` : T("Усі вимкнено")), folders.map((f) => h("option", { value: f, selected: f === now }, f)));
-  return h("div.profiles", h("label", T("Профіль у грі"), list), h("div.next", h("span", T("Наступний профіль")), capture(state.settings.setKey, state.settings.setKey, (k) => ask("set", "setKey", k))));
+  const on = folders.filter((f) => !state.off.includes(f)), bare = !state.off.includes(""), all = bare && on.length === folders.length, now = all ? "" : !bare && on.length === 1 ? on[0] : null;
+  const pick = (f) => h("button", { "aria-pressed": String(now === f), title: f ? T`У грі працюватиме лише «${f}», решта мовчатиме` : T("У грі працюватимуть усі бінди"), onclick: () => workWith(f) }, f || T("Усі"));
+  const names = [...on, bare && state.binds.some((b) => !b.folder) && T("бінди без категорії")].filter(Boolean);
+  return h("div.profiles", h("div.picks", { role: "group", "aria-label": T("Працює в грі") }, h("span", T("Працює в грі")), pick(""), folders.map(pick)),
+    h("div.next", h("span", T("Наступний профіль")), capture(state.settings.setKey, state.settings.setKey, (k) => ask("set", "setKey", k))),
+    now === null && h("p.hint", names.length ? T`Зараз працюють: ${names.join(", ")}.` : T("Зараз усі бінди мовчать. Оберіть, що ввімкнути.")));
+}
+/** Sets that have just come: one press puts a new one to work alone. */
+function freshSets(folders) {
+  const list = at.fresh.filter((f) => folders.includes(f));
+  return list.length > 0 && h("div.alert.fresh", h("p", list.length > 1 ? T`Нові профілі: ${list.join(", ")}. Увімкнений працюватиме в грі сам, решта мовчатиме.` : T`Новий профіль: ${list[0]}. Якщо його ввімкнути, у грі працюватиме лише він.`),
+    h("div.rowed", list.map((f) => h("button.btn", { onclick: () => workWith(f) }, list.length > 1 ? T`Увімкнути «${f}»` : T("Увімкнути цей профіль"))), h("button.btn.second", { onclick: () => { at.fresh = []; render(true); } }, T("Не зараз"))));
 }
 /** The set that is open: whether its keys work, and its code for a friend. */
 function setBar(folder, off) {
@@ -479,6 +492,7 @@ async function addOffer(o) {
   at.offer = null;
   if (r?.error) { render(true); return say(r.error, "error"); }
   if (!r || r.canceled) return render(true);
+  at.fresh = r.fresh ?? [];
   // What did not come over is said on the page and stays until it is read.
   at.loaded = [r.unasked > 0 && T`Зображень не завантажено: ${r.unasked}. Щоб додати їх, відкрийте файл ще раз і дозвольте завантаження, до 20 за раз.`, r.failed?.length && T`Не вдалося завантажити зображення: ${r.failed.join(", ")}. Перевірте інтернет і відкрийте файл ще раз: додасться лише те, чого бракує.`, r.left?.length && T`Dodatok цього не вміє, тож не перенесено: ${r.left.join(", ")}. Самі бінди працюють.`, waitingWords(r)].filter(Boolean).join(" ");
   if (!r.added) { render(true); return say(r.failed?.length ? T("Нових біндів не додано.") : T("Усі бінди з цього файлу вже є в біндері.")); }
@@ -518,7 +532,7 @@ function shopPage() {
       if (r?.error) return say(r.error, "error");
       state = await call("state");
       say(T`Додано ${plural(r.added, T("бінд"), T("бінди"), T("біндів"))} у категорію «${r.folder}».${bareWords(r)}`); if (r.waiting?.length) at.loaded = waitingWords(r);
-      at.shop = null; at.folder = r.folder; render(true);
+      at.fresh = r.fresh ?? []; at.shop = null; at.folder = r.folder; render(true);
     };
     return h("section.page", head(s.title, have ? sure(T("Встановити ще раз"), T("Замінити ваші зміни?"), get) : h("button.btn", { onclick: get }, T("Встановити"))),
       h("p.hint", s.code ? T`Набір за кодом. ${setLine(s)}. Створено ${day.format(s.at)}` : T`${s.faction}. ${setLine(s)}. Оновлено ${day.format(s.at)}`), s.about && h("p.about", s.about), strangeHint(s.binds), s.binds.some((b) => b.hotkey) && h("div.consents", consent(S, "keys", T`Призначити клавіші з профілю: ${s.binds.filter((b) => b.hotkey).length}`)),
@@ -673,8 +687,9 @@ function editPage() {
   return h("section.page", h("div.head", h("h1", b.id ? T("Змінити бінд") : T("Новий бінд"))),
     !b.id && h("div.tabs", kind(T("Текст у чат"), !shows, () => { b.kept = b.image; delete b.image; }), kind(T("Зображення"), shows, () => { b.image = b.kept ?? ""; })),
     h("form.form.scroll", { oninput: () => { Object.assign(b, { title: title.value, folder: folder.value, group: group.value, text: text.value, enter: enter.checked, ...marks() }); keep(); }, onsubmit: async (e) => {
-    e.preventDefault(); if (await ask("saveBind", { id: b.id ?? "", title: title.value, folder: folder.value, group: group.value.trim(), text: text.value, hotkey, enter: enter.checked, ...marks(), ...shows && { image: b.image, place: b.place, scale: b.scale, opacity: b.opacity } })) {
-      state = await call("state"); if (at.folder) at.folder = folder.value.trim(); close();
+    e.preventDefault(); const saved = await ask("saveBind", { id: b.id ?? "", title: title.value, folder: folder.value, group: group.value.trim(), text: text.value, hotkey, enter: enter.checked, ...marks(), ...shows && { image: b.image, place: b.place, scale: b.scale, opacity: b.opacity } }); if (saved) {
+      state = await call("state"); if (at.folder) at.folder = folder.value.trim(); at.fresh = [...new Set([...at.fresh, ...saved.fresh ?? []])]; close();
+      if (saved.silent && !saved.fresh?.length) say(T("Збережено, але зараз цей бінд мовчить: у грі ввімкнено інший профіль."));
     }
   } },
     h("div.two", h("label", T("Назва"), title), h("label", T("Категорія"), folder, h("datalist", { id: "folders" }, [...new Set(state.binds.map((x) => x.folder))].filter(Boolean).map((f) => h("option", { value: f })))), h("label", T("Заголовок у категорії"), group, h("datalist", { id: "groups" }, [...new Set(state.binds.map((x) => x.group))].filter(Boolean).map((g) => h("option", { value: g }))))),

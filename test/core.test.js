@@ -336,10 +336,13 @@ test("the chat may open with any letter, digit or sign", () => {
 });
 
 test("one press leaves a single profile at work, and the key goes round them", async () => {
-  const { nextSet, onlySet, working } = await import("../src/sets.js");
-  const me = { binds: ["", "LSPD", "BCSD", "EMS"].map((folder, i) => ({ id: String(i), folder, hotkey: "" })) }, on = () => working(me).map((b) => b.folder);
-  assert.equal(nextSet(me), "LSPD", "all of them are on"); assert.equal(onlySet(me, "LSPD"), true); assert.deepEqual(on(), ["", "LSPD"]);
-  const seen = []; for (let i = 0; i < 3; i++) { const to = nextSet(me); onlySet(me, to); seen.push(to); } assert.deepEqual(seen, ["BCSD", "EMS", "LSPD"]);
-  assert.equal(onlySet(me, "Nope"), false); assert.equal(onlySet(me, ""), false); assert.deepEqual(on(), ["", "LSPD"]);
-  assert.equal(nextSet({ binds: [{ folder: "LSPD" }, { folder: "" }] }), "");
+  const { clashes, isOn, nextSet, onlySet, settle, turnSet, wake, working } = await import("../src/sets.js");
+  const me = { binds: ["", "LSPD", "BCSD", "EMS"].map((folder, i) => ({ id: String(i), folder, hotkey: i % 2 ? "F5" : "" })) }, on = () => working(me).map((b) => b.folder);
+  assert.deepEqual([nextSet(me), clashes(me)], ["LSPD", ["F5"]], "all of them are on"); assert.equal(onlySet(me, "LSPD"), true); assert.deepEqual([on(), clashes(me)], [["LSPD"], []], "binds without a category fall silent too");
+  const seen = []; for (let i = 0; i < 4; i++) { const to = nextSet(me); onlySet(me, to); seen.push(to); } assert.deepEqual(seen, ["BCSD", "EMS", "", "LSPD"]);
+  assert.equal(onlySet(me, "Nope"), false); assert.deepEqual(on(), ["LSPD"]); assert.equal(onlySet(me, ""), true); assert.equal(on().length, 4);
+  assert.equal(nextSet({ binds: [{ folder: "" }] }), null);
+  onlySet(me, "LSPD"); me.binds.push({ id: "n", folder: "FIB", hotkey: "" }); assert.deepEqual(settle(me, ["FIB"]), []); assert.deepEqual(on(), ["LSPD"], "a new one waits while one works alone");
+  assert.deepEqual(turnSet(me, "FIB", true), { gone: [], kept: [] }); assert.deepEqual([on(), isOn(me, "")], [["LSPD", "FIB"], false]);
+  onlySet(me, "LSPD"); wake(me); assert.deepEqual(on(), ["LSPD"]); me.binds = me.binds.filter((b) => b.folder !== "LSPD"); wake(me); assert.equal(on().length, 4, "nobody is left with silent keys");
 });

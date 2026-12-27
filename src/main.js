@@ -23,7 +23,7 @@ import { forSite, toPng } from "./convert.js";
 import { download } from "./protocol.js";
 import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
-import { isOn, neighbours, nextSet, onlySet, placed, readCode, settle, turnSet, working } from "./sets.js";
+import { clashes, isOn, neighbours, nextSet, onlySet, placed, readCode, settle, turnSet, wake, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { unheard, wayToTell } from "./told.js";
@@ -411,8 +411,8 @@ async function start() {
   /** The key in the game: the next set of binds, and its name above the game for a while. */
   function turnProfile() {
     const to = nextSet(mine());
-    if (!to) return tellInGame(T("Для перемикання потрібні хоча б два профілі біндів."));
-    closed.bindOnly(to); tellInGame(T`Профіль: ${to}`); act("bindSet", `«${to}»: лише він, клавішею`);
+    if (to === null) return tellInGame(T("Для перемикання потрібен хоча б один профіль біндів."));
+    closed.bindOnly(to); tellInGame(T`Профіль: ${to || T("Усі")}`); act("bindSet", to ? `«${to}»: лише він, клавішею` : "усі бінди, клавішею");
   }
   let choosing = false;
   function watchKeys() {
@@ -674,12 +674,14 @@ async function start() {
       if (marks.includes("schedulable") && unfit(bind)) return { error: unfit(bind) };
       if (marks.includes("schedulable")) bind.every = minutes(input.every);
       schedule.stop(bind.id); hidePicture(bind.id);
-      const at = me.binds.findIndex((b) => b.id === bind.id);
+      const at = me.binds.findIndex((b) => b.id === bind.id), fresh = Boolean(bind.folder) && !me.binds.some((b) => b.folder === bind.folder);
       if (at < 0) me.binds.push({ ...bind, id: randomUUID(), ...marks.length && { flags: marks } }); else {
         const { from, flags: old = [], link, image } = me.binds[at], flags = [...old.filter((f) => !["showInWheel", "schedulable", "screenshotAfterBind", "recordAfterBind"].includes(f)), ...marks];
         me.binds[at] = { ...bind, from, ...flags.length && { flags }, ...image === bind.image && { link } };
       }
-      store.save(); hotkeys(true); push();
+      if (fresh && !isOn(me, "")) settle(me, [bind.folder]);
+      wake(me); store.save(); hotkeys(true); push();
+      return { fresh: fresh ? [bind.folder] : [], silent: !isOn(me, bind.folder) };
     },
     /** A key chosen right on the card of a bind; "" takes it away. */
     bindKey(id, hotkey) {
@@ -715,12 +717,13 @@ async function start() {
       store.save(); hotkeys(true); push();
       return done;
     },
-    /** Switches to one set: its keys work, those of all others fall silent. */
+    /** Switches to one set: its keys work, all others fall silent; "" is all binds together. */
     bindOnly(folder) {
       const me = mine();
       if (!onlySet(me, String(folder))) return;
       for (const b of me.binds) if (!isOn(me, b.folder)) { schedule.stop(b.id); hidePicture(b.id); }
       store.save(); hotkeys(true); push();
+      return { twice: clashes(me) };
     },
     bindEnter(id) { const b = mine().binds.find((x) => x.id === id); if (!b || b.image) return; b.enter = b.enter === false; if (!b.enter) schedule.stop(id); store.save(); push(); },
     bindMove(id, target) { const me = mine(); me.binds = placed(me.binds, id, target); store.save(); push(); },
@@ -738,7 +741,7 @@ async function start() {
       looked = { ...set, id: `code:${code}` };
       return { ...looked, code: true };
     },
-    deleteBind(id) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); const me = mine(); me.binds = me.binds.filter((b) => b.id !== id); store.save(); hotkeys(true); push(); },
+    deleteBind(id) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); const me = mine(); me.binds = me.binds.filter((b) => b.id !== id); wake(me); store.save(); hotkeys(true); push(); },
     schedule(id) {
       const bind = mine().binds.find((b) => b.id === id);
       if (!bind) return;
@@ -803,7 +806,7 @@ async function start() {
       Object.assign(done, { failed, bare, unasked, left: spokes > WHEEL_MOST ? [...file.left ?? [], T`у колесі лише перші ${WHEEL_MOST} біндів з ${spokes}`] : file.left });
       if (done.error) return failed.length ? { error: T`Не вдалося завантажити зображення: ${failed.join(", ")}.` } : unasked ? { error: T("У файлі лише зображення за посиланнями. Дозвольте їх завантажити.") } : done;
       const before = new Set(me.binds.map((b) => b.folder));
-      me.binds = binds; done.waiting = settle(me, done.folders.filter((f) => !before.has(f))); store.save(); hotkeys(true); push();
+      me.binds = binds; done.fresh = done.folders.filter((f) => f && !before.has(f)); done.waiting = settle(me, done.fresh); store.save(); hotkeys(true); push();
       return done;
     },
     shop: () => site.api(secretNow(), "shop"),
@@ -813,11 +816,12 @@ async function start() {
       if (String(looked?.id) !== String(id)) return { error: T("Відкрийте профіль ще раз.") };
       const secret = secretNow(), { binds: list, bare } = vetted(looked.binds, keys === true);
       const me = mine(), { binds, ...done } = install(me.binds, { ...looked, binds: list }, { taken: takenKeys(undefined, null), chatKey: settings.chatKey });
-      me.binds = binds; done.waiting = settle(me, [done.folder]); store.save(); hotkeys(true); push();
+      done.fresh = me.binds.some((b) => b.folder === done.folder) ? [] : [done.folder];
+      me.binds = binds; done.waiting = settle(me, isOn(me, "") ? [done.folder] : done.fresh); wake(me); store.save(); hotkeys(true); push();
       if (typeof looked.id === "number") site.api(secret, `shop/${Number(id)}/take`, "POST");
       return { ...done, bare };
     },
-    shopUninstall(id) { const me = mine(); me.binds = me.binds.filter((b) => b.from !== id); store.save(); hotkeys(true); push(); },
+    shopUninstall(id) { const me = mine(); me.binds = me.binds.filter((b) => b.from !== id); wake(me); store.save(); hotkeys(true); push(); },
     shopShare: ({ id, faction, title, about, folders }) => site.api(secretNow(), "shop", "POST", { id: id || undefined, faction, title, about, binds: packed(mine().binds, folders) }),
     shopDelete: (id) => site.api(secretNow(), `shop/${Number(id)}`, "DELETE"),
     idea: (text, shot) => withShot("idea", text, shot),

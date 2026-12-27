@@ -37,7 +37,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
   const [a, b] = args, bind = quoted(binds.find((x) => x.id === (a?.id ?? a))?.title);
   switch (name) {
     case "saveBind": return [binds.some((x) => x.id === a?.id) ? "bindEdit" : "bindNew", `${quoted(a?.title)}${a?.hotkey ? `, клавіша ${a.hotkey}` : ""}${a?.folder ? `, категорія «${a.folder}»` : ""}`];
-    case "bindOnly": return ["bindSet", `${quoted(a)}: лише він`];
+    case "bindOnly": return ["bindSet", a ? `${quoted(a)}: лише він` : "усі бінди"];
     case "bindSet": return ["bindSet", `${quoted(a)}: ${b ? "увімкнено" : "вимкнено"}`];
     case "bindEnter": return ["bindEdit", bind];
     case "bindKey": return ["bindEdit", `${bind}, ${b ? `клавіша ${b}` : "без клавіші"}`];
