@@ -44,6 +44,7 @@ const ICONS = {
   cross: "M7 7l10 10M17 7L7 17",
   clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.500V12l3 2",
   trash: "M5 7.5h14M9.5 7.5V5h5v2.5M7 7.5l.8 11.5h8.4L17 7.5M10.5 11v4.5M13.5 11v4.5",
+  folder: "M3.5 7.5v10a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z",
   cart: "M3.5 5H6l2 10h9.5l2-7.5H6.6M9.5 19.5h.01M16 19.5h.01",
 };
 function icon(name) {
@@ -123,14 +124,14 @@ function open(page) {
   if (page === "profile" && state.user.admin && at.desk !== "me") openDesk();
   if (Object.hasOwn(BOOKS, page)) { turn(page); freshen().then((now) => now && render(true)); }
   if (page === book) document.querySelectorAll(".note.law").forEach((n) => n.remove());
-  Object.assign(at, { page, edit: null, shop: null, timer: null }); if (page === "news") call("readNews"); render(true);
+  Object.assign(at, { page, edit: null, shop: null, shelf: false, timer: null }); if (page === "news") call("readNews"); render(true);
 }
 
 // ---- Back and forward
 const trail = []; let step = -1;
 /** Where the person is now. An unfinished form goes along, so coming back to it loses nothing. */
-const spot = () => ({ page: at.page, folder: at.page === "binder" ? at.folder : "", tab: at.page === "settings" ? at.tab : "", desk: at.page === "profile" ? at.desk : "", talk: at.page === "profile" ? at.talk : 0, law: Object.hasOwn(BOOKS, at.page) ? at.law : null, edit: at.edit, shop: at.shop, timer: at.timer });
-const spotKey = (p) => JSON.stringify([p.page, p.folder, p.tab, p.desk, p.talk, p.law, p.edit && [p.edit.id], Boolean(p.shop), p.timer && [p.timer.id]]);
+const spot = () => ({ page: at.page, folder: at.page === "binder" ? at.folder : "", tab: at.page === "settings" ? at.tab : "", desk: at.page === "profile" ? at.desk : "", talk: at.page === "profile" ? at.talk : 0, law: Object.hasOwn(BOOKS, at.page) ? at.law : null, edit: at.edit, shop: at.shop, shelf: Boolean(at.shelf), timer: at.timer });
+const spotKey = (p) => JSON.stringify([p.page, p.folder, p.tab, p.desk, p.talk, p.law, p.edit && [p.edit.id], Boolean(p.shop), p.shelf, p.timer && [p.timer.id]]);
 function mark() {
   const here = spot();
   if (step >= 0 && spotKey(trail[step]) === spotKey(here)) trail[step] = here;
@@ -370,6 +371,7 @@ function binderPage() {
   }
   sift();
   return h(`section.page.compact${state.settings.on ? "" : ".off"}`, h("div.head", h("h1", T("Біндер")), h("div.rowed.push", h("button.shop", { onclick: openShop, title: T("Готові профілі від інших гравців") }, icon("cart"), T("Магазин")),
+      h("button.shop", { onclick: () => { at.shelf = true; render(true); }, title: T("Папка з профілями, які ви завантажили") }, icon("folder"), T("Завантажені"), state.shelf.length > 0 && h("span.n", String(state.shelf.length))),
       h("button.shop", { onclick: () => { at.take = !at.take; render(true); document.querySelector(".take input")?.focus(); }, "aria-expanded": String(Boolean(at.take)), title: T("Додати набір за кодом від друга") }, icon("code"), T("За кодом")),
       h("button.shop", { onclick: loadFile, title: T("Додати бінди з файлу .protocol, .bb або .json") }, icon("down"), T("З файлу")),
       h("button.shop", { onclick: saveFile, disabled: !state.binds.length, title: at.folder ? T`Зберегти категорію «${at.folder}» у файл .protocol` : T("Зберегти всі бінди у файл .protocol") }, icon("up"), T("У файл")),
@@ -517,6 +519,27 @@ async function addOffer(o) {
 /** Sets that came with keys already at work do not start by themselves. */
 const waitingWords = (r) => r.waiting?.length ? T`Поки вимкнено, бо їхні клавіші вже діють в інших біндах: ${r.waiting.join(", ")}. Увімкнути можна у вкладці набору.` : "";
 const bareWords = (r) => `${r.lost ? T` Без клавіші: ${r.lost}, бо її вже зайнято.` : ""}${r.bare ? T` Без клавіші: ${r.bare}, бо вона потрібна в грі.` : ""}`;
+
+// ---- The folder of downloaded profiles
+const CAME = { shop: T("З магазину"), code: T("За кодом"), file: T("З файлу"), own: T("Ваш профіль") };
+function shelfPage() {
+  const back = () => { at.shelf = false; render(true); }, names = [...new Set(state.binds.map((b) => b.folder))].filter(Boolean);
+  const kept = new Set(state.shelf.filter((s) => s.inside).flatMap((s) => s.folders)), loose = names.filter((f) => !kept.has(f));
+  // At work are exactly the categories of this profile and nothing else.
+  const works = (s) => s.inside > 0 && !s.folders.includes("") && state.off.includes("") && names.every((f) => state.off.includes(f) !== s.folders.includes(f));
+  const card = (s) => {
+    const on = works(s), all = s.folders.includes("");
+    const go = async () => { const r = await ask("shelfOn", s.id); if (!r || r.error) return; at.fresh = at.fresh.filter((f) => !s.folders.includes(f)); say(`${all ? T`Профіль «${s.title}» у біндері. Його бінди без категорії, тому працюють разом з усіма.` : T`У грі працює лише «${s.title}».`}${bareWords(r)}`); };
+    return h(`li.bind.kept${on ? ".live" : ""}`, h("div.kept-top", icon("folder"), h("div", h("h2", s.title || T("Без назви")), h("p.hint", `${CAME[s.from] ?? ""}, ${day.format(s.at)}`))),
+      h("p", `${plural(s.count, T("бінд"), T("бінди"), T("біндів"))}: ${s.names.join(", ")}${s.count > s.names.length ? "…" : ""}`),
+      h("div.foot", h("div.rowed", on ? h("span.works", T("Працює в грі")) : h("button.btn", { onclick: go }, T("Увімкнути")), s.inside > 0 && h("button.btn.second", { title: T("Бінди зникнуть з «Біндера», а профіль лишиться в цій папці разом з вашими змінами"), onclick: async () => { if (await ask("shelfOff", s.id)) say(T`Бінди профілю «${s.title}» прибрано з біндера. Профіль лишився в папці.`); } }, T("Прибрати з біндера"))),
+        sure(T("Видалити"), T("Точно видалити?"), async () => { await ask("shelfDrop", s.id); say(s.inside ? T("Профіль видалено з папки. Його бінди лишилися в біндері.") : T("Профіль видалено з папки.")); }, "link")));
+  };
+  return h("section.page.compact", h("div.head", h("div.rowed", h("button.tool", { onclick: back, title: T("Назад"), "aria-label": T("Назад") }, icon("back")), h("h1", T("Завантажені профілі")))),
+    h("p.hint", T("Сюди самі потрапляють профілі з магазину, файлів і за кодом. Їх можна прибрати з біндера й повернути, коли треба.")),
+    loose.length > 0 && h("div.rowed.loose", h("span.hint", T("Покласти в папку:")), loose.map((f) => h("button.btn.second", { onclick: async () => { await ask("shelfKeep", f); say(T`Профіль «${f}» тепер у папці.`); } }, icon("plus"), f))),
+    state.shelf.length ? h("ul.binds.scroll", state.shelf.map(card)) : h("div.empty", icon("folder"), h("p", T("Папка порожня. Встановіть профіль з магазину або відкрийте файл, і він з'явиться тут."))));
+}
 
 // ---- The shop: ready sets of binds from other people, by faction
 const FACTIONS = ["EMS", "FIB", "USSS", "GOV", "BCSD", "NG", "LSPD", "Інше"];
@@ -1393,7 +1416,7 @@ function homePage() {
 }
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));
-const binder = () => at.offer ? offerPage() : at.shop ? shopPage() : at.edit ? editPage() : binderPage();
+const binder = () => at.offer ? offerPage() : at.shop ? shopPage() : at.edit ? editPage() : at.shelf ? shelfPage() : binderPage();
 const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage, talk: talkPage };
 /** The page itself, "В розробці..." where the administrator closed it, or for the administrator the page with a word about that. */
 function pageNow() {
@@ -1409,7 +1432,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");

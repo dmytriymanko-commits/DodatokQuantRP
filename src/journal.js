@@ -8,7 +8,7 @@ export const ACTS = {
   page: "Відкрив розділ", folder: "Відкрив категорію біндів", law: "Читає", search: "Шукає", lawsOpen: "Відкрив закони в грі", lawsClose: "Закрив закони в грі",
   power: "Увімкнув або вимкнув біндер", pin: "Змінив розташування поверх вікон", language: "Змінив мову", stream: "Змінив видимість на демонстрації", setting: "Змінив налаштування", plain: "Скинув інтерфейс", keep: "Зберіг інтерфейс", use: "Увімкнув свій інтерфейс", drop: "Видалив свій інтерфейс",
   fire: "Надіслав бінд", picture: "Показав зображення", stop: "Зупинив бінд", schedule: "Увімкнув або зупинив розклад", bindNew: "Створив бінд", bindEdit: "Змінив бінд", bindDrop: "Видалив бінд", fileSave: "Зберіг бінди у файл", fileLoad: "Завантажив бінди з файлу",
-  shop: "Відкрив магазин", shopLook: "Переглянув профіль у магазині", shopTake: "Встановив профіль із магазину", shopOff: "Прибрав профіль магазину зі своїх біндів", shopShare: "Виклав профіль у магазин", shopDrop: "Видалив профіль із магазину",
+  shelf: "Папка завантажених", shop: "Відкрив магазин", shopLook: "Переглянув профіль у магазині", shopTake: "Встановив профіль із магазину", shopOff: "Прибрав профіль магазину зі своїх біндів", shopShare: "Виклав профіль у магазин", shopDrop: "Видалив профіль із магазину",
   profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
   keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
   explain: "Запитав «Адвоката Бігля»", bindSet: "Увімкнув або вимкнув набір", bindMove: "Змінив порядок біндів", setGive: "Створив код набору", setTake: "Відкрив набір за кодом",
@@ -53,6 +53,8 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "explain": return ["explain", ""];
     case "adminCode": return ["adminCode", ""];
     case "bindsAdd": return (r) => ["fileLoad", `додано ${r?.added ?? 0}`];
+    case "shelfOn": case "shelfOff": case "shelfDrop": return ["shelf", { shelfOn: "увімкнув", shelfOff: "прибрав із біндера", shelfDrop: "видалив" }[name]];
+    case "shelfKeep": return ["shelf", `поклав ${quoted(a)}`];
     case "shop": return ["shop", ""];
     case "shopSet": return (r) => ["shopLook", quoted(r?.title)];
     case "shopInstall": return (r) => ["shopTake", `${quoted(r?.folder) || `№${a}`}, додано ${r?.added ?? 0}`];

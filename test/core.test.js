@@ -1,3 +1,4 @@
+import * as Shelf from "../src/shelf.js";
 import { onePress } from "../src/over.js";
 import { LIMITS, settingsFrom } from "../src/config.js";
 import test from "node:test";
@@ -361,4 +362,15 @@ test("the size of the cards and the transparency are saved with an interface, an
 test("a key that is held shows a picture once, and the next press hides it", () => {
   const press = onePress(); assert.ok(press("a", 1000)); for (let t = 1500; t < 4000; t += 33) assert.ok(!press("a", t));
   assert.ok(press("b", 1600), "another picture has its own count"); assert.ok(press("a", 5000));
+});
+
+test("a downloaded profile stays in its folder: out of the binder with the person's changes, and back again", () => {
+  const b = (id, folder, hotkey = "", more) => ({ id, title: id, folder, hotkey, text: id, ...more }), me = { binds: [b("a", "LSPD", "F5", { from: 7 }), b("b", "LSPD", "F6", { from: 7 }), b("c", "EMS", "F5"), b("d", "")] };
+  Shelf.adopt(me, 1); Shelf.adopt(me, 2); assert.deepEqual(Shelf.shelfList(me).map((s) => [s.id, s.title, s.from, s.count, s.inside]), [["shop:7", "LSPD", "shop", 2, 2]], "what came before the folder is found once");
+  me.binds[0].text = "змінено"; assert.deepEqual(Shelf.takeOut(me, "shop:7"), ["a", "b"]); assert.deepEqual(me.binds.map((x) => x.id), ["c", "d"]); assert.equal(Shelf.shelfList(me)[0].inside, 0);
+  const r = Shelf.bringBack(me, "shop:7", () => ({ F6: "планшет" })); assert.deepEqual([r.added, r.lost, r.folders], [2, 1, ["LSPD"]]);
+  assert.equal(me.binds.find((x) => x.id === "a").text, "змінено"); assert.equal(me.binds.find((x) => x.id === "b").hotkey, "", "a key somebody else holds stays with them"); assert.equal(Shelf.bringBack(me, "shop:7", () => ({})).added, 0, "nothing twice");
+  Shelf.workWith(me, r.folders); assert.deepEqual(me.off, ["", "EMS"]);
+  Shelf.shelve(me, { id: "file:x", title: "x", from: "file", binds: [b("e", "X")], at: 3, more: true }); Shelf.shelve(me, { id: "file:x", title: "x", from: "file", binds: [b("f", "X")], at: 4, more: true }); assert.equal(Shelf.shelfList(me)[0].count, 2, "what the same file brings later joins it");
+  Shelf.discard(me, "shop:7"); assert.equal(Shelf.shelfList(me).length, 1); assert.ok(me.binds.some((x) => x.id === "a"), "the binder keeps its binds");
 });
