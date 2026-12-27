@@ -12,7 +12,7 @@ export const ACTS = {
   profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
   keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
   explain: "Запитав «Адвоката Бігля»", bindSet: "Увімкнув або вимкнув набір", bindMove: "Змінив порядок біндів", setGive: "Створив код набору", setTake: "Відкрив набір за кодом",
-  adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", pause: "Технічна перерва", testers: "Тестувальники", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", discord: "Відкрив людину в Discord",
+  adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", pause: "Технічна перерва", testers: "Тестувальники", notice: "Прочитав оголошення", timer: "Таймер", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", setJudge: "Розглянув профіль для магазину", discord: "Відкрив людину в Discord",
 };
 export const SYSTEM = {
   start: "Програму запущено", stop: "Програму закрито", broken: "Попередній запуск обірвався", updated: "Програму оновлено", update: "Оновлення", error: "Помилка", refused: "Дію не виконано", window: "Збій вікна",
@@ -91,6 +91,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "testerDrop": return ["testers", `прибрав ${a}`];
     case "noticeDrop": return ["noticeDrop", ""];
     case "readNotice": return ["notice", ""];
+    case "setJudge": return ["setJudge", `№${a}, ${b?.ok ? "схвалено" : "відхилено"}`];
     case "ideaDone": return ["ideaDone", b ? "розглянуто" : "знову нова"];
     case "ideaDrop": return ["ideaDrop", ""];
     case "timerSave": return ["timer", a?.id ? "змінив" : "створив"];

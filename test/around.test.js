@@ -63,7 +63,7 @@ test("a closed program says why, and only the administrator is one", async () =>
   const who = (code, body) => createSite({ url: "https://s.test", version: "1.3.0", using: () => true, fetch: async (_, o) => { assert.deepEqual([o.headers["x-dodatok"], o.headers["x-dodatok-use"]], ["1.3.0", "1"]); return json(code, body); } }).who("x");
   assert.deepEqual(await who(401, { error: "blocked", reason: "Спам" }), { blocked: "Спам" }); assert.equal(await who(401, { error: "not connected" }), null);
   const u = { id: "1", name: "Б", username: "b", avatar: "" };
-  assert.deepEqual(await who(200, { ...u, admin: true, ideas: 3 }), { ...u, admin: true, ideas: 3 }); assert.deepEqual(await who(200, { ...u, admin: "yes", ideas: 3 }), u);
+  assert.deepEqual(await who(200, { ...u, admin: true, ideas: 3 }), { ...u, admin: true, ideas: 3, sets: 0 }); assert.deepEqual((await who(200, { ...u, judged: [{ title: "Патруль", reason: "Ні", at: 5, more: 1 }] })).judged, [{ title: "Патруль", reason: "Ні", at: 5 }]); assert.deepEqual(await who(200, { ...u, admin: "yes", ideas: 3 }), u);
 });
 test("gives up when cancelled or too late", async () => {
   const site = createSite({ url: "https://s.test", fetch: async () => json(401, {}) }), stop = new AbortController();
@@ -354,4 +354,9 @@ test("pulling the corner of the hint changes its size within limits", async () =
   const { pulled } = await import("../ui/pulled.js"), { DEFAULTS, LIMITS } = await import("../src/config.js");
   assert.equal(pulled(1, 100, 50, 200, 100), 1.5); assert.equal(pulled(1, 0, 0, 200, 100), 1); assert.equal(pulled(1.5, -50, -25, 100, 50), .75);
   assert.deepEqual([pulled(1, 900, 900, 200, 100), pulled(1, -900, -900, 200, 100)], LIMITS.hintsScale.toReversed()); assert.equal(DEFAULTS.hintsFrame, false);
+});
+
+test("a decision about a set for the shop is told once", async () => {
+  const { freshVerdicts } = await import("../src/told.js"), judged = [{ title: "Б", at: 9 }, { title: "А", at: 5 }];
+  assert.deepEqual(freshVerdicts(judged).map((s) => s.title), ["А", "Б"]); assert.deepEqual(freshVerdicts(judged, 5).map((s) => s.title), ["Б"]); assert.deepEqual(freshVerdicts(judged, 9), []); assert.deepEqual(freshVerdicts(undefined, 1), []);
 });
