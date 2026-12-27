@@ -31,7 +31,7 @@
     "appId": "ua.lilbeagle.dodatok",
     "productName": "Dodatok",
     "releaseInfo": {
-      "releaseName": "v2.3"
+      "releaseName": "v1.0"
     },
     "files": [
       "src/**",
