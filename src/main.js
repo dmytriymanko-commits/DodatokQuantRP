@@ -215,16 +215,21 @@ async function start() {
   }
   const fade = () => { for (const w of windows()) w.setOpacity(settings.opacity); };
 
-  // ---- The laws alone, in a window above the game
-  function openLaws() {
-    const appear = () => { lawsWin.show(); lawsWin.setAlwaysOnTop(true, "screen-saver"); lawsWin.moveTop(); lawsWin.focus(); act("lawsOpen"); };
-    if (lawsWin && !lawsWin.isDestroyed()) return appear();
+  // ---- The laws and the lawyer, in one window above the game. Each has a key; an article under an answer opens beside it.
+  let lawyer = false;
+  function openLaws(asks) {
+    const me = mine(), was = me.view?.laws ?? {}, book = [was.page, was.book].find((b) => Object.hasOwn(books, b ?? "")) ?? "laws", page = asks ? "explain" : book;
+    lawyer = asks;
+    const appear = () => { lawsWin.show(); lawsWin.setAlwaysOnTop(true, "screen-saver"); lawsWin.moveTop(); lawsWin.focus(); act(lawyer ? "explainOpen" : "lawsOpen"); };
+    if (lawsWin && !lawsWin.isDestroyed()) { lawsWin.webContents.send("note", { open: true, go: page }); return appear(); }
+    me.view = { ...me.view, laws: { ...was, page, book } };
     lawsWin = makeWindow(LAWS_SIZE, "lawsPlace", T("Законодавча база"), "laws");
     lawsWin.once("ready-to-show", appear);
     lawsWin.on("close", (event) => { if (!quitting && user) { event.preventDefault(); hideLaws(); } });
   }
-  function hideLaws() { if (!lawsWin || lawsWin.isDestroyed()) return; const back = lawsWin.isFocused(); lawsWin.hide(); act("lawsClose"); if (back) keyboard.focusGame(); }
-  const toggleLaws = () => lawsWin && !lawsWin.isDestroyed() && lawsWin.isVisible() ? hideLaws() : openLaws();
+  function hideLaws() { if (!lawsWin || lawsWin.isDestroyed()) return; const back = lawsWin.isFocused(); lawsWin.hide(); act(lawyer ? "explainClose" : "lawsClose"); if (back) keyboard.focusGame(); }
+  /** The key of what is shown closes the window, the other key turns to its own page. */
+  const toggleLaws = (asks) => lawsWin && !lawsWin.isDestroyed() && lawsWin.isVisible() && lawyer === asks ? hideLaws() : openLaws(asks);
 
   // ---- A bind with "{?A|B}" asks first, in a small window above the game
   let askings = 0;
@@ -392,7 +397,10 @@ async function start() {
     const wanted = {};
     if (settings.showKey) wanted[settings.showKey] = toggle;
     const works = user && !frozen();
-    if (works && settings.lawsKey && (inGame || windows().some((w) => w.isFocused()))) wanted[settings.lawsKey] = toggleLaws;
+    if (works && (inGame || windows().some((w) => w.isFocused()))) {
+      if (settings.lawsKey) wanted[settings.lawsKey] = () => toggleLaws(false);
+      if (settings.explainKey && (user.admin || !(user.closed ?? []).includes("explain"))) wanted[settings.explainKey] = () => toggleLaws(true);
+    }
     if (works && settings.powerKey && (inGame || win?.isFocused())) wanted[settings.powerKey] = () => power();
     if (works && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; makeWheel(); }
     if (works && settings.on && settings.setKey && inGame && !shutBinder()) wanted[settings.setKey] = turnProfile;
@@ -451,7 +459,7 @@ async function start() {
   }
   /** `folder`: the set a bind is in; without it every bind that works now holds its key. `null`: no bind counts, only the program and the timers. */
   function takenKeys(except, folder) {
-    const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
+    const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.explainKey]: T("відкрити «Адвоката Бігля» в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
     for (const b of folder === undefined ? working(mine()) : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
     for (const t of mine().timers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`таймер «${t.title}»`;
     delete taken[""]; delete taken[except];
@@ -993,7 +1001,7 @@ async function start() {
       else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
-      else if (["showKey", "powerKey", "lawsKey", "wheelKey", "setKey", "shotKey", "recordKey"].includes(key)) {
+      else if (["showKey", "powerKey", "lawsKey", "explainKey", "wheelKey", "setKey", "shotKey", "recordKey"].includes(key)) {
         if (!value && key === "showKey") return;
         const by = value && takenKeys(settings[key])[value];
         if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` };
@@ -1163,7 +1171,7 @@ async function start() {
     update: () => updates.install(),
     checkUpdate: () => updates.check(),
     /** Where the person is: the section, the category, the open law, a half-written bind. The next start begins there. */
-    view(which, what) { if (!["main", "laws"].includes(which) || JSON.stringify(what ?? null).length > 20_000) return; const me = mine(); for (const [code, detail] of movesOf(me.view?.[which], what, titleOf)) act(code, detail); me.view = { ...me.view, [which]: what }; store.save(); },
+    view(which, what) { if (!["main", "laws"].includes(which) || JSON.stringify(what ?? null).length > 20_000) return; const me = mine(); for (const [code, detail] of movesOf(me.view?.[which], what, titleOf)) act(code, detail); if (which === "laws") lawyer = what?.page === "explain"; me.view = { ...me.view, [which]: what }; store.save(); },
     log: (kind, q, before) => site.api(secretNow(), `admin/log?${new URLSearchParams({ kind: String(kind), q: String(q), before: String(before ?? "") })}`),
   };
   ipcMain.handle("call", async (event, name, ...args) => {
