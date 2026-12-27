@@ -327,3 +327,8 @@ test("everybody begins with the same short pauses once, and what they choose aft
   takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, lineDelay: 0 } }); assert.equal(here.lineDelay, 200);
   takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, paced: true, lineDelay: 10_000 } }); assert.equal(here.lineDelay, 10_000);
 });
+
+test("no button of the top bar is eaten by the bar one drags the window with", async () => {
+  const css = readFileSync(new URL("../ui/style.css", import.meta.url), "utf8");
+  assert.match(css, /^\.bar \{[^}]*-webkit-app-region: drag/m); assert.match(css, /^\.bar button \{ -webkit-app-region: no-drag; \}/m);
+});
