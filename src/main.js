@@ -26,7 +26,7 @@ import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.
 import { clashes, isOn, neighbours, nextSet, onlySet, placed, readCode, settle, turnSet, wake, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
-import { unheard, wayToTell } from "./told.js";
+import { freshVerdicts, unheard, wayToTell } from "./told.js";
 import { keepUnseen } from "./unseen.js";
 import { onePress, overAll } from "./over.js";
 import * as Shelf from "./shelf.js";
@@ -583,14 +583,23 @@ async function start() {
   /** The key opens only for the Windows account that locked it, so a copied file connects nobody. */
   function secretNow() { try { return safeStorage.decryptString(Buffer.from(store.data.session.secret, "base64")); } catch { return ""; } }
   function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; hintsWin?.destroy(); hintsWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
+  /** Says it where the person will really see it: in the window, above the game, or through Windows. */
+  function sayWhereSeen(text, go, clicked) {
+    const way = wayToTell({ focused: win.isFocused(), inGame });
+    if (way === "window") note(text, "info", go);
+    else if (way === "game") tellInGame(text);
+    else if (Notification.isSupported()) { const a = new Notification({ title: "Dodatok", body: text, icon: join(ROOT, "build/icon.png") }); a.on("click", () => { show(); clicked?.(); }); a.show(); }
+  }
   /** An announcement of the administrator: it stands on the tablet until it is read, and Windows shows it once when the tablet is hidden. */
   function tell(before) {
     if (!frozen() && unheard(user.talk, mine().talkTold)) {
       mine().talkTold = user.talk.last; store.save();
-      const text = T("Розробник відповів на вашу ідею."), way = wayToTell({ focused: win.isFocused(), inGame });
-      if (way === "window") note(text, "info", "talk");
-      else if (way === "game") tellInGame(text);
-      else if (Notification.isSupported()) { const a = new Notification({ title: "Dodatok", body: text, icon: join(ROOT, "build/icon.png") }); a.on("click", () => { show(); if (user?.talk) win.webContents.send("note", { open: true, go: "talk" }); }); a.show(); }
+      sayWhereSeen(T("Розробник відповів на вашу ідею."), "talk", () => { if (user?.talk) win.webContents.send("note", { open: true, go: "talk" }); });
+    }
+    const judged = frozen() ? [] : freshVerdicts(user.judged, mine().judgedTold);
+    if (judged.length) {
+      mine().judgedTold = judged.at(-1).at; store.save();
+      sayWhereSeen(judged.map((s) => s.reason ? T`Профіль «${s.title}» не схвалено для магазину. Причина: ${s.reason}` : T`Профіль «${s.title}» схвалено. Він уже в магазині.`).join("\n"));
     }
     const { notice } = user;
     if (!notice || notice.id === before.notice?.id || notice.id === mine().noticeRead || win.isVisible() || !Notification.isSupported()) return;
@@ -917,6 +926,12 @@ async function start() {
       try { await shell.openExternal(`discord://-/users/${id}`); } catch { await shell.openExternal(`https://discord.com/users/${id}`); }
     },
     unblock: (id) => site.api(secretNow(), `admin/block/${encodeURIComponent(id)}`, "DELETE"),
+    async setsQueue() {
+      const got = await site.api(secretNow(), "admin/shop");
+      if (user?.admin && Number.isInteger(got.total) && got.total !== user.sets) { user = store.data.session.user = { ...user, sets: got.total }; store.save(); push(); }
+      return got;
+    },
+    setJudge: (id, { ok, reason, at }) => site.api(secretNow(), `admin/shop/${Number(id)}`, "POST", { ok: ok === true, reason: String(reason ?? ""), at: Number(at) }),
     ideaDone: (id, done) => site.api(secretNow(), `admin/idea/${Number(id)}`, "POST", { done: done === true }),
     ideaDrop: (id) => site.api(secretNow(), `admin/idea/${Number(id)}`, "DELETE"),
     saveProfile(p) {
