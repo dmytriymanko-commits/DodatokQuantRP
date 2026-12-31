@@ -7,6 +7,8 @@ export const EN = {
   "Видалити профіль «{}» повністю? {} {}": "Delete the profile “{}” completely? {} {}",
   "зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».": "will leave the binder; the downloaded profile stays in the “Downloaded” folder.",
   "зникне назавжди.": "will be gone for good.",
+  "Довгий текст тригера більше не ховає кнопки": "A long trigger text no longer hides the buttons",
+  "Довгий текст тригера тепер переноситься на кілька рядків, тож «Змінити», хрестик і вибір клавіші завжди видно.": "The long text of a trigger now wraps onto several lines, so “Change”, the cross and the choice of a key are always in sight.",
   "Гаряча клавіша для кожного тригера": "A hotkey for every trigger",
   "Біля тригера натисніть «Обрати клавішу». У грі ця клавіша сама відкриє чат і надішле текст, слово писати не потрібно. Текст тригера тепер завжди вставляється цілим, а не друкується по літері.": "Press “Choose a key” beside a trigger. In the game that key opens the chat and sends the text by itself, no word needed. The text of a trigger is now always put in whole, not typed letter by letter.",
   "Чат гри відкривається клавішею F6": "The game chat opens with F6",
