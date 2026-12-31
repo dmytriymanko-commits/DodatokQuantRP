@@ -1100,7 +1100,7 @@ function noticesTab() {
   const { notices = [] } = desk.data, text = h("textarea", { rows: "3", maxlength: "500", required: true, placeholder: T("Що мають знати всі?") }); text.value = at.notice ?? ""; text.addEventListener("input", () => { at.notice = text.value; });
   return h("div.scroll.desk", h("form.form", { onsubmit: async (e) => { e.preventDefault(); if (await ask("noticeSend", text.value)) { at.notice = ""; say(T("Оголошення надіслано.")); await openDesk(); render(true); } } }, h("label", T("Нове оголошення"), text),
     h("div.rowed", h("button.btn", T("Надіслати всім")), h("span.hint", T("Стоятиме вгорі Dodatok, доки людина не натисне «Прочитано», а потім ще 3 доби на головній. Показується лише найновіше, до 14 днів.")))),
-    notices.length ? h("ul.lines-list", notices.map((n) => h("li", h("p.lines.wide-hint", n.text), h("span.hint", when.format(n.at)), sure(T("Видалити"), T("Прибрати для всіх?"), () => change(T("Оголошення прибрано."), "noticeDrop", n.id), "btn.danger")))) : h("p.hint", T("Оголошень ще не було.")));
+    notices.length ? h("ul.lines-list", notices.map((n) => h("li", h("p.lines.wide-hint", worded(n.text)), h("span.hint", when.format(n.at)), sure(T("Видалити"), T("Прибрати для всіх?"), () => change(T("Оголошення прибрано."), "noticeDrop", n.id), "btn.danger")))) : h("p.hint", T("Оголошень ще не було.")));
 }
 
 /** The technical break, and who tests the program through it. */
@@ -1663,7 +1663,7 @@ function homePage() {
   all.push(tile("help", T("Питання й відповіді"), "help", () => open("help"), h("ul", first.map(([q]) => line(q, () => { at.ask = ""; at.asked = [q]; open("help"); })), line(T("Усі питання"), () => { at.ask = ""; open("help"); }))));
   // Until a person moves a tile or a section of the menu, they stand as the owner has them.
   const tiles = h("div.home.scroll",
-    told && h("section.tile.wide.noticed", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", told.text),
+    told && h("section.tile.wide.noticed", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", worded(told.text)),
       state.user.admin && sure(T("Видалити"), T("Прибрати для всіх?"), async () => { if (await ask("noticeDrop", told.id)) say(T("Оголошення прибрано.")); }, "btn.danger")),
     inOrder(all, tilesOf(state.settings)).map(([, x]) => x));
   sortableTiles(tiles, (order) => {
