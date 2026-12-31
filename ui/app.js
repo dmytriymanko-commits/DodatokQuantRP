@@ -1481,12 +1481,12 @@ function triggersPage() {
       h("button.btn.danger", { onclick: async () => { at.dropGroup = ""; if (await ask("triggersDrop", g)) say(T`Групу «${g}» видалено.`); await gone(); } }, T("Видалити")), h("button.btn.second", { onclick: leave }, T("Скасувати")));
   };
   return h("section.page.trigger-page", h("div.head", h("h1", T("Тригери"))),
-    h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл: замість нього з'явиться ваш текст. Працює в чаті та будь-якому іншому полі гри.")),
+    h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл, або просто натисніть клавішу тригера. Текст одразу піде в чат цілим.")),
     !state.settings.on && h("p.hint.warn", T("Біндер вимкнено, тож тригери зараз не працюють.")),
-    form, h("div.rowed.marks", h("span.hint", T("Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v)))),
+    d.id && h("p.changing", T`Змінюєте тригер ${all.find((t) => t.id === d.id)?.word ?? d.word}. Виправте слово, текст чи групу й натисніть «Зберегти».`), form, h("div.rowed.marks", h("span.hint", T("Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v)))),
     groups.length > 0 && h("div.tabs", tab("", T("Усі")), groups.map(groupTab)), groups.includes(at.dropGroup) && dropping(at.dropGroup),
-    shown.length ? h("ul.triggers.scroll", sorted.map((t) => h(`li${t.id === d.id ? ".now" : ""}`, h("kbd.key", t.word), texted(t), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
-      h("div.acts", h("button.tool", { onclick: () => { at.trigger = { ...t }; render(true); document.querySelector(".trigger-form .word")?.focus(); }, title: T("Змінити"), "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit")), crossOff(t))))) : h("div.empty", h("p", T("Немає тригерів"))));
+    shown.length ? h("ul.triggers.scroll", sorted.map((t) => h(`li${t.id === d.id ? ".now" : ""}`, h("kbd.key", t.word), texted(t), capture(t.hotkey, t.id, (k) => ask("triggerKey", t.id, k), { face: { name: T`Клавіша тригера ${t.word}`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h("kbd.key", k)) : [h("span.key.none", T("Обрати клавішу"))] } }), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
+      h("div.acts", h("button.change", { type: "button", onclick: () => { at.trigger = { ...t }; render(true); document.querySelector(".trigger-form .word")?.focus(); }, "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit"), T("Змінити")), crossOff(t))))) : h("div.empty", h("p", T("Немає тригерів"))));
 }
 
 // ---- Notes. The first line is the title; everything is saved as it is written.

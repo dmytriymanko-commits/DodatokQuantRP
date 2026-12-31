@@ -443,3 +443,4 @@ dialog.rate { width: min(30rem, calc(100% - 48px)); max-height: calc(100% - 48px
 .home .noticed .btn { margin-top: 12px; }
 .trigger-page .closable > button:first-child { padding-right: 2.1rem; } .trigger-page .closable .shut { right: 7px; } .trigger-page > .alert { margin: 8px 0; } .triggers .drop svg.i { width: 15px; height: 15px; }
 button.tool.drop[data-sure] { color: var(--wall); }
+.triggers .change { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 0; border-radius: calc(99px * var(--pill)); background: var(--lift); color: var(--ink); font-size: .86rem; cursor: pointer; } .triggers .change svg.i { width: 15px; height: 15px; } .triggers .acts:has([data-sure]) .change { display: none; } .changing { margin: 12px 0 -6px; color: var(--pen); font-weight: 600; }

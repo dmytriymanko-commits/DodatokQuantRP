@@ -42,7 +42,7 @@ import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
-import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, sendAtOnce } from "./triggers.js";
+import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, asBind, sendAtOnce } from "./triggers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
@@ -466,6 +466,7 @@ async function start() {
     if (works && settings.on && settings.setKey && inGame && !shutBinder()) { wanted[settings.setKey] = turnProfile; quiet.add(settings.setKey); }
     if (works && settings.on && inGame) for (const b of atWork().sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey && !wanted[b.hotkey]) { wanted[b.hotkey] = () => fire(b.id); quiet.add(b.hotkey); }
     if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => timers.toggle(t.id); quiet.add(t.hotkey); }
+    if (works && settings.on && inGame && !shutTriggers()) for (const t of mine().triggers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => fireTrigger(t.id); quiet.add(t.hotkey); }
     // While a new key is being chosen, the old ones must reach the form.
     if (choosing) for (const k of Object.keys(wanted)) delete wanted[k];
     actions = wanted;
@@ -502,9 +503,19 @@ async function start() {
     const what = expansion(trigger, mine().profile);
     if (!what) return;
     expanding = true;
-    try { if (await expand({ keyboard, sleep }, trigger, what, settings)) watcher.chatSent(); }
+    try { if (await expand({ keyboard, sleep }, trigger, what, { ...settings, instant: true })) watcher.chatSent(); }
     catch (e) { console.error(e); note(T("Не вдалося надіслати текст у гру."), "error"); }
     finally { expanding = false; }
+  }
+  /** The key of a trigger: the chat opens, the whole text goes in at once, then Enter. */
+  async function fireTrigger(id) {
+    const t = triggersNow().find((x) => x.id === id);
+    if (!t) return;
+    const empty = missing(t.text, mine().profile);
+    if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`);
+    if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
+    typed.reset();
+    await sender.send(asBind(t), mine().profile, { ...settings, instant: true });
   }
   let choosing = false;
   function watchKeys() {
@@ -525,6 +536,7 @@ async function start() {
     const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.explainKey]: T("відкрити «Адвоката Бігля» в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
     for (const b of folder === undefined ? atWork() : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
     for (const t of mine().timers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`таймер «${t.title}»`;
+    for (const t of mine().triggers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`тригер ${t.word}`;
     delete taken[""]; delete taken[except];
     return taken;
   }
@@ -1149,10 +1161,20 @@ async function start() {
     },
     triggersDrop(group) {
       const me = mine(), all = me.triggers ?? [], left = all.filter((t) => !group || t.group !== String(group));
-      if (left.length < all.length) { me.triggers = left; store.save(); push(); }
+      if (left.length < all.length) { me.triggers = left; store.save(); hotkeys(true); push(); }
       return { gone: all.length - left.length };
     },
-    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); push(); },
+    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); hotkeys(true); push(); },
+    /** The key that sends a trigger without its word; "" takes it away. */
+    triggerKey(id, hotkey) {
+      const me = mine(), t = (me.triggers ?? []).find((x) => x.id === id), key = hotkey ? knownHotkey(hotkey) : "";
+      if (!t || (hotkey && !key)) return;
+      if (opensChat(key, settings.chatKey)) return { error: T`Клавіша ${settings.chatKey} відкриває чат гри. Оберіть іншу.` };
+      // Of any set, also one that rests now: it would take the key when it is switched on.
+      const by = key && (takenKeys(id)[key] ?? me.binds.filter((b) => b.hotkey === key).map((b) => `«${b.title}»`)[0]);
+      if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` };
+      t.hotkey = key; store.save(); hotkeys(true); push();
+    },
     /** Saved as it is written. Returns the id: a new note gets one with its first letter. */
     noteSave(id, text) {
       const me = mine(), all = me.notes ??= [], old = all.find((n) => n.id === id), now = { text: String(text ?? "").slice(0, NOTE_MAX), at: Date.now() };

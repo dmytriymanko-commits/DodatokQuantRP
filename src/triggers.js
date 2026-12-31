@@ -25,6 +25,9 @@ export function cleanTrigger(input, others = []) {
   return { trigger };
 }
 
+/** What the sender of binds needs to send a trigger by its key. */
+export const asBind = (t) => ({ id: t.id, title: t.word, hotkey: t.hotkey, enter: Boolean(t.enter) && !t.text.includes("{|}"), text: choose(t.text) });
+
 /** Every trigger sends its text by itself. The older ones are switched on once; what a person turns off later stays off. */
 export function sendAtOnce(me) {
   if (me.triggersSend) return me;

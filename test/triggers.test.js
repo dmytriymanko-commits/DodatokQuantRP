@@ -53,3 +53,12 @@ test("every trigger sends at once, and a later choice stays", async () => {
   me.triggers[0].enter = false; assert.equal(sendAtOnce(me).triggers[0].enter, false);
   assert.ok(sendAtOnce({}).triggersSend);
 });
+test("a trigger goes by its key like a bind, and the key travels with the copy", async () => {
+  const { asBind } = await import("../src/triggers.js"), { copyOf, takeCopy } = await import("../src/copy.js"), { DEFAULTS } = await import("../src/config.js"), { createSender } = await import("../src/sender.js");
+  const t = { id: "t", word: ".а", text: "/do Так", group: "", enter: true, hotkey: "F7" }, log = [];
+  const sender = createSender({ sleep: async () => {}, keyboard: { inGame: () => true, releaseModifiers: async () => {}, press: (k) => log.push(k), write: async (s, instant) => log.push(`${s}|${instant}`) } });
+  await sender.send(asBind(t), {}, { ...DEFAULTS, instant: true }); assert.deepEqual(log, ["F6", "/do Так|true", "Enter"]);
+  assert.equal(asBind({ ...t, text: "Так {|} ні" }).enter, false);
+  const me = { binds: [{ id: "b", title: "Б", folder: "", text: "б", hotkey: "F8", enter: true }], profile: {}, triggers: [t, { ...t, id: "u", word: ".б", hotkey: "F8" }] }, there = { binds: [] };
+  takeCopy(there, structuredClone(DEFAULTS), copyOf(me, DEFAULTS)); assert.deepEqual(there.triggers.map((x) => x.hotkey), ["F7", ""], "a key of a bind is not taken twice");
+});
