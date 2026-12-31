@@ -174,3 +174,6 @@ export function createJournal({ store, person, send, clock = Date.now }) {
     save() { clearTimeout(saving); store.save(); },
   };
 }
+
+/** What the browser inside reports as an error though nothing is wrong: a size settled one frame later. */
+export const harmless = (message) => /^(Uncaught )?(Error: )?ResizeObserver loop (completed with undelivered notifications|limit exceeded)\.?$/.test(String(message).trim());

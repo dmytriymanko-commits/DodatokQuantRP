@@ -444,3 +444,9 @@ test("the chat opens with F6 unless the person chose a key or needs F6 for somet
   const here = settingsFrom({}); takeCopy({ binds: [] }, here, { v: 1, binds: [], settings: { chatKey: "T" } }); assert.equal(here.chatKey, "F6", "an old copy does not bring T back");
   takeCopy({ binds: [] }, here, { v: 1, binds: [], settings: { chatKey: "T", chatF6: true } }); assert.equal(here.chatKey, "T");
 });
+
+test("the log of errors leaves out only what is no error", async () => {
+  const { harmless } = await import("../src/journal.js");
+  assert.ok(harmless("ResizeObserver loop completed with undelivered notifications.")); assert.ok(harmless("ResizeObserver loop limit exceeded"));
+  for (const real of ["Uncaught TypeError: x is not a function", "ResizeObserver is not defined", ""]) assert.ok(!harmless(real));
+});

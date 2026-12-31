@@ -15,7 +15,7 @@ import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, cloudByDefault,
 import { merge, textPrint, worded } from "./merge.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
 import { knownHotkey, isChatKey, byAltGr, chatKeys, silentKey, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
-import { actOf, createJournal, movesOf } from "./journal.js";
+import { harmless, actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { makeBorderless, playing } from "./screen.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
@@ -199,7 +199,7 @@ async function start() {
     w.webContents.on("will-navigate", (event) => event.preventDefault());
     w.webContents.on("did-finish-load", () => { w.webContents.setZoomFactor(settings.size); push(); });
     w.webContents.on("render-process-gone", (_, d) => sys("window", `${title}: ${d.reason}`));
-    w.webContents.on("console-message", (e) => { if (e.level === "error") sys("error", `${title}: ${e.message}`); });
+    w.webContents.on("console-message", (e) => { if (e.level === "error" && !harmless(e.message)) sys("error", `${title}: ${e.message}`); });
     if (key) w.on("moved", () => { const [x, y] = w.getPosition(); store.data[key] = { x, y }; store.save(); });
     w.on("focus", () => { lastUse = Date.now(); hotkeys(); hintsSoon(); });
     w.on("blur", () => { lastUse = Date.now(); hotkeys(); hintsSoon(); });
