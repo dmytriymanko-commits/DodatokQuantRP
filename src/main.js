@@ -19,6 +19,7 @@ import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { makeBorderless, playing } from "./screen.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
+import { noticeOf } from "./notices.js";
 import { NAMES, NEWS, hasFresh, shownAs, visibleNews } from "./news.js";
 import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf } from "./pictures.js";
 import { forSite, toPng } from "./convert.js";
@@ -41,7 +42,7 @@ import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
-import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion } from "./triggers.js";
+import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, asBind, sendAtOnce } from "./triggers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
@@ -69,7 +70,7 @@ async function start() {
   // The windows of the program need neither the camera nor the place nor anything else a page may ask for.
   session.defaultSession.setPermissionRequestHandler((_, __, answer) => answer(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
-  const settings = store.data.settings = settingsFrom(store.data.settings);
+  const settings = store.data.settings = settingsFrom(store.data.settings, Object.values(store.data.people ?? {}).some((p) => [...p.binds ?? [], ...p.timers ?? []].some((x) => opensChat(x.hotkey ?? "", "F6"))));
   setLang(settings.lang);
   const pictures = createPictures(join(app.getPath("userData"), "pictures"));
   if (!spoiledLately(join(app.getPath("userData"), "binder.json"))) pictures.tidy(JSON.stringify(store.data));
@@ -158,7 +159,7 @@ async function start() {
   /** This person's binds and profile. */
   function mine() {
     if (!user) throw new Error("not signed in");
-    return store.data.people[user.id] ??= { profile: { name: "", badge: "" }, binds: STARTER.map((b) => ({ enter: true, ...b, id: randomUUID() })), ownFolders: true, newsRead: "" };
+    return sendAtOnce(store.data.people[user.id] ??= { profile: { name: "", badge: "" }, binds: STARTER.map((b) => ({ enter: true, ...b, id: randomUUID() })), ownFolders: true, newsRead: "" });
   }
 
   // ---- What the tablet shows
@@ -169,7 +170,7 @@ async function start() {
     return {
       ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
-      told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
+      ...noticeOf(user.notice, me), news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
     };
   }
@@ -465,6 +466,7 @@ async function start() {
     if (works && settings.on && settings.setKey && inGame && !shutBinder()) { wanted[settings.setKey] = turnProfile; quiet.add(settings.setKey); }
     if (works && settings.on && inGame) for (const b of atWork().sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey && !wanted[b.hotkey]) { wanted[b.hotkey] = () => fire(b.id); quiet.add(b.hotkey); }
     if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => timers.toggle(t.id); quiet.add(t.hotkey); }
+    if (works && settings.on && inGame && !shutTriggers()) for (const t of mine().triggers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => fireTrigger(t.id); quiet.add(t.hotkey); }
     // While a new key is being chosen, the old ones must reach the form.
     if (choosing) for (const k of Object.keys(wanted)) delete wanted[k];
     actions = wanted;
@@ -501,9 +503,19 @@ async function start() {
     const what = expansion(trigger, mine().profile);
     if (!what) return;
     expanding = true;
-    try { if (await expand({ keyboard, sleep }, trigger, what, settings)) watcher.chatSent(); }
+    try { if (await expand({ keyboard, sleep }, trigger, what, { ...settings, instant: true })) watcher.chatSent(); }
     catch (e) { console.error(e); note(T("Не вдалося надіслати текст у гру."), "error"); }
     finally { expanding = false; }
+  }
+  /** The key of a trigger: the chat opens, the whole text goes in at once, then Enter. */
+  async function fireTrigger(id) {
+    const t = triggersNow().find((x) => x.id === id);
+    if (!t) return;
+    const empty = missing(t.text, mine().profile);
+    if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`);
+    if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
+    typed.reset();
+    await sender.send(asBind(t), mine().profile, { ...settings, instant: true });
   }
   let choosing = false;
   function watchKeys() {
@@ -524,6 +536,7 @@ async function start() {
     const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.explainKey]: T("відкрити «Адвоката Бігля» в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
     for (const b of folder === undefined ? atWork() : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
     for (const t of mine().timers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`таймер «${t.title}»`;
+    for (const t of mine().triggers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`тригер ${t.word}`;
     delete taken[""]; delete taken[except];
     return taken;
   }
@@ -715,7 +728,7 @@ async function start() {
       sayWhereSeen(judged.map((s) => s.reason ? T`Профіль «${s.title}» не схвалено для магазину. Причина: ${s.reason}` : T`Профіль «${s.title}» схвалено. Він уже в магазині.`).join("\n"));
     }
     const { notice } = user;
-    if (!notice || notice.id === before.notice?.id || notice.id === mine().noticeRead || win.isVisible() || !Notification.isSupported()) return;
+    if (!notice || notice.id === before.notice?.id || !noticeOf(notice, mine()).notice || win.isVisible() || !Notification.isSupported()) return;
     const n = new Notification({ title: T("Оголошення Dodatok"), body: notice.text, icon: join(ROOT, "build/icon.png") });
     n.on("click", show); n.show();
   }
@@ -1037,7 +1050,7 @@ async function start() {
     async adminCode(code) { const r = await site.api(secretNow(), "code", "POST", { code: String(code) }); if (!r.error) await confirmSession(); return r; },
     lesson() { act("lesson", "Відкрив відеоурок"); return shell.openExternal(`${site.home}#lesson`); },
     adminSite: () => shell.openExternal(site.home),
-    readNotice(id) { mine().noticeRead = Number(id); store.save(); push(); },
+    readNotice(id) { Object.assign(mine(), { noticeRead: Number(id), noticeAt: Date.now() }); store.save(); push(); },
     async closeSection(id, closed) {
       const r = await site.api(secretNow(), `admin/section/${encodeURIComponent(id)}`, "POST", { closed: closed === true });
       if (!r.error) await confirmSession();
@@ -1146,7 +1159,22 @@ async function start() {
       if (old) Object.assign(old, trigger); else all.push({ ...trigger, id: randomUUID() });
       typed.reset(); store.save(); push();
     },
-    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); push(); },
+    triggersDrop(group) {
+      const me = mine(), all = me.triggers ?? [], left = all.filter((t) => !group || t.group !== String(group));
+      if (left.length < all.length) { me.triggers = left; store.save(); hotkeys(true); push(); }
+      return { gone: all.length - left.length };
+    },
+    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); hotkeys(true); push(); },
+    /** The key that sends a trigger without its word; "" takes it away. */
+    triggerKey(id, hotkey) {
+      const me = mine(), t = (me.triggers ?? []).find((x) => x.id === id), key = hotkey ? knownHotkey(hotkey) : "";
+      if (!t || (hotkey && !key)) return;
+      if (opensChat(key, settings.chatKey)) return { error: T`Клавіша ${settings.chatKey} відкриває чат гри. Оберіть іншу.` };
+      // Of any set, also one that rests now: it would take the key when it is switched on.
+      const by = key && (takenKeys(id)[key] ?? me.binds.filter((b) => b.hotkey === key).map((b) => `«${b.title}»`)[0]);
+      if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` };
+      t.hotkey = key; store.save(); hotkeys(true); push();
+    },
     /** Saved as it is written. Returns the id: a new note gets one with its first letter. */
     noteSave(id, text) {
       const me = mine(), all = me.notes ??= [], old = all.find((n) => n.id === id), now = { text: String(text ?? "").slice(0, NOTE_MAX), at: Date.now() };

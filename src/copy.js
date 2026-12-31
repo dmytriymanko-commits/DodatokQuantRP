@@ -83,7 +83,7 @@ export function takeCopy(me, settings, data) {
   me.stars = list(data.stars, STARS_MAX).filter((s) => ["laws", "rules"].includes(s.book)).map((s) => ({ book: s.book, id: String(s.id).slice(0, 40), text: String(s.text ?? "").slice(0, STAR_MAX) }));
   if (data.read) me.read = readOf(data.read);
   // A copy made before there were triggers takes none away.
-  if (Array.isArray(data.triggers)) { me.triggers = []; for (const t of list(data.triggers, TRIGGERS_MAX)) { const { trigger } = cleanTrigger(t, me.triggers); if (trigger) me.triggers.push({ ...trigger, id: own(t.id) }); } }
+  if (Array.isArray(data.triggers)) { me.triggers = []; for (const t of list(data.triggers, TRIGGERS_MAX)) { const { trigger } = cleanTrigger(t, me.triggers); if (trigger) me.triggers.push({ ...trigger, id: own(t.id), ...t.hotkey && { hotkey: free(t.hotkey) } }); } }
   // A countdown is not in the copy; one that runs here goes on.
   const running = new Map((me.timers ?? []).filter((t) => t.end).map((t) => [t.id, t.end]));
   me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); if (!timer) return []; const id = own(t.id); return [{ ...timer, id, hotkey: free(t.hotkey), ...running.has(id) && { end: running.get(id) } }]; });

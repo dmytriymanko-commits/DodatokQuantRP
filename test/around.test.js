@@ -239,8 +239,8 @@ test("a key carries settings, binds and profile, and only the right key opens th
   const [own, there] = make(), before = packOf(own, there); assert.equal(takePack(own, there, unlock(key, locked), all), true);
   assert.deepEqual([own.binds.map((b) => [b.title, b.hotkey]), own.profile.name, own.notes[0].text, there.look, there.showKey], [[["А", "F5"], ["Фото", ""]], "І", "моє", "day", "F8"]);
   takePack(own, there, before, all); assert.deepEqual([own.binds.map((b) => b.title), own.profile.name, there.look, there.showKey], [["Б", "Фото"], "Ц", DEFAULTS.look, DEFAULTS.showKey]);
-  const [friend, theirs] = make(); takePack(friend, theirs, { ...pack, binds: [{ text: "x", hotkey: "W" }, { text: "y", hotkey: "F6" }] }, { binds: true, settings: true }, false);
-  assert.deepEqual([friend.binds.map((b) => b.hotkey), friend.profile.name, theirs.look, theirs.showKey], [["", "F6", ""], "Ц", "day", DEFAULTS.showKey]);
+  const [friend, theirs] = make(); takePack(friend, theirs, { ...pack, binds: [{ text: "x", hotkey: "W" }, { text: "y", hotkey: "F7" }] }, { binds: true, settings: true }, false);
+  assert.deepEqual([friend.binds.map((b) => b.hotkey), friend.profile.name, theirs.look, theirs.showKey], [["", "F7", ""], "Ц", "day", DEFAULTS.showKey]);
   assert.equal(takePack(friend, theirs, { v: 2, binds: [] }, all), false);
 });
 
@@ -425,4 +425,12 @@ test("the cloud copy is on by itself, but only after the person was told, and ne
   assert.equal(cloudStarts({ cloudTold: 50, cloudAsked: true, cloud: null }, undefined, 100), false, "turned off or refused");
   assert.equal(cloudStarts({ cloudTold: 50 }, 77, 100), false, "a copy from another computer is asked about first");
   assert.equal(cloudStarts({ cloudTold: 50, cloud: { on: true } }, undefined, 100), false);
+});
+
+test("the chat opens with F6 unless the person chose a key or needs F6 for something else", () => {
+  const chat = (...a) => settingsFrom(...a).chatKey;
+  assert.deepEqual([chat(), chat({ chatKey: "T" }), chat({ chatKey: "Y" }), chat({ chatKey: "T" }, true), chat({ chatKey: "T", showKey: "F6" })], ["F6", "F6", "Y", "T", "T"]);
+  assert.equal(chat({ ...settingsFrom({}), chatKey: "T" }), "T", "a T chosen afterwards stays");
+  const here = settingsFrom({}); takeCopy({ binds: [] }, here, { v: 1, binds: [], settings: { chatKey: "T" } }); assert.equal(here.chatKey, "F6", "an old copy does not bring T back");
+  takeCopy({ binds: [] }, here, { v: 1, binds: [], settings: { chatKey: "T", chatF6: true } }); assert.equal(here.chatKey, "T");
 });

@@ -46,3 +46,19 @@ test("takes the word away, writes the text, then Enter or the cursor", async () 
   assert.deepEqual(await run({ say: "Так", back: 2, enter: false }), [false, "Backspace Backspace Backspace «Так» Left Left"]);
   assert.deepEqual(await run({ say: "Так", back: 0, enter: true }, false), [false, ""]);
 });
+test("every trigger sends at once, and a later choice stays", async () => {
+  const { sendAtOnce } = await import("../src/triggers.js");
+  const me = { triggers: [{ word: ".а", text: "А", enter: false }, { word: ".б", text: "Б {|} б", enter: false }] };
+  assert.deepEqual(sendAtOnce(me).triggers.map((t) => t.enter), [true, false], "the one with a place for the cursor waits for the person");
+  me.triggers[0].enter = false; assert.equal(sendAtOnce(me).triggers[0].enter, false);
+  assert.ok(sendAtOnce({}).triggersSend);
+});
+test("a trigger goes by its key like a bind, and the key travels with the copy", async () => {
+  const { asBind } = await import("../src/triggers.js"), { copyOf, takeCopy } = await import("../src/copy.js"), { DEFAULTS } = await import("../src/config.js"), { createSender } = await import("../src/sender.js");
+  const t = { id: "t", word: ".а", text: "/do Так", group: "", enter: true, hotkey: "F7" }, log = [];
+  const sender = createSender({ sleep: async () => {}, keyboard: { inGame: () => true, releaseModifiers: async () => {}, press: (k) => log.push(k), write: async (s, instant) => log.push(`${s}|${instant}`) } });
+  await sender.send(asBind(t), {}, { ...DEFAULTS, instant: true }); assert.deepEqual(log, ["F6", "/do Так|true", "Enter"]);
+  assert.equal(asBind({ ...t, text: "Так {|} ні" }).enter, false);
+  const me = { binds: [{ id: "b", title: "Б", folder: "", text: "б", hotkey: "F8", enter: true }], profile: {}, triggers: [t, { ...t, id: "u", word: ".б", hotkey: "F8" }] }, there = { binds: [] };
+  takeCopy(there, structuredClone(DEFAULTS), copyOf(me, DEFAULTS)); assert.deepEqual(there.triggers.map((x) => x.hotkey), ["F7", ""], "a key of a bind is not taken twice");
+});

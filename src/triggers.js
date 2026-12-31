@@ -25,6 +25,17 @@ export function cleanTrigger(input, others = []) {
   return { trigger };
 }
 
+/** What the sender of binds needs to send a trigger by its key. */
+export const asBind = (t) => ({ id: t.id, title: t.word, hotkey: t.hotkey, enter: Boolean(t.enter) && !t.text.includes("{|}"), text: choose(t.text) });
+
+/** Every trigger sends its text by itself. The older ones are switched on once; what a person turns off later stays off. */
+export function sendAtOnce(me) {
+  if (me.triggersSend) return me;
+  me.triggersSend = true;
+  for (const t of me.triggers ?? []) t.enter = !t.text.includes("{|}");
+  return me;
+}
+
 /** These take the cursor to another place or close the line, so the word there is no longer known. */
 const LEAVES = new Set(["Enter", "Escape", "Tab", "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Delete", "Insert"]);
 /** Follows the word being written. `letter(key, { shift, altGr })` gives the characters a key writes in the layout of now, or "". */

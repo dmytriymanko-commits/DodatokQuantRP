@@ -72,7 +72,7 @@ const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new
 const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["triggers", T("Тригери"), "triggers"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
-const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], fresh: [], parts: [], code: null, talk: 0, ask: "", asked: [], group: "", trigger: null };
+const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], fresh: [], parts: [], code: null, talk: 0, ask: "", asked: [], group: "", trigger: null, dropGroup: "" };
 // The books from the forum are shown the same way. What is open and looked for in the other one waits on the shelf.
 const BOOKS = {
   laws: { count: T("Законів зі змінами"), often: T("Тексти взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у законодавчій базі"), choose: T("Оберіть закон зліва"), loading: T("Завантажую законодавчу базу"), none: T("Законів ще немає"), fresh: T("Це новий закон."), gone: T("Цей закон прибрали з форуму. Після ознайомлення він зникне зі списку.") },
@@ -1075,7 +1075,7 @@ function sectionsTab() {
 function noticesTab() {
   const { notices = [] } = desk.data, text = h("textarea", { rows: "3", maxlength: "500", required: true, placeholder: T("Що мають знати всі?") }); text.value = at.notice ?? ""; text.addEventListener("input", () => { at.notice = text.value; });
   return h("div.scroll.desk", h("form.form", { onsubmit: async (e) => { e.preventDefault(); if (await ask("noticeSend", text.value)) { at.notice = ""; say(T("Оголошення надіслано.")); await openDesk(); render(true); } } }, h("label", T("Нове оголошення"), text),
-    h("div.rowed", h("button.btn", T("Надіслати всім")), h("span.hint", T("Стоятиме вгорі Dodatok, доки людина не натисне «Прочитано». Показується лише найновіше, до 14 днів.")))),
+    h("div.rowed", h("button.btn", T("Надіслати всім")), h("span.hint", T("Стоятиме вгорі Dodatok, доки людина не натисне «Прочитано», а потім ще 3 доби на головній. Показується лише найновіше, до 14 днів.")))),
     notices.length ? h("ul.lines-list", notices.map((n) => h("li", h("p.lines.wide-hint", n.text), h("span.hint", when.format(n.at)), sure(T("Видалити"), T("Прибрати для всіх?"), () => change(T("Оголошення прибрано."), "noticeDrop", n.id), "btn.danger")))) : h("p.hint", T("Оголошень ще не було.")));
 }
 
@@ -1436,7 +1436,7 @@ function timerForm(t) {
 }
 
 // ---- Triggers: a word that turns into a text while a person writes in the game
-const NEW_TRIGGER = { id: "", word: "", text: "", enter: false };
+const NEW_TRIGGER = { id: "", word: "", text: "", enter: true };
 function triggersPage() {
   const all = state.triggers, groups = [...new Set(all.map((t) => t.group))].filter(Boolean);
   if (at.group && !groups.includes(at.group)) at.group = "";
@@ -1450,7 +1450,7 @@ function triggersPage() {
   } }, icon("caret"));
   const enter = h("button.tool", { type: "button", "aria-label": T("Автонадсилання"), onclick: () => { d.enter = !d.enter; draw(); } }, icon("enter"));
   function draw() {
-    const marked = text.value.includes("{|}"); if (marked) d.enter = false;
+    const marked = text.value.includes("{|}"); if (marked) d.enter = false; else if (d.marked) d.enter = true; d.marked = marked;
     caret.setAttribute("aria-pressed", String(marked)); caret.title = T("Залишити курсор тут: поставте його в тексті й натисніть");
     enter.disabled = marked; enter.setAttribute("aria-pressed", String(d.enter)); enter.title = marked ? T("Недоступно разом із місцем курсора") : T("Автонадсилання: Enter одразу після заміни");
   }
@@ -1464,13 +1464,29 @@ function triggersPage() {
   const shown = all.filter((t) => !at.group || t.group === at.group), sorted = ["", ...groups].flatMap((g) => shown.filter((t) => t.group === g));
   const texted = (t) => h("p", t.text.split("{|}").flatMap((part, i) => [i > 0 && h("span.caret", { title: T("Тут стане курсор") }), part]));
   const tab = (g, name) => h("button", { "aria-pressed": String(at.group === g), onclick: () => { at.group = g; if (!d.id && !d.word) d.group = g; render(true); } }, name);
-  return h("section.page", h("div.head", h("h1", T("Тригери"))),
-    h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл: замість нього з'явиться ваш текст. Працює в чаті та будь-якому іншому полі гри.")),
+  const gone = async () => { state = await call("state"); if (d.id && !state.triggers.some((t) => t.id === d.id)) at.trigger = null; render(true); };
+  const crossOff = (t) => {
+    const name = `${T("Видалити")}: ${t.word}`;
+    const b = h("button.tool.drop", { type: "button", title: T("Видалити"), "aria-label": name, onclick: async () => {
+      if (b.dataset.sure) { await call("triggerDrop", t.id); return gone(); }
+      b.dataset.sure = "1"; b.replaceChildren(T("Точно видалити?")); b.removeAttribute("aria-label");
+      setTimeout(() => { delete b.dataset.sure; b.replaceChildren(icon("close")); b.setAttribute("aria-label", name); }, 4000);
+    } }, icon("close"));
+    return b;
+  };
+  const groupTab = (g) => h("span.closable", tab(g, g), h("button.shut", { type: "button", title: T`Видалити групу «${g}»`, "aria-label": T`Видалити групу «${g}»`, "aria-expanded": String(at.dropGroup === g), onclick: () => { at.dropGroup = at.dropGroup === g ? "" : g; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
+  const dropping = (g) => {
+    const n = all.filter((t) => t.group === g).length, leave = () => { at.dropGroup = ""; render(true); };
+    return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити групу «${g}» повністю? ${plural(n, T("тригер"), T("тригери"), T("тригерів"))} зникне назавжди.`),
+      h("button.btn.danger", { onclick: async () => { at.dropGroup = ""; if (await ask("triggersDrop", g)) say(T`Групу «${g}» видалено.`); await gone(); } }, T("Видалити")), h("button.btn.second", { onclick: leave }, T("Скасувати")));
+  };
+  return h("section.page.trigger-page", h("div.head", h("h1", T("Тригери"))),
+    h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл, або просто натисніть клавішу тригера. Текст одразу піде в чат цілим.")),
     !state.settings.on && h("p.hint.warn", T("Біндер вимкнено, тож тригери зараз не працюють.")),
-    form, h("div.rowed.marks", h("span.hint", T("Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v)))),
-    groups.length > 0 && h("div.tabs", tab("", T("Усі")), groups.map((g) => tab(g, g))),
-    shown.length ? h("ul.triggers.scroll", sorted.map((t) => h(`li${t.id === d.id ? ".now" : ""}`, h("kbd.key", t.word), texted(t), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
-      h("div.acts", h("button.tool", { onclick: () => { at.trigger = { ...t }; render(true); document.querySelector(".trigger-form .word")?.focus(); }, title: T("Змінити"), "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit")), sure(T("Видалити"), T("Точно видалити?"), async () => { await call("triggerDrop", t.id); state = await call("state"); if (d.id === t.id) at.trigger = null; render(true); }, "link"))))) : h("div.empty", h("p", T("Немає тригерів"))));
+    d.id && h("p.changing", T`Змінюєте тригер ${all.find((t) => t.id === d.id)?.word ?? d.word}. Виправте слово, текст чи групу й натисніть «Зберегти».`), form, h("div.rowed.marks", h("span.hint", T("Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v)))),
+    groups.length > 0 && h("div.tabs", tab("", T("Усі")), groups.map(groupTab)), groups.includes(at.dropGroup) && dropping(at.dropGroup),
+    shown.length ? h("ul.triggers.scroll", sorted.map((t) => h(`li${t.id === d.id ? ".now" : ""}`, h("kbd.key", t.word), texted(t), capture(t.hotkey, t.id, (k) => ask("triggerKey", t.id, k), { face: { name: T`Клавіша тригера ${t.word}`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h("kbd.key", k)) : [h("span.key.none", T("Обрати клавішу"))] } }), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
+      h("div.acts", h("button.change", { type: "button", onclick: () => { at.trigger = { ...t }; render(true); document.querySelector(".trigger-form .word")?.focus(); }, "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit"), T("Змінити")), crossOff(t))))) : h("div.empty", h("p", T("Немає тригерів"))));
 }
 
 // ---- Notes. The first line is the title; everything is saved as it is written.
@@ -1607,7 +1623,8 @@ function homePage() {
   all.push(tile("help", T("Питання й відповіді"), "help", () => open("help"), h("ul", first.map(([q]) => line(q, () => { at.ask = ""; at.asked = [q]; open("help"); })), line(T("Усі питання"), () => { at.ask = ""; open("help"); }))));
   // Until a person moves a tile or a section of the menu, they stand as the owner has them.
   const tiles = h("div.home.scroll",
-    told && h("section.tile.wide", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", told.text)),
+    told && h("section.tile.wide.noticed", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", told.text),
+      state.user.admin && sure(T("Видалити"), T("Прибрати для всіх?"), async () => { if (await ask("noticeDrop", told.id)) say(T("Оголошення прибрано.")); }, "btn.danger")),
     inOrder(all, tilesOf(state.settings)).map(([, x]) => x));
   sortableTiles(tiles, (order) => {
     const held = document.activeElement?.closest("[data-tile]")?.dataset.tile;

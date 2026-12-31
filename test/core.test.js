@@ -438,3 +438,16 @@ test("the only profile at work, deleted on the phone, does not leave the other k
   const data = copyOf(me, settings); data.binds = data.binds.filter((b) => b.folder !== "LSPD");
   assert.ok(takeCopy(me, settings, data)); assert.deepEqual(working(me).map((b) => b.id), ["b"]);
 });
+
+test("an announcement leaves the home page three days after it was read", async () => {
+  const { noticeOf, NOTICE_STAYS } = await import("../src/notices.js"), day = 86_400_000, n = { id: 5, text: "Увага", at: 100 * day }, now = 101 * day;
+  assert.equal(NOTICE_STAYS, 3 * day);
+  assert.deepEqual(noticeOf(n, {}, now), { notice: n, told: null }, "unread, it waits on top");
+  assert.deepEqual(noticeOf(n, {}, now + 9 * day), { notice: n, told: null }, "however long it takes");
+  const me = { noticeRead: 5, noticeAt: now };
+  assert.deepEqual(noticeOf(n, me, now + 3 * day - 1), { notice: null, told: n });
+  assert.deepEqual(noticeOf(n, me, now + 3 * day), { notice: null, told: null });
+  assert.equal(noticeOf(n, { noticeRead: 5 }, n.at + 4 * day).told, null, "read in an older version: three days from its own date");
+  assert.deepEqual(noticeOf({ ...n, id: 4 }, me, now), { notice: null, told: null }, "the previous one does not come back when the newest is deleted");
+  assert.deepEqual(noticeOf(undefined, me, now), { notice: null, told: null });
+});
