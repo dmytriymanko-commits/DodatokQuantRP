@@ -131,7 +131,8 @@ function follow(go) { const [page, id] = go.split(":"); if (id) { turn(page); at
 function open(page) {
   unfold(false);
   if (page === "idea" && at.page !== "idea") at.before = at.page;
-  if (page === "profile" && state.user.admin && at.desk !== "me") openDesk();
+  if (page === "profile" && at.page === "profile") at.desk = "me"; // pressed once more, the menu leads to the profile itself
+  if (page === "profile" && state.user.admin && at.desk !== "me" && !(at.desk in logs)) openDesk();
   if (Object.hasOwn(BOOKS, page)) { turn(page); freshen().then((now) => now && render(true)); }
   if (page === book) document.querySelectorAll(".note.law").forEach((n) => n.remove());
   Object.assign(at, { page, naming: undefined, edit: null, shop: null, shelf: false, timer: null }); if (page === "news") call("readNews"); render(true);
@@ -157,7 +158,7 @@ function walk(by) {
   const { law, folder, tab, desk, ...rest } = p;
   Object.assign(at, rest, { block: null }, p.page === "binder" && { folder }, tab && { tab }, desk && { desk });
   if (p.page === "news") call("readNews");
-  if (p.page === "profile" && desk !== "me") openDesk();
+  if (p.page === "profile" && state.user.admin && desk !== "me" && !(desk in logs)) openDesk();
   if (law && law !== at.law) return openLaw(law);
   if (Object.hasOwn(BOOKS, p.page) && !law) { at.law = null; at.hit = -1; lawText = null; }
   render(true);
@@ -982,12 +983,28 @@ function reader(L) {
 }
 
 // ---- The rest
+/** The rooms of the developer, by what they are for. The testers have only the records. */
+const DESK = [
+  [T("Люди"), [["stats", T("Статистика"), T("Хто онлайн і скільки часу"), "profile"], ["blocked", T("Чорний список"), T("Кому закрито доступ"), "cross"], ["testers", T("Бета-тестери"), T("Кому відкрито пробне"), "star"]]],
+  [T("Відгуки"), [["ideas", T("Скринька ідей"), T("Пропозиції та діалоги"), "idea"], ["rates", T("Оцінки"), T("Від 1 до 10 і коментарі"), "chat"], ["sets", T("На схвалення"), T("Профілі для магазину"), "cart"]]],
+  [T("Керування"), [["sections", T("Розділи"), T("Приховати чи відкрити"), "hide"], ["notices", T("Оголошення"), T("Написати всім"), "explain"], ["pause", T("Технічна перерва"), T("Зупинити для всіх"), "tools"]]],
+  [T("Записи"), [["journal", T("Журнал дій"), T("Хто що зробив"), "list"], ["user", T("Логи користувачів"), T("Усе, навіть перегляди"), "folder"], ["app", T("Логи Dodatok"), T("Робота програми та помилки"), "gear"]]],
+];
+const deskOf = () => state.user.admin ? DESK : state.user.tester ? DESK.slice(-1) : [];
+function toDesk(id) { at.desk = id; at.block = null; at.talk = 0; render(true); if (id !== "me" && !(id in logs)) openDesk(); }
 function profilePage() {
-  if (!state.user.admin) at.desk = "me";
-  const tab = (id, name, n) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => { at.desk = id; at.block = null; at.talk = 0; render(true); if (id !== "me") openDesk(); } }, name, n > 0 && h("span.n", String(n)));
-  return h("section.page", h("div.head", h("h1", T("Профіль")), badge(state.user)),
-    state.user.admin && h("div.tabs.many", tab("me", T("Профіль")), tab("stats", T("Статистика")), tab("ideas", T("Скринька ідей"), state.user.ideas), tab("rates", T("Оцінки"), state.user.rates), tab("sets", T("На схвалення"), state.user.sets), tab("blocked", T("Чорний список")), tab("sections", T("Розділи")), tab("notices", T("Оголошення")), tab("pause", T("Технічна перерва")), tab("user", T("Логи користувача")), tab("app", T("Логи Dodatok"))),
-    at.desk === "me" ? myProfile() : at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : at.desk === "ideas" && at.talk ? deskTalk() : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, rates: ratesTab, sets: setsTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab }[at.desk]());
+  const rooms = deskOf(), here = rooms.find(([, list]) => list.some(([id]) => id === at.desk));
+  if (!here) {
+    at.desk = "me";
+    return h("section.page", h("div.head", h("h1", T("Профіль")), badge(state.user)), h("div.scroll.my-place", myProfile(), rooms.map(([title, list]) => h("section.rooms", h("h2", title), h("div", list.map(([id, name, about, pic]) => {
+      const n = state.user[id] ?? 0;
+      return h("button.room", { type: "button", onclick: () => toDesk(id) }, icon(pic), h("span", h("strong", name), h("small", id === "pause" && state.user.pause ? T("Зараз триває") : about)), n > 0 && h("span.count", String(n)));
+    }))))));
+  }
+  const name = here[1].find(([id]) => id === at.desk)[1];
+  return h("section.page", h("div.head", h("div.rowed", h("button.tool", { type: "button", onclick: () => toDesk("me"), title: T("До профілю"), "aria-label": T("До профілю") }, icon("back")), h("h1", name))),
+    h("div.tabs", { role: "group", "aria-label": here[0] }, here[1].map(([id, called]) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => toDesk(id) }, called, state.user[id] > 0 && h("span.n", String(state.user[id]))))),
+    at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : at.desk === "ideas" && at.talk ? deskTalk() : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, rates: ratesTab, sets: setsTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab, testers: testersTab }[at.desk]());
 }
 /** The owner's account is signed in, but on this computer the administrator's code has not been entered yet. */
 function codeBox() {
@@ -1001,11 +1018,11 @@ function myProfile() {
   // What is saved stands as plain text, so nobody changes it by accident.
   const writing = at.naming ?? !(p.name.trim() || p.badge.trim()), fact = (label, value) => h("div.fact", h("span.hint", label), h("strong", value || T("не вказано")));
   let later; const save = (e) => { at.naming = true; const data = Object.fromEntries(new FormData(e.currentTarget)); clearTimeout(later); later = setTimeout(() => call("saveProfile", data), 200); };
-  return h(writing ? "form.form.scroll" : "div.form.facts.scroll", writing ? { oninput: save, onsubmit: async (e) => { e.preventDefault(); clearTimeout(later); const data = Object.fromEntries(new FormData(e.target)); if (!await ask("saveProfile", data)) return; say(T("Збережено.")); state = await call("state"); at.naming = !(data.name.trim() || data.badge.trim()); if (at.page === "profile") render(true); } } : {},
+  return h(writing ? "form.form" : "div.form.facts", writing ? { oninput: save, onsubmit: async (e) => { e.preventDefault(); clearTimeout(later); const data = Object.fromEntries(new FormData(e.target)); if (!await ask("saveProfile", data)) return; say(T("Збережено.")); state = await call("state"); at.naming = !(data.name.trim() || data.badge.trim()); if (at.page === "profile") render(true); } } : {},
     state.user.code && codeBox(),
     h("p.hint", T("Ці дані підставляються в бінди замість {ім'я} та {жетон}.")), ...writing ? [h("div.two", field("name", T("Ім'я в грі"), T("Іван Коваль")), field("badge", T("Ідентифікаційний номер"), "77")), h("div", h("button.btn", T("Зберегти")))]
       : [h("div.two", fact(T("Ім'я в грі"), p.name), fact(T("Ідентифікаційний номер"), p.badge)), h("div", h("button.btn.second", { type: "button", onclick: () => { at.naming = true; render(true); document.querySelector("input[name=name]")?.focus(); } }, T("Змінити дані")))],
-    h("div.set", h("div", h("h2", T`Ви увійшли як ${state.user.name}`), h("p.hint", T`Після виходу бінди залишаться на цьому комп'ютері.${state.user.admin ? "" : T(" Адміністратор бачить ваше ім'я, версію програми, час користування й журнал дій у Dodatok, зокрема назви біндів і пошукові запити. Тексти біндів, дані профілю й написане в грі до журналу не потрапляють.")}`)), h("button.btn.second", { type: "button", onclick: () => call("signOut") }, T("Вийти"))));
+    h("div.set", h("div", h("h2", T`Ви увійшли як ${state.user.name}`), h("p.hint", T`Після виходу бінди залишаться на цьому комп'ютері.${state.user.admin ? "" : T(" Розробник і бета-тестери бачать ваше ім'я, версію програми, час користування й журнал дій у Dodatok, зокрема назви біндів і пошукові запити. Тексти біндів, дані профілю й написане в грі до журналу не потрапляють.")}`)), h("button.btn.second", { type: "button", onclick: () => call("signOut") }, T("Вийти"))));
 }
 
 // ---- The administrator's desk: statistics, ideas, the black list
@@ -1111,16 +1128,21 @@ function noticesTab() {
 }
 
 /** The technical break, and who tests the program through it. */
-function openPause() { at.desk = "pause"; at.block = null; open("profile"); render(true); openDesk(); }
+function openPause() { open("profile"); toDesk("pause"); }
 async function turnPause(to) {
   if (!await ask("pause", to)) return;
   say(to ? T("Технічну перерву почато.") : T("Технічну перерву завершено."));
   if (at.page === "profile" && at.desk === "pause") { await openDesk(); render(true); }
 }
 function pauseTab() {
-  const { testers = [] } = desk.data, on = Boolean(state.user.pause), names = h("textarea.nicks", { rows: "2", maxlength: "8000", required: true, placeholder: "nick_one, nick.two", spellcheck: "false" }); names.value = at.testers ?? ""; names.addEventListener("input", () => { at.testers = names.value; });
+  const on = Boolean(state.user.pause);
   return h("div.scroll.desk", h(`div.break-card${on ? ".on" : ""}`, gears(), h("div", h("h2", on ? T("Технічна перерва триває") : T("Технічна перерва")), h("p.hint", on ? T("Dodatok зупинено для всіх, крім вас і тестувальників.") : T("Dodatok зупиниться для всіх, крім вас і тестувальників: замість нього буде напис про технічні роботи. Зміна дійде до людей приблизно за хвилину."))),
-    on ? sure(T("Завершити перерву"), T("Завершити для всіх?"), () => turnPause(false), "btn") : sure(T("Почати перерву"), T("Зупинити для всіх?"), () => turnPause(true), "btn.danger")),
+    on ? sure(T("Завершити перерву"), T("Завершити для всіх?"), () => turnPause(false), "btn") : sure(T("Почати перерву"), T("Зупинити для всіх?"), () => turnPause(true), "btn.danger")));
+}
+/** Who tests the program: they work through a break and read the logs. */
+function testersTab() {
+  const { testers = [] } = desk.data, names = h("textarea.nicks", { rows: "2", maxlength: "8000", required: true, placeholder: "nick_one, nick.two", spellcheck: "false" }); names.value = at.testers ?? ""; names.addEventListener("input", () => { at.testers = names.value; });
+  return h("div.scroll.desk", h("p.hint", T("Бета-тестери працюють і під час технічної перерви та бачать журнал і логи.")),
     h("form.form", { onsubmit: async (e) => { e.preventDefault(); if (await ask("testersAdd", names.value)) { at.testers = ""; say(T("Тестувальників додано.")); await openDesk(); render(true); } } }, h("label", T("Додати тестувальників"), names),
       h("div.rowed", h("button.btn", T("Додати")), h("span.hint", T("Нік у Discord, той, що з @. Можна кілька: через кому, пробіл або з нового рядка.")))),
     testers.length ? h("ul.lines-list", testers.map((t) => h("li", t.id && t.name ? personOf({ id: t.id, name: t.name, username: t.username }) : h("div.who", h("strong", `@${t.tag}`), h("span.hint", T("ще не заходив у Dodatok"))), h("em.status.tester", "Beta-test"), sure(T("Прибрати"), T("Точно прибрати?"), () => change(T("Статус прибрано."), "testerDrop", t.tag))))) : h("p.hint", T("Тестувальників ще немає.")));
@@ -1148,29 +1170,33 @@ function breakPage() {
 }
 
 // ---- The logs: what people do in Dodatok, and how the program itself works
-const logs = { user: { q: "" }, app: { q: "" } };
+const logs = { journal: { q: "", type: "" }, user: { q: "", type: "" }, app: { q: "", type: "" } };
+/** The sorts of acts. The site tells which one an entry is. */
+const SORTS = { add: T("Створення"), edit: T("Зміна"), drop: T("Видалення"), send: T("Надсилання"), view: T("Перегляд"), access: T("Доступ"), fault: T("Помилка"), system: T("Програма") };
+const SORTS_OF = { journal: ["", "add", "edit", "drop", "send", "access"], user: ["", "add", "edit", "drop", "send", "view", "access"], app: ["", "fault", "system"] };
 const moment = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 let refreshLog = () => {};
 function logTab(kind) {
   const mine = logs[kind], list = h("ul.log"), more = h("button.btn.second", { type: "button", onclick: () => load(true) }, T("Показати давніші")), hint = h("p.hint", T("Завантажую")), box = h("div.scroll.desk", hint, list, h("div.rowed", more));
   const input = h("input", { type: "search", value: mine.q, maxlength: "100", placeholder: T("Нік, дія, дата, «з телефона» чи «з ПК»"), "aria-label": T("Пошук у логах") });
   let last = null, asked = 0, later;
-  const line = (e) => h("li", h("time", moment.format(e.at)), e.who ? h("button.link", { type: "button", title: `@${e.username}`, onclick: () => { input.value = e.username; search(); } }, e.name) : h("span.hint", T("Сервер")), h("p", h("strong", T(e.what)), e.detail && ` ${e.detail}`), h("small", e.phone ? h("span.from-phone", T("з телефона")) : [versionName(e.version), e.who && T("з ПК")].filter(Boolean).join(", ")));
+  const chips = h("div.chips.sorts", { role: "group", "aria-label": T("Вид дії") }, SORTS_OF[kind].map((k) => h("button", { type: "button", "aria-pressed": String(mine.type === k), onclick: (e) => { mine.type = k; for (const b of chips.children) b.ariaPressed = String(b === e.currentTarget); load(); } }, k && h(`i.act.of-${k}`), k ? SORTS[k] : T("Усі дії"))));
+  const line = (e) => h("li", h("time", moment.format(e.at)), h(`span.act.of-${SORTS[e.type] ? e.type : "system"}`, SORTS[e.type] ?? SORTS.system), e.who ? h("button.link", { type: "button", title: `@${e.username}`, onclick: () => { input.value = e.username; search(); } }, e.name) : h("span.hint", T("Сервер")), h("p", h("strong", T(e.what)), e.detail && ` ${e.detail}`), h("small", e.phone ? h("span.from-phone", T("з телефона")) : [versionName(e.version), e.who && T("з ПК")].filter(Boolean).join(", ")));
   more.hidden = true;
   async function load(older) {
-    const now = ++asked, r = await call("log", kind, input.value.trim(), older && last ? `${last.at}-${last.id}` : "");
+    const now = ++asked, r = await call("log", kind === "app" ? "app" : "user", input.value.trim(), older && last ? `${last.at}-${last.id}` : "", mine.type || (kind === "journal" ? "acts" : ""));
     if (now !== asked) return;
     if (!r?.events) { hint.hidden = false; hint.textContent = r?.error ?? T("Сайт не відповідає."); return; }
     if (older) list.append(...r.events.map(line)); else list.replaceChildren(...r.events.map(line));
     last = r.events.at(-1) ?? last; more.hidden = !r.more;
-    hint.hidden = list.children.length > 0; hint.textContent = input.value.trim() ? T("Нічого не знайдено.") : T("Записів ще немає.");
+    hint.hidden = list.children.length > 0; hint.textContent = input.value.trim() || mine.type ? T("Нічого не знайдено.") : T("Записів ще немає.");
   }
   const search = () => { mine.q = input.value; clearTimeout(later); later = setTimeout(load, 250); };
   input.addEventListener("input", search);
   // New entries come by themselves while the top of the list is on the screen and nothing older was opened.
   refreshLog = () => { if (box.isConnected && !document.hidden && box.scrollTop < 40 && list.children.length <= 100) load(); };
   load();
-  return h("div.logs", input, h("p.hint", kind === "user" ? T("Що люди роблять у Dodatok. Записи надсилає сама програма на їхньому пристрої, тож це підказка, а не доказ. Зберігаються 90 днів.") : T("Запуски, оновлення, звірка з форумом і помилки. Записи зберігаються 90 днів.")), box);
+  return h("div.logs", h("div.sift", input, chips), h("p.hint", kind === "journal" ? T("Що люди створили, змінили, видалили чи надіслали, без переглядів. Усе підряд є в логах.") : kind === "user" ? T("Що люди роблять у Dodatok. Записи надсилає сама програма на їхньому пристрої, тож це підказка, а не доказ. Зберігаються 90 днів.") : T("Запуски, оновлення, звірка з форумом і помилки. Записи зберігаються 90 днів.")), box);
 }
 setInterval(() => refreshLog(), 10_000);
 
@@ -1412,7 +1438,7 @@ function newsPage() {
     } }, icon("cross"));
     return b;
   };
-  return h("section.page", h("div.head", h("h1", T("Що нового?"))), state.news.length ? h("ul.news.form.scroll", state.news.map((n) => h("li", h("div.rowed", h("h2", T(n.title), n.version === unread && h("span.count", T("нове"))), state.user.admin && cross(n)), h("p", T(n.text)), h("small", T`Версія ${n.name}, ${day.format(new Date(n.at))}`)))) : h("div.empty", h("p", T("Поки що нічого нового."))));
+  return h("section.page", h("div.head", h("h1", T("Що нового?"))), state.news.length ? h("ul.news.form.scroll", state.news.map((n) => h("li", h("div.rowed", h("h2", h(`span.act.of-${n.fix ? "drop" : "add"}`, n.fix ? T("Виправлення") : T("Оновлення")), T(n.title), n.version === unread && h("span.count", T("нове"))), state.user.admin && cross(n)), h("p", T(n.text)), h("small", T`Версія ${n.name}, ${day.format(new Date(n.at))}`)))) : h("div.empty", h("p", T("Поки що нічого нового."))));
 }
 
 // ---- Timers

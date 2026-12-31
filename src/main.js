@@ -1294,7 +1294,7 @@ async function start() {
     checkUpdate: () => updates.check(),
     /** Where the person is: the section, the category, the open law, a half-written bind. The next start begins there. */
     view(which, what) { if (!["main", "laws"].includes(which) || JSON.stringify(what ?? null).length > 20_000) return; const me = mine(); for (const [code, detail] of movesOf(me.view?.[which], what, titleOf)) act(code, detail); if (which === "laws") lawyer = what?.page === "explain"; me.view = { ...me.view, [which]: what }; store.save(); },
-    log: (kind, q, before) => site.api(secretNow(), `admin/log?${new URLSearchParams({ kind: String(kind), q: String(q), before: String(before ?? "") })}`),
+    log: (kind, q, before, type) => site.api(secretNow(), `admin/log?${new URLSearchParams({ kind: String(kind), q: String(q), before: String(before ?? ""), type: String(type ?? "") })}`),
   };
   ipcMain.handle("call", async (event, name, ...args) => {
     if (!windows().some((w) => w.webContents === event.sender)) return;

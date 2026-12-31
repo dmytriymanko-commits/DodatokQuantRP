@@ -2,7 +2,7 @@
 import { ClipboardItem, app, clipboard, nativeImage } from "electron";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -53,7 +53,7 @@ app.whenReady().then(async () => { try {
   const shell = (line) => execFileSync("powershell.exe", ["-NoProfile", "-Command", line], { windowsHide: true, encoding: "utf8" }).trim();
   shell(`Set-Clipboard -Path '${script}'`); await sleep(300); assert.ok(keyboard.inGame(), "the chat is still in front");
   await say(["Із файлом у буфері", "і другий рядок"]); await sleep(1800);
-  assert.equal(shell("(Get-Clipboard -Format FileDropList).FullName"), script, "a copied file too");
+  assert.equal(shell("(Get-Clipboard -Format FileDropList).FullName"), realpathSync.native(script), "a copied file too");
   assert.equal(typedOnes, 0, "nothing went letter by letter");
   console.log("the clipboard is as it was");
   assert.equal(keyboard.down().size, 0);
