@@ -12,6 +12,7 @@ import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js
 import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank, untouched } from "./binds.js";
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
+import { merge, textPrint, worded } from "./merge.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
 import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
@@ -166,7 +167,7 @@ async function start() {
     if (!user) return base;
     const me = mine(); Shelf.adopt(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -310,14 +311,48 @@ async function start() {
   async function saveCopy() {
     const who = user?.id, me = user && mine(), { cloud } = me ?? {};
     if (!cloud?.on || frozen() || cloud.newer || copying || Date.now() - copyFailed < 5 * 60_000) return;
+    if (user.copy > (cloud.base ?? Infinity)) return takeChanges(cloud);
     const data = copyOf(me, settings), print = printOf(data);
     if (print === cloud.print) return;
     copying = true;
     const r = await site.api(secretNow(), "copy", "POST", { base: cloud.base, data }).finally(() => { copying = false; });
     if (user?.id !== who || me.cloud !== cloud) return;
     cloud.problem = r.error ?? ""; copyFailed = r.error ? Date.now() : 0;
-    if (r.newer) cloud.newer = r.newer; else if (r.at) Object.assign(cloud, { base: r.at, at: r.at, print });
+    if (r.newer) { if (cloud.base) return takeChanges(cloud); cloud.newer = r.newer; } else if (r.at) Object.assign(cloud, { base: r.at, at: r.at, print, last: data });
     store.save(); push();
+  }
+  /** Something was changed on the phone or on another computer. It joins what was changed here since; only when it is not known what both had before, the person is asked. */
+  async function takeChanges(cloud) {
+    // A bind on its way into the game is not swapped under its feet.
+    if (copying || sender.running()) return;
+    const me = mine(), who = user.id;
+    copying = true;
+    const r = await site.api(secretNow(), "copy").finally(() => { copying = false; });
+    if (user?.id !== who || me.cloud !== cloud) return;
+    if (r.error) { cloud.problem = r.error; copyFailed = Date.now(); store.save(); return push(); }
+    cloud.problem = ""; copyFailed = 0;
+    // The copy was deleted elsewhere: here nothing goes away, and the copy is no longer kept.
+    if (!r.at) { me.cloud = null; delete user.copy; store.save(); return push(); }
+    const here = copyOf(me, settings), { read: _, ...old } = here, untouched = [printOf(here), printOf(old)].includes(cloud.print);
+    const all = cloud.last ? merge(cloud.last, here, r.data) : untouched ? r.data : null;
+    if (!all || !takeCopy(me, settings, all)) { cloud.newer = r.at; store.save(); return push(); }
+    const data = copyOf(me, settings);
+    // Goes up only what the site does not have yet.
+    Object.assign(cloud, { base: r.at, at: r.at, last: data, print: worded(all) === worded(r.data) ? printOf(data) : "" });
+    const can = new Set(me.binds.filter((b) => b.flags?.includes("schedulable")).map((b) => b.id));
+    for (const id of Object.keys(schedule.list())) if (!can.has(id)) schedule.stop(id);
+    readThere(); renewed();
+  }
+  /** What was read on the phone or on another computer is read here as well. */
+  function readThere() {
+    const read = user && mine().read;
+    if (read) for (const [name, { library }] of Object.entries(books)) if (Laws.readElsewhere(library.data, (id, texts) => read[name]?.[id] === textPrint(texts))) library.save();
+  }
+  /** Notes in the copy what this person has just read, before it is marked here. */
+  function haveRead(name, ids) {
+    const me = mine(), { topics } = books[name].library.data, all = (me.read ??= {})[name] ??= {};
+    for (const id of ids) if (topics[id]) { delete all[id]; all[id] = textPrint(topics[id].now); }
+    store.save();
   }
 
   // ---- The wheel: hold its key, point with the mouse, let go
@@ -379,8 +414,10 @@ async function start() {
   function used() { if (!user || frozen() || !Rating.noteUse(mine(), Date.now())) return; store.save(); push(); }
   function show() { used(); if (!win.isVisible()) act("show"); win.show(); stayOnTop(); win.moveTop(); win.focus(); }
   function stayOnTop() { win.setAlwaysOnTop(settings.onTop, settings.onTop ? "screen-saver" : "normal"); }
-  /** Whether this person lets the windows into streams and screenshots; off until they say so. */
-  const inStream = () => Boolean(store.data.inStream);
+  /** Whether this person lets the windows into streams and screenshots; off until they say so, and off again after every start.
+   * Only the developer and the testers, who show the program at work, keep what they chose. */
+  let streamed = "";
+  const keepsStream = () => Boolean(user?.admin || user?.tester || user?.code), inStream = () => Boolean(user) && (keepsStream() ? Boolean(store.data.inStream) : streamed === user.id);
   function pin() { settings.onTop = !settings.onTop; stayOnTop(); store.save(); trayMenu(); push(); act("pin", settings.onTop ? "поверх вікон" : "як звичайне вікно"); }
   function hide() { const back = win.isFocused(); win.hide(); act("hide"); if (back) keyboard.focusGame(); }
   /** When other windows may cover the tablet, the key first brings it to the front. */
@@ -621,6 +658,7 @@ async function start() {
       const news = Laws.sync(data, topics, at); data.site = lore.data.at; library.save();
       if (news.length) announce(name, news);
     }
+    readThere();
   }
   /** The administrator's Dodatok gives the site what is new in the books, one piece at a time, so that the AI writes ready answers. */
   async function teachLore() {
@@ -1022,7 +1060,7 @@ async function start() {
       store.save(); push();
     },
     /** Shows the windows in streams, recordings and screenshots, or hides them there again. */
-    stream() { store.data.inStream = !inStream(); store.save(); push(); act("stream", inStream() ? "видно" : "приховано"); },
+    stream() { const on = !inStream(); if (keepsStream()) { store.data.inStream = on; store.save(); } else streamed = on ? user.id : ""; push(); act("stream", inStream() ? "видно" : "приховано"); },
     set(key, value) {
       if (key in LIMITS) { const [min, max] = LIMITS[key]; if (!Number.isFinite(value)) return; settings[key] = Math.min(max, Math.max(min, value)); }
       else if (key === "look" || key in PLAIN) {
@@ -1133,8 +1171,8 @@ async function start() {
       if (!r.at) { me.cloud = { on: true }; store.save(); push(); return { error: T("Копії в хмарі вже немає.") }; }
       sender.stop(); schedule.stop(); hidePicture();
       if (!takeCopy(me, settings, r.data)) return { error: T("Копію не вдалося прочитати. Ваші дані лишилися, як були.") };
-      me.cloudAsked = true; me.cloud = { on: true, base: r.at, at: r.at, print: printOf(copyOf(me, settings)) };
-      renewed();
+      me.cloudAsked = true; const last = copyOf(me, settings); me.cloud = { on: true, base: r.at, at: r.at, last, print: printOf(last) };
+      readThere(); renewed();
     },
     async cloudMine() { const { cloud } = mine(); if (!cloud?.newer) return; cloud.base = cloud.newer; delete cloud.newer; store.save(); push(); await saveCopy(); },
     async cloudOff() { const who = user.id, r = await site.api(secretNow(), "copy", "DELETE"); if (r.error) return r; if (user?.id === who) { mine().cloud = null; delete user.copy; store.save(); push(); } },
@@ -1202,8 +1240,8 @@ async function start() {
     checkBook: (name, withPerson) => checkBook(name, withPerson === true),
     law: (name, id) => Laws.read(books[name].library.data, id),
     searchLaws: (name, q) => Laws.search(books[name].library.data, String(q).slice(0, 200)),
-    acknowledgeAll(name) { const { library } = books[name], count = Laws.acknowledgeAll(library.data); if (count) { library.save(); push(); } return { count }; },
-    acknowledge(name, id) { const { library } = books[name]; Laws.acknowledge(library.data, id); library.save(); push(); },
+    acknowledgeAll(name) { const { library } = books[name]; haveRead(name, Object.values(library.data.topics).filter((t) => t.changedAt).map((t) => t.id)); const count = Laws.acknowledgeAll(library.data); if (count) { library.save(); push(); } return { count }; },
+    acknowledge(name, id) { const { library } = books[name]; haveRead(name, [id]); Laws.acknowledge(library.data, id); library.save(); push(); },
     openLaw(name, id) { const url = books[name].library.data.topics[id]?.url; if (url?.startsWith(`${new URL(LAWS_URL).origin}/`)) shell.openExternal(url); },
     update: () => updates.install(),
     checkUpdate: () => updates.check(),

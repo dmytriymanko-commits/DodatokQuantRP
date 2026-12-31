@@ -66,6 +66,13 @@ export function finish(laws, listed, now = Date.now(), refused = []) {
   return gone;
 }
 
+/** Marks as read what was read on the phone or on another computer. `done(id, texts)` says so. */
+export function readElsewhere(laws, done) {
+  const ids = Object.values(laws.topics).filter((t) => t.changedAt && done(t.id, t.now)).map((t) => t.id);
+  for (const id of ids) acknowledge(laws, id);
+  return ids.length;
+}
+
 export function acknowledge(laws, id) {
   const t = laws.topics[id];
   if (!t) return;
