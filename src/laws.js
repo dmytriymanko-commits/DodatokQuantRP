@@ -16,16 +16,16 @@ export const emptyLaws = () => ({ topics: {}, checkedAt: 0 });
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** Puts one topic read from the forum into the library. Returns "new", "changed" or "". */
-export function put(laws, { id, title, url, text }, now = Date.now()) {
+export function put(laws, { id, title, url, text, from }, now = Date.now()) {
   if (!text.length) throw new Error("empty law");
   const old = laws.topics[id];
   if (!old) {
     // On the very first reading everything is new, so nothing is marked.
     const first = !laws.checkedAt;
-    laws.topics[id] = { id, title, url, seen: first ? text : [], now: text, changedAt: first ? 0 : now, missed: 0 };
+    laws.topics[id] = { id, title, url, seen: first ? text : [], now: text, changedAt: first ? 0 : now, missed: 0, ...from && { from } };
     return first ? "" : "new";
   }
-  Object.assign(old, { title, url, missed: 0 });
+  Object.assign(old, { title, url, missed: 0, ...from && { from } });
   // What came from the site before the first reading was not read by the person either.
   if (!laws.checkedAt) { old.seen = old.now = text; old.changedAt = 0; return ""; }
   if (same(old.now, text)) return "";
@@ -54,11 +54,11 @@ export function lend(laws, topics) {
   return true;
 }
 
-/** Call after the whole list was read. A topic is gone only when two checks in a row do not list it. */
-export function finish(laws, listed, now = Date.now()) {
+/** Call after the whole list was read. A topic is gone only when two checks in a row do not list it. `refused`: the sections the forum did not open, about whose topics nothing is known; "home" when the way to them was shut. */
+export function finish(laws, listed, now = Date.now(), refused = []) {
   const ids = new Set(listed), gone = [];
   for (const t of Object.values(laws.topics)) {
-    if (ids.has(t.id)) continue;
+    if (ids.has(t.id) || (refused.length && (!t.from || refused.includes("home") || refused.includes(t.from)))) continue;
     t.missed = (t.missed ?? 0) + 1;
     if (t.missed === 2 && t.now.length) { t.now = []; t.changedAt = now; gone.push(t.title); }
   }

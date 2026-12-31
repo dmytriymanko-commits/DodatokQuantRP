@@ -49,6 +49,9 @@ function settingsOf(raw) {
 }
 export const TIMER_PLACES = ["top-left", "top", "top-right", "bottom-left", "bottom-right"];
 
+/** A number of the shop, or the code a set was opened by. */
+const cameFrom = (v) => Number.isInteger(v) || (typeof v === "string" && /^code:[0-9A-Z]{8}$/.test(v));
+
 /** Puts a copy in place of what is here. Binds with pictures were never in it, so they stay. False when it is not a copy. */
 export function takeCopy(me, settings, data) {
   if (data?.v !== 1 || !Array.isArray(data.binds)) return false;
@@ -67,7 +70,7 @@ export function takeCopy(me, settings, data) {
     const { bind } = cleanBind({ ...b, hotkey: "" });
     if (!bind) return [];
     const flags = Array.isArray(b.flags) ? FLAGS.filter((f) => b.flags.includes(f)) : [];
-    return [{ ...bind, id: own(b.id), hotkey: free(b.hotkey, bind.folder), ...Number.isInteger(b.from) && { from: b.from }, ...flags.length && { flags }, ...flags.includes("schedulable") && { every: minutes(b.every) } }];
+    return [{ ...bind, id: own(b.id), hotkey: free(b.hotkey, bind.folder), ...cameFrom(b.from) && { from: b.from }, ...flags.length && { flags }, ...flags.includes("schedulable") && { every: minutes(b.every) } }];
   }), ...pictures];
   const folders = new Set(me.binds.map((b) => b.folder));
   if (Array.isArray(data.off)) me.off = data.off.filter((f) => f === "" || folders.has(f));
@@ -76,6 +79,8 @@ export function takeCopy(me, settings, data) {
   me.stars = list(data.stars, STARS_MAX).filter((s) => ["laws", "rules"].includes(s.book)).map((s) => ({ book: s.book, id: String(s.id).slice(0, 40), text: String(s.text ?? "").slice(0, STAR_MAX) }));
   // A copy made before there were triggers takes none away.
   if (Array.isArray(data.triggers)) { me.triggers = []; for (const t of list(data.triggers, TRIGGERS_MAX)) { const { trigger } = cleanTrigger(t, me.triggers); if (trigger) me.triggers.push({ ...trigger, id: own(t.id) }); } }
-  me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); return timer ? [{ ...timer, id: own(t.id), hotkey: free(t.hotkey) }] : []; });
+  // A countdown is not in the copy; one that runs here goes on.
+  const running = new Map((me.timers ?? []).filter((t) => t.end).map((t) => [t.id, t.end]));
+  me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); if (!timer) return []; const id = own(t.id); return [{ ...timer, id, hotkey: free(t.hotkey), ...running.has(id) && { end: running.get(id) } }]; });
   return true;
 }

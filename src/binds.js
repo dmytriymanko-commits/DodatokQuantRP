@@ -27,14 +27,14 @@ export function fill(text, profile = {}, now = new Date()) {
     "час": `${two(now.getHours())}:${two(now.getMinutes())}`,
     "дата": `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}`,
   };
-  return text.replace(/\{([^{}]+)\}/g, (whole, name) => values[markOf(name)] ?? whole);
+  return text.replace(/\{([^{}]+)\}/g, (whole, name) => Object.hasOwn(values, markOf(name)) ? values[markOf(name)] : whole);
 }
 
 /** The variables a text uses that the profile leaves empty. */
 export function missing(text, profile = {}) {
   const have = { "ім'я": profile.name, "жетон": profile.badge };
   const used = [...text.matchAll(/\{([^{}]+)\}/g)].map((m) => markOf(m[1]));
-  return [...new Set(used.filter((name) => name in have && !have[name]?.trim()))];
+  return [...new Set(used.filter((name) => Object.hasOwn(have, name) && !have[name]?.trim()))];
 }
 
 /** "{?LSPD|FIB|EMS}" asks which one to write before the text goes. */
@@ -101,3 +101,5 @@ export const STARTER = [
   { folder: "", title: "Рація", hotkey: "", text: "/me натискає кнопку рації й передає повідомлення" },
   { folder: "", title: "Подякувати", hotkey: "", text: "Дякую за співпрацю. Гарного дня!" },
 ];
+/** Whether a person has only what everybody gets at the start: while "Біндер" is hidden from them, they cannot know about these. */
+export const untouched = (binds) => binds.length === STARTER.length && STARTER.every((s) => binds.some((b) => ["folder", "title", "hotkey", "text"].every((k) => (b[k] ?? "") === s[k])));
