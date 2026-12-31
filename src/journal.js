@@ -9,7 +9,7 @@ export const ACTS = {
   power: "Увімкнув або вимкнув біндер", pin: "Змінив розташування поверх вікон", language: "Змінив мову", stream: "Змінив видимість на демонстрації", setting: "Змінив налаштування", plain: "Скинув інтерфейс", keep: "Зберіг інтерфейс", use: "Увімкнув свій інтерфейс", drop: "Видалив свій інтерфейс",
   fire: "Надіслав бінд", picture: "Показав зображення", stop: "Зупинив бінд", schedule: "Увімкнув або зупинив розклад", bindNew: "Створив бінд", bindEdit: "Змінив бінд", bindDrop: "Видалив бінд", fileSave: "Зберіг бінди у файл", fileLoad: "Завантажив бінди з файлу",
   shelf: "Папка завантажених", shop: "Відкрив магазин", shopLook: "Переглянув профіль у магазині", shopTake: "Встановив профіль із магазину", shopOff: "Прибрав профіль магазину зі своїх біндів", shopShare: "Виклав профіль у магазин", shopDrop: "Видалив профіль із магазину",
-  profile: "Змінив свій профіль", idea: "Надіслав ідею", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
+  profile: "Змінив свій профіль", idea: "Надіслав ідею", rate: "Оцінив Dodatok", rateLater: "Відклав оцінку", acknowledge: "Ознайомився зі змінами", check: "Запустив перевірку форуму", refresh: "Оновив для всіх з форуму", forum: "Відкрив на форумі", update: "Натиснув «Оновити зараз»", checkUpdate: "Перевірив оновлення", game: "Змінив програми гри", asAdmin: "Перезапускає від імені адміністратора",
   keyMake: "Створив ключ перенесення", keyDrop: "Видалив ключ перенесення", keyTake: "Переніс дані за ключем", keyBack: "Повернув дані до перенесення",
   explain: "Запитав «Адвоката Бігля»", bindSet: "Увімкнув або вимкнув набір", bindMove: "Змінив порядок біндів", setGive: "Створив код набору", setTake: "Відкрив набір за кодом",
   adminCode: "Ввів код адміністратора", block: "Заблокував людину", unblock: "Розблокував людину", kick: "Вигнав людину", hideNews: "Прибрав запис зі «Що нового?»", section: "Приховав або відкрив розділ", noticeSend: "Надіслав оголошення всім", noticeDrop: "Прибрав оголошення", pause: "Технічна перерва", testers: "Тестувальники", notice: "Прочитав оголошення", timer: "Таймер", trigger: "Тригери", note: "Блокнот", star: "Змінив обране", lawSend: "Надіслав статтю в чат", cloud: "Копія в хмарі", ideaDone: "Позначив ідею", ideaDrop: "Видалив ідею", setJudge: "Розглянув профіль для магазину", discord: "Відкрив людину в Discord",
@@ -62,6 +62,8 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "shopShare": return ["shopShare", `${quoted(a?.title)}, ${a?.faction ?? ""}`];
     case "shopDelete": return ["shopDrop", `№${a}`];
     case "saveProfile": return ["profile", ""];
+    case "rate": return ["rate", `${Number(a) || ""}`];
+    case "rateLater": return ["rateLater", ""];
     case "idea": return ["idea", ""];
     case "acknowledgeAll": return (r) => ["acknowledge", `${PAGES[a] ?? ""}, усі: ${r?.count ?? 0}`];
     case "acknowledge": return ["acknowledge", quoted(titleOf(a, b))];

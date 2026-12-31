@@ -129,7 +129,7 @@ function open(page) {
   if (page === "profile" && state.user.admin && at.desk !== "me") openDesk();
   if (Object.hasOwn(BOOKS, page)) { turn(page); freshen().then((now) => now && render(true)); }
   if (page === book) document.querySelectorAll(".note.law").forEach((n) => n.remove());
-  Object.assign(at, { page, edit: null, shop: null, shelf: false, timer: null }); if (page === "news") call("readNews"); render(true);
+  Object.assign(at, { page, naming: undefined, edit: null, shop: null, shelf: false, timer: null }); if (page === "news") call("readNews"); render(true);
 }
 
 // ---- Back and forward
@@ -236,7 +236,7 @@ function sidebar() {
   });
   const { talk } = state.user, lampSays = talk && (talk.fresh ? T("Розробник відповів вам. Відкрити діалог") : T("Відкрити діалог із розробником"));
   side = h("aside.side", brand(), menu, whatsNew(fresh), h("div.mine", talk && h(`button.lamp${talk.fresh ? ".fresh" : ""}`, { onclick: () => open("talk"), title: lampSays, "aria-label": lampSays, "aria-current": at.page === "talk" && "page" }, icon("idea")),
-    h("button.me", { onclick: () => open("profile"), "aria-current": at.page === "profile" && "page", title: T("Профіль"), "aria-label": T`Профіль: ${state.user.name}` }, face(state.user), badge(state.user), h("span", state.user.name, h("small", `@${state.user.username}`)), (state.user.ideas ?? 0) + (state.user.sets ?? 0) > 0 && h("span.count", { title: T("Нові ідеї та профілі на схвалення") }, String((state.user.ideas ?? 0) + (state.user.sets ?? 0))))));
+    h("button.me", { onclick: () => open("profile"), "aria-current": at.page === "profile" && "page", title: T("Профіль"), "aria-label": T`Профіль: ${state.user.name}` }, face(state.user), badge(state.user), h("span", state.user.name, h("small", `@${state.user.username}`)), waits() > 0 && h("span.count", { title: T("Нові ідеї, оцінки та профілі на схвалення") }, String(waits())))));
   fittingSide.disconnect(); for (const box of [side, ...side.children]) fittingSide.observe(box);
   return side;
 }
@@ -918,8 +918,8 @@ function profilePage() {
   if (!state.user.admin) at.desk = "me";
   const tab = (id, name, n) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => { at.desk = id; at.block = null; at.talk = 0; render(true); if (id !== "me") openDesk(); } }, name, n > 0 && h("span.n", String(n)));
   return h("section.page", h("div.head", h("h1", T("Профіль")), badge(state.user)),
-    state.user.admin && h("div.tabs.many", tab("me", T("Профіль")), tab("stats", T("Статистика")), tab("ideas", T("Скринька ідей"), state.user.ideas), tab("sets", T("На схвалення"), state.user.sets), tab("blocked", T("Чорний список")), tab("sections", T("Розділи")), tab("notices", T("Оголошення")), tab("pause", T("Технічна перерва")), tab("user", T("Логи користувача")), tab("app", T("Логи Dodatok"))),
-    at.desk === "me" ? myProfile() : at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : at.desk === "ideas" && at.talk ? deskTalk() : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, sets: setsTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab }[at.desk]());
+    state.user.admin && h("div.tabs.many", tab("me", T("Профіль")), tab("stats", T("Статистика")), tab("ideas", T("Скринька ідей"), state.user.ideas), tab("rates", T("Оцінки"), state.user.rates), tab("sets", T("На схвалення"), state.user.sets), tab("blocked", T("Чорний список")), tab("sections", T("Розділи")), tab("notices", T("Оголошення")), tab("pause", T("Технічна перерва")), tab("user", T("Логи користувача")), tab("app", T("Логи Dodatok"))),
+    at.desk === "me" ? myProfile() : at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : at.desk === "ideas" && at.talk ? deskTalk() : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, rates: ratesTab, sets: setsTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab }[at.desk]());
 }
 /** The owner's account is signed in, but on this computer the administrator's code has not been entered yet. */
 function codeBox() {
@@ -930,10 +930,13 @@ function codeBox() {
 }
 function myProfile() {
   const p = state.profile, field = (k, label, placeholder) => { const i = h("input", { value: p[k], maxlength: "60", placeholder, name: k }); return h("label", label, i); };
-  let later; const save = (e) => { const data = Object.fromEntries(new FormData(e.currentTarget)); clearTimeout(later); later = setTimeout(() => call("saveProfile", data), 200); };
-  return h("form.form.scroll", { oninput: save, onsubmit: async (e) => { e.preventDefault(); if (await ask("saveProfile", Object.fromEntries(new FormData(e.target)))) say(T("Збережено.")); } },
+  // What is saved stands as plain text, so nobody changes it by accident.
+  const writing = at.naming ?? !(p.name.trim() || p.badge.trim()), fact = (label, value) => h("div.fact", h("span.hint", label), h("strong", value || T("не вказано")));
+  let later; const save = (e) => { at.naming = true; const data = Object.fromEntries(new FormData(e.currentTarget)); clearTimeout(later); later = setTimeout(() => call("saveProfile", data), 200); };
+  return h(writing ? "form.form.scroll" : "div.form.facts.scroll", writing ? { oninput: save, onsubmit: async (e) => { e.preventDefault(); clearTimeout(later); const data = Object.fromEntries(new FormData(e.target)); if (!await ask("saveProfile", data)) return; say(T("Збережено.")); state = await call("state"); at.naming = !(data.name.trim() || data.badge.trim()); if (at.page === "profile") render(true); } } : {},
     state.user.code && codeBox(),
-    h("p.hint", T("Ці дані підставляються в бінди замість {ім'я} та {жетон}.")), h("div.two", field("name", T("Ім'я в грі"), T("Іван Коваль")), field("badge", T("Ідентифікаційний номер"), "77")), h("div", h("button.btn", T("Зберегти"))),
+    h("p.hint", T("Ці дані підставляються в бінди замість {ім'я} та {жетон}.")), ...writing ? [h("div.two", field("name", T("Ім'я в грі"), T("Іван Коваль")), field("badge", T("Ідентифікаційний номер"), "77")), h("div", h("button.btn", T("Зберегти")))]
+      : [h("div.two", fact(T("Ім'я в грі"), p.name), fact(T("Ідентифікаційний номер"), p.badge)), h("div", h("button.btn.second", { type: "button", onclick: () => { at.naming = true; render(true); document.querySelector("input[name=name]")?.focus(); } }, T("Змінити дані")))],
     h("div.set", h("div", h("h2", T`Ви увійшли як ${state.user.name}`), h("p.hint", T`Після виходу бінди залишаться на цьому комп'ютері.${state.user.admin ? "" : T(" Адміністратор бачить ваше ім'я, версію програми, час користування й журнал дій у Dodatok, зокрема назви біндів і пошукові запити. Тексти біндів, дані профілю й написане в грі до журналу не потрапляють.")}`)), h("button.btn.second", { type: "button", onclick: () => call("signOut") }, T("Вийти"))));
 }
 
@@ -944,6 +947,8 @@ async function openDesk() {
   if (sets) queue = Array.isArray(sets.sets) ? { list: sets.sets, total: sets.total, error: "" } : { list: [], total: 0, error: sets.error ?? T("Сайт не відповідає.") };
   if (r?.totals) desk = { data: r, error: "", version: desk.version + 1 }; else desk = { data: null, error: r?.error ?? T("Сайт не відповідає."), version: desk.version + 1 };
   if (at.page === "profile") render();
+  // They are read now; those that come later stay new.
+  const marks = desk.data?.ratings?.list ?? []; if (at.desk === "rates" && marks.some((r) => r.fresh)) call("ratesSeen", Math.max(...marks.map((r) => r.at)));
 }
 /** Asks the site to change something and shows the desk anew. */
 const change = async (done, ...what) => { if (await ask(...what)) { say(done); at.block = null; await openDesk(); render(true); } };
@@ -972,6 +977,17 @@ function ideasTab() {
       h("button.btn", { onclick: () => talk(i) }, i.talk ? T("Діалог") : T("Відповісти")),
       h("button.btn.second", { onclick: () => change(i.done ? T("Ідея знову серед нових.") : T("Ідею розглянуто."), "ideaDone", i.id, !i.done) }, i.done ? T("Повернути до нових") : T("Розглянуто")), sure(T("Видалити"), T("Точно видалити?"), () => change(T("Ідею видалено."), "ideaDrop", i.id), "btn.danger"))))))
     : h("div.empty", h("p", T("Ідей ще немає. Щойно хтось надішле свою, вона з'явиться тут, а біля вашої аватарки буде позначка.")));
+}
+/** What waits for the administrator. */
+const waits = () => ["ideas", "rates", "sets"].reduce((n, k) => n + (state.user[k] ?? 0), 0);
+/** What people think of the program: the mean, how many gave each mark, and who said what. */
+function ratesTab() {
+  const { counts = [], list = [] } = desk.data.ratings ?? {}, all = counts.reduce((n, c) => n + c, 0), most = Math.max(1, ...counts), box = (n, label) => h("div.stat", h("strong", n), h("span", label));
+  if (!all) return h("div.empty", h("p", T("Оцінок ще немає. Dodatok просить оцінити його після 10 використань, і відповіді з'являться тут.")));
+  const mean = counts.reduce((n, c, i) => n + c * (i + 1), 0) / all;
+  return h("div.scroll.desk.rates", h("div.stats", box(T`${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(mean)} з 10`, T("середня оцінка")), box(String(all), T("усього оцінок")), box(String(list.filter((r) => r.text).length), T("із коментарем"))),
+    h("div.marks-chart", { role: "img", "aria-label": counts.map((c, i) => `${i + 1}: ${c}`).join(", ") }, counts.map((c, i) => { const bar = h("i"); bar.style.height = `${c / most * 100}%`; return h("div", h("small", c ? String(c) : ""), h("div.column", bar), h("span", String(i + 1))); })),
+    h("ul.lines-list", list.map((r) => h("li", h("strong.score", String(r.score)), personOf(r), h("div.times", h("p.lines", r.text || h("span.hint", T("Без коментаря"))), h("span.hint", [when.format(r.at), r.version && T`версія ${versionName(r.version)}`].filter(Boolean).join(", "))), r.fresh && h("span.key.new", T("Нова"))))));
 }
 /** Sets that wait for the shop: each is read through here and only then stands on the shelf. */
 let queue = { list: null, total: 0, error: "" };
@@ -1103,6 +1119,24 @@ function showShot(src) {
   // The first press shows every dot of it, the next one the whole of it again.
   img.addEventListener("click", () => box.classList.toggle("full"));
   document.querySelector(".screen").append(box); box.showModal();
+}
+let rating = null;
+/** After ten uses a person is asked for a mark, once. It waits while they are writing something. */
+function askRating() {
+  if (!state.rate) { rating?.remove(); rating = null; return; }
+  if (rating || document.querySelector("dialog[open]") || at.edit || at.shop || at.page === "idea" || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const text = h("textarea", { rows: "3", maxlength: "500", placeholder: T("Що подобається, а що змінити?") }), go = h("button.btn", { disabled: true }, T("Надіслати")), trouble = h("p.bad", { role: "alert", hidden: true });
+  const marks = Array.from({ length: 10 }, (_, i) => h("label", h("input", { type: "radio", name: "score", value: String(i + 1), onchange: () => { go.disabled = false; } }), h("span", String(i + 1))));
+  const later = () => { if (!rating) return; const box = rating; rating = null; box.remove(); state.rate = false; call("rateLater"); };
+  const form = h("form", { onsubmit: async (e) => {
+    e.preventDefault(); go.disabled = true; trouble.hidden = true;
+    const r = await call("rate", Number(new FormData(form).get("score")), text.value);
+    if (r?.error) { trouble.textContent = r.error; trouble.hidden = false; go.disabled = false; return; }
+    state.rate = false; rating?.remove(); rating = null; say(T("Дякуємо за оцінку!"));
+  } }, h("h2", { id: "rate-title", tabindex: "-1", autofocus: true }, T("Як вам Dodatok?")), h("fieldset.scores", h("legend", T("Оцінка від 1 до 10")), marks), h("div.ends", h("span", T("погано")), h("span", T("чудово"))),
+    h("label", T("Коментар (необов'язково)"), text), trouble, h("p.hint", T("Оцінку, коментар і ваше ім'я побачить лише адміністратор Dodatok.")), h("div.rowed", go, h("button.btn.second", { type: "button", onclick: later }, T("Пізніше"))));
+  rating = h("dialog.rate", { "aria-labelledby": "rate-title", oncancel: (e) => { e.preventDefault(); later(); } }, form);
+  document.querySelector(".screen").append(rating); rating.showModal();
 }
 /** What is written and not sent yet, by the talk; "idea" is the new idea. Its words are kept in `at`, so they outlive a restart. */
 const drafts = {}, draftOf = (key) => drafts[key] ??= { text: "", shot: "" };
@@ -1576,7 +1610,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.rates, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");
@@ -1616,6 +1650,7 @@ function render(force) {
   }
   if (at.page === "news" && state.newsFresh) unread = state.news[0].version; else if (at.page !== "news") unread = "";
   showNotice();
+  if (!ALONE) askRating();
   mark();
   const key = at.page + (closed(at.page) ? "soon" : JSON.stringify([hidden(at.page), NEEDS[at.page]()]));
   const shell = document.querySelector(".shell"), s = ALONE ? null : sidebar();
