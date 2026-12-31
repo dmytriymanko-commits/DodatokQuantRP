@@ -415,3 +415,14 @@ test("what was read on the phone is read here, until the text changes again", ()
   const me = { binds: [], profile: {}, read: { laws: read } }, other = { binds: [] }; takeCopy(other, { ...DEFAULTS }, copyOf(me, DEFAULTS)); assert.deepEqual(other.read.laws, read);
   const live = { binds: [], profile: { name: "" }, notes: [] }, was = copyOf(live, DEFAULTS); live.notes.push({ id: "n", text: "нова", at: 1 }); live.profile.name = "І"; assert.deepEqual([was.notes, was.profile.name], [[], ""], "a copy does not change with the person's things");
 });
+
+test("the cloud copy is on by itself, but only after the person was told, and never for who refused", async () => {
+  const { cloudByDefault, cloudStarts } = await import("../src/copy.js");
+  assert.equal(cloudByDefault({}, undefined), true);
+  assert.equal(cloudStarts({}, undefined, 100), false, "nothing leaves before the words were seen");
+  assert.equal(cloudStarts({ cloudTold: 150 }, undefined, 100), false, "nor in the same run of the program");
+  assert.equal(cloudStarts({ cloudTold: 50 }, undefined, 100), true);
+  assert.equal(cloudStarts({ cloudTold: 50, cloudAsked: true, cloud: null }, undefined, 100), false, "turned off or refused");
+  assert.equal(cloudStarts({ cloudTold: 50 }, 77, 100), false, "a copy from another computer is asked about first");
+  assert.equal(cloudStarts({ cloudTold: 50, cloud: { on: true } }, undefined, 100), false);
+});

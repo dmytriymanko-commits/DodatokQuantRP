@@ -1653,6 +1653,13 @@ function showNotice() {
     const take = h("button.btn", { onclick: async () => { take.disabled = true; if (await ask("cloudTake")) { say(T("Ваші бінди, нотатки й налаштування відновлено.")); state = await call("state"); sideKey = null; render(true); } take.disabled = false; } }, T("Відновити"));
     return box.replaceChildren(h("p.lines", h("strong", T("У хмарі є ваша копія")), h("br"), T("Повернути з неї бінди, нотатки й налаштування? Те, що зараз тут, буде замінено.")), take, h("button.btn.second", { onclick: () => call("cloudLater") }, T("Не зараз")));
   }
+  // The copy starts by itself, but not before the person has read that it will.
+  if (!ALONE && !state.notice && state.cloudSoon) {
+    if (box.dataset.id === "cloud-soon") return;
+    box.hidden = false; box.dataset.id = "cloud-soon"; call("cloudTold");
+    return box.replaceChildren(h("p.lines", h("strong", T("Копія в хмарі вмикається сама")), h("br"), T("Ваші бінди, нотатки, таймери, тригери й налаштування зберігатимуться на сайті, щоб не загубитися й бути в телефоні. У Dodatok їх бачите лише ви. Не хочете, натисніть «Вимкнути», і нічого не надішлеться.")),
+      h("button.btn", { onclick: () => call("cloudOn") }, T("Зрозуміло")), h("button.btn.second", { onclick: () => call("cloudLater") }, T("Вимкнути")));
+  }
   const n = ALONE ? null : state.notice;
   if ((n ? String(n.id) : "") === (box.dataset.id ?? "")) return;
   box.hidden = !n; box.dataset.id = n ? n.id : "";
