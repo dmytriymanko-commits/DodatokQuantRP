@@ -46,3 +46,10 @@ test("takes the word away, writes the text, then Enter or the cursor", async () 
   assert.deepEqual(await run({ say: "Так", back: 2, enter: false }), [false, "Backspace Backspace Backspace «Так» Left Left"]);
   assert.deepEqual(await run({ say: "Так", back: 0, enter: true }, false), [false, ""]);
 });
+test("every trigger sends at once, and a later choice stays", async () => {
+  const { sendAtOnce } = await import("../src/triggers.js");
+  const me = { triggers: [{ word: ".а", text: "А", enter: false }, { word: ".б", text: "Б {|} б", enter: false }] };
+  assert.deepEqual(sendAtOnce(me).triggers.map((t) => t.enter), [true, false], "the one with a place for the cursor waits for the person");
+  me.triggers[0].enter = false; assert.equal(sendAtOnce(me).triggers[0].enter, false);
+  assert.ok(sendAtOnce({}).triggersSend);
+});

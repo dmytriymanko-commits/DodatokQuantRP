@@ -42,7 +42,7 @@ import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
-import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion } from "./triggers.js";
+import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, sendAtOnce } from "./triggers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
@@ -159,7 +159,7 @@ async function start() {
   /** This person's binds and profile. */
   function mine() {
     if (!user) throw new Error("not signed in");
-    return store.data.people[user.id] ??= { profile: { name: "", badge: "" }, binds: STARTER.map((b) => ({ enter: true, ...b, id: randomUUID() })), ownFolders: true, newsRead: "" };
+    return sendAtOnce(store.data.people[user.id] ??= { profile: { name: "", badge: "" }, binds: STARTER.map((b) => ({ enter: true, ...b, id: randomUUID() })), ownFolders: true, newsRead: "" });
   }
 
   // ---- What the tablet shows

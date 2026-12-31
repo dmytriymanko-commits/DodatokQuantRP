@@ -1436,7 +1436,7 @@ function timerForm(t) {
 }
 
 // ---- Triggers: a word that turns into a text while a person writes in the game
-const NEW_TRIGGER = { id: "", word: "", text: "", enter: false };
+const NEW_TRIGGER = { id: "", word: "", text: "", enter: true };
 function triggersPage() {
   const all = state.triggers, groups = [...new Set(all.map((t) => t.group))].filter(Boolean);
   if (at.group && !groups.includes(at.group)) at.group = "";
@@ -1450,7 +1450,7 @@ function triggersPage() {
   } }, icon("caret"));
   const enter = h("button.tool", { type: "button", "aria-label": T("Автонадсилання"), onclick: () => { d.enter = !d.enter; draw(); } }, icon("enter"));
   function draw() {
-    const marked = text.value.includes("{|}"); if (marked) d.enter = false;
+    const marked = text.value.includes("{|}"); if (marked) d.enter = false; else if (d.marked) d.enter = true; d.marked = marked;
     caret.setAttribute("aria-pressed", String(marked)); caret.title = T("Залишити курсор тут: поставте його в тексті й натисніть");
     enter.disabled = marked; enter.setAttribute("aria-pressed", String(d.enter)); enter.title = marked ? T("Недоступно разом із місцем курсора") : T("Автонадсилання: Enter одразу після заміни");
   }
