@@ -1,10 +1,10 @@
 import * as Shelf from "../src/shelf.js";
-import { onePress } from "../src/over.js";
+import { createHold, onePress } from "../src/over.js";
 import { LIMITS, settingsFrom } from "../src/config.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STARTER, choicesOf, choose, cleanBind, fill, missing, ownFolders, withoutRank, steps } from "../src/binds.js";
-import { isChatKey, opensChat, byAltGr, createWatcher, hotkeyFrom, isGlobal, knownHotkey } from "../src/hotkeys.js";
+import { STARTER, choicesOf, choose, cleanBind, fill, missing, ownFolders, withoutRank, steps, untouched } from "../src/binds.js";
+import { isChatKey, opensChat, byAltGr, createWatcher, hotkeyFrom, isGlobal, knownHotkey, writes } from "../src/hotkeys.js";
 import { addBinds, fileName, fromFile, readBinds, toFile } from "../src/bindfile.js";
 import { download, publicLink, theirHotkey } from "../src/protocol.js";
 import { hasFresh, visibleNews } from "../src/news.js";
@@ -12,7 +12,7 @@ import { inOrder, moved, stand } from "../ui/order.js";
 import { install, packed } from "../src/shop.js";
 import { PLAIN, columns, isWorn, keepInterface, useInterface, wear } from "../ui/looks.js";
 import { createPictures, kindOf, spot } from "../src/pictures.js";
-import { openStore } from "../src/store.js";
+import { openStore, spoiledLately } from "../src/store.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -380,4 +380,42 @@ test("a downloaded profile stays in its folder: out of the binder with the perso
   Shelf.workWith(me, r.folders); assert.deepEqual(me.off, ["", "EMS"]);
   Shelf.shelve(me, { id: "file:x", title: "x", from: "file", binds: [b("e", "X")], at: 3, more: true }); Shelf.shelve(me, { id: "file:x", title: "x", from: "file", binds: [b("f", "X")], at: 4, more: true }); assert.equal(Shelf.shelfList(me)[0].count, 2, "what the same file brings later joins it");
   Shelf.discard(me, "shop:7"); assert.equal(Shelf.shelfList(me).length, 1); assert.ok(me.binds.some((x) => x.id === "a"), "the binder keeps its binds");
+});
+
+test("a held key counts once, however long Windows repeats it, and a quick second press counts too", () => {
+  let down = new Set(), now = 0; const hold = createHold(() => down, () => now), press = (k) => hold.press(k);
+  down = new Set(["num1"]); assert.ok(press("num1")); for (; now < 4000; now += 33) { hold.look(); assert.ok(!press("num1")); }
+  down = new Set(); hold.look(); down = new Set(["num1"]); assert.ok(press("num1"), "let go for a moment, so it is a new press");
+  down = new Set(["Alt", "1"]); assert.ok(press("Alt+1")); down = new Set(["Alt"]); hold.look(); down = new Set(["Alt", "1"]); assert.ok(press("Alt+1"), "Alt stays down");
+  down = new Set(); now = 10_000; assert.ok(press("F9")); now += 500; assert.ok(!press("F9"), "a key nobody sees on the keyboard is judged by the time"); now += 2000; assert.ok(press("F9"));
+});
+
+test("keys that write go back to an open chat, the others only keep silent", () => {
+  assert.deepEqual(["num1", "Home", "Shift+num1", "Ctrl+V", "Ctrl+num1"].map(writes), Array(5).fill(true)); assert.deepEqual(["Alt+1", "F5", "Shift+F5", "G", "Mouse4"].map(writes), Array(5).fill(false));
+});
+
+test("whoever never had the binder has only what everybody gets", () => {
+  const mine = () => STARTER.map((b, i) => ({ enter: true, ...b, id: String(i) })); assert.ok(untouched(mine()));
+  const edited = mine(); edited[1].text += "!"; assert.ok(!untouched(edited)); assert.ok(!untouched(mine().slice(1))); assert.ok(!untouched([...mine(), { title: "Мій", text: "а", hotkey: "", folder: "" }])); assert.ok(!untouched([]));
+});
+
+test("odd names in braces stay as they are", () => {
+  for (const t of ["{constructor}", "{toString}", "{__proto__}"]) { assert.equal(fill(t, {}), t); assert.deepEqual(missing(t, {}), []); }
+});
+
+test("what came by a code is remembered, and a running timer runs on, after a copy is put back", () => {
+  const me = { binds: [["a", "code:ABCD2345"], ["b", 7], ["c", "code:<x>"]].map(([id, from]) => ({ id, title: id, folder: "", text: "т", hotkey: "", enter: true, from })), profile: {}, timers: [{ id: "t", title: "Т", seconds: 60, hotkey: "", end: 99 }, { id: "u", title: "У", seconds: 60, hotkey: "" }] };
+  const copy = JSON.parse(JSON.stringify(copyOf(me, DEFAULTS))); assert.equal(copy.timers[0].end, undefined); assert.ok(takeCopy(me, { ...DEFAULTS }, copy));
+  assert.deepEqual(me.binds.map((b) => b.from), ["code:ABCD2345", 7, undefined]); assert.deepEqual(me.timers.map((t) => t.end), [99, undefined]);
+});
+
+test("after a spoiled file nothing beside it is thrown away for a while", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "spoiled-")), "binder.json"); assert.equal(spoiledLately(file), false);
+  writeFileSync(file, "{oops"); openStore(file, () => ({})); assert.equal(spoiledLately(file), true); assert.equal(spoiledLately(file, Date.now() + 31 * 86_400_000), false); assert.equal(spoiledLately(join(file, "../no/x.json")), false);
+});
+
+test("a section the forum did not open takes no topic away", () => {
+  const laws = L.emptyLaws(), put = (id, from) => L.put(laws, { ...law(id, "а"), from }); put("1", "5"); put("2", "6"); put("3"); L.finish(laws, ["1", "2", "3"]);
+  for (let i = 0; i < 3; i++) assert.deepEqual(L.finish(laws, ["2"], 1, ["5"]), []); for (let i = 0; i < 3; i++) assert.deepEqual(L.finish(laws, [], 1, ["home"]), []);
+  L.finish(laws, ["1"], 1, []); assert.deepEqual(L.finish(laws, ["1"], 1, []).length, 2);
 });

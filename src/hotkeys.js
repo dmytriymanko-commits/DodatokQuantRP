@@ -32,6 +32,9 @@ export function isGlobal(hotkey) {
   return /^(F\d+|num.+|Insert|Home|End|PageUp|PageDown)$/.test(keys[0]) || mods.includes("Ctrl") || mods.includes("Alt");
 }
 
+/** Those of them that write or move something in an open chat, so the player gets them back while typing. */
+export const writes = (hotkey) => isGlobal(hotkey) && !partsOf(hotkey).some((k) => k === "Alt" || /^F\d+$/.test(k));
+
 /** Turns pressed keys into one name, the same whichever was pressed first. `everywhere` asks for keys that also work outside the game. */
 export function hotkeyFrom(codes, everywhere = false) {
   if (!Array.isArray(codes) || !codes.length) return {};

@@ -1,7 +1,11 @@
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 
 const read = (file) => { const data = JSON.parse(readFileSync(file, "utf8")); if (!data || typeof data !== "object") throw new Error("not a store"); return data; };
+/** Whether the file was found spoiled lately. What stands beside it may be missing from the copy, so nothing there is thrown away yet. */
+export function spoiledLately(file, now = Date.now()) {
+  try { return readdirSync(dirname(file)).some((f) => f.startsWith(`${basename(file)}.broken-`) && now - Number(f.split("-").at(-1)) < 30 * 86_400_000); } catch { return false; }
+}
 /**
  * A JSON file. It is replaced whole, so a power cut leaves the old or the new one, never half. The copy from the
  * last good start stands beside it: if the file is spoiled all the same, the person loses little instead of everything.
