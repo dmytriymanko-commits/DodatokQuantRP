@@ -36,7 +36,7 @@ export const asBind = (t) => ({ id: t.id, title: t.word, hotkey: t.hotkey, enter
 /** The lines after the first one, which has already gone in place of the word. */
 export const asRest = (t, rest, gap) => ({ ...asBind(t), steps: rest[0].wait ? rest : [{ wait: gap }, ...rest] });
 /** The settings of the binds as a trigger needs them: the text goes in whole, the lines not too close. */
-export const forTrigger = (settings) => ({ ...settings, instant: true, lineDelay: Math.max(LINE_GAP, settings.lineDelay), leastWait: LINE_GAP });
+export const forTrigger = (settings) => ({ ...settings, lineDelay: Math.max(LINE_GAP, settings.lineDelay), leastWait: LINE_GAP });
 
 /** A group of triggers rests as a whole while its name is in `mute`. Triggers without a group always work. */
 export const groupWorks = (me, group) => !group || !(me.mute ?? []).includes(group);
@@ -98,15 +98,15 @@ export function createTyped({ letter }) {
 }
 
 /** Takes the word away and writes the text. The space that finished the word goes too. Returns whether the line was sent. */
-export async function expand({ keyboard, sleep }, trigger, { say, back, enter }, { instant }) {
+export async function expand({ keyboard, sleep }, trigger, { say, back, enter }) {
   // The game must first take the space itself.
   await sleep(40);
   await keyboard.releaseModifiers();
   if (!keyboard.inGame()) return false;
   for (let i = 0; i <= trigger.word.length; i++) { keyboard.press("Backspace"); if (i % 4 === 3) await sleep(12); }
   await sleep(40);
-  await keyboard.write(say, instant);
-  await sleep(instant ? 20 : 60);
+  await keyboard.write(say, true);
+  await sleep(20);
   if (!keyboard.inGame()) return false;
   if (enter) { keyboard.press("Enter"); return true; }
   for (let i = 0; i < back; i++) { keyboard.press("Left"); if (i % 4 === 3) await sleep(8); }

@@ -21,8 +21,8 @@ export function createSender({ keyboard, sleep, onState = () => {}, onSent = () 
       if (!keyboard.inGame()) return T("Гра вже не на екрані, тож біндер зупинився.");
       // Stopped while the chat stands open: an empty line closes it.
       if (job.stopped) { keyboard.press("Enter"); return; }
-      await keyboard.write(step.say, settings.instant);
-      await sleep(settings.instant ? 20 : 60);
+      await keyboard.write(step.say, true);
+      await sleep(20);
       const more = job.steps.slice(i + 1).some((s) => s.say);
       if (!job.bind.enter && !(more && job.bind.lastWaits)) {
         for (let i = 0; i < (step.back ?? 0); i++) { keyboard.press("Left"); if (i % 4 === 3) await sleep(8); }
