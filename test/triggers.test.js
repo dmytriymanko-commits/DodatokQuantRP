@@ -60,7 +60,7 @@ test("checks a trigger and fills its text", () => {
   assert.deepEqual(expansion({ text: "Жетон {жетон}, {|}дякую", enter: true }, { badge: "77" }), { say: "Жетон 77, дякую", back: 5, enter: false, rest: [] });
 });
 test("takes the word away, writes the text, then Enter or the cursor", async () => {
-  const run = async (what, front = true) => { const log = [], keyboard = { inGame: () => front, press: (k) => log.push(k), releaseModifiers() {}, write: (t) => log.push(`«${t}»`) }; return [await expand({ keyboard, sleep: async () => {} }, { word: ".а" }, what, { instant: true }), log.join(" ")]; };
+  const run = async (what, front = true) => { const log = [], keyboard = { inGame: () => front, press: (k) => log.push(k), releaseModifiers() {}, write: (t) => log.push(`«${t}»`) }; return [await expand({ keyboard, sleep: async () => {} }, { word: ".а" }, what), log.join(" ")]; };
   assert.deepEqual(await run({ say: "Так", back: 0, enter: true }), [true, "Backspace Backspace Backspace «Так» Enter"]);
   assert.deepEqual(await run({ say: "Так", back: 2, enter: false }), [false, "Backspace Backspace Backspace «Так» Left Left"]);
   assert.deepEqual(await run({ say: "Так", back: 0, enter: true }, false), [false, ""]);
@@ -95,7 +95,7 @@ test("a trigger goes by its key like a bind, and the key travels with the copy",
   const { asBind } = await import("../src/triggers.js"), { copyOf, takeCopy } = await import("../src/copy.js"), { DEFAULTS } = await import("../src/config.js"), { createSender } = await import("../src/sender.js");
   const t = { id: "t", word: ".а", text: "/do Так", group: "", enter: true, hotkey: "F7" }, log = [];
   const sender = createSender({ sleep: async () => {}, keyboard: { inGame: () => true, releaseModifiers: async () => {}, press: (k) => log.push(k), write: async (s, instant) => log.push(`${s}|${instant}`) } });
-  await sender.send(asBind(t), {}, { ...DEFAULTS, instant: true }); assert.deepEqual(log, ["F6", "/do Так|true", "Enter"]);
+  await sender.send(asBind(t), {}, { ...DEFAULTS, instant: false }); assert.deepEqual(log, ["F6", "/do Так|true", "Enter"]);
   assert.equal(asBind({ ...t, text: "Так {|} ні" }).enter, false);
   const me = { binds: [{ id: "b", title: "Б", folder: "", text: "б", hotkey: "F8", enter: true }], profile: {}, triggers: [t, { ...t, id: "u", word: ".б", hotkey: "F8" }] }, there = { binds: [] };
   takeCopy(there, structuredClone(DEFAULTS), copyOf(me, DEFAULTS)); assert.deepEqual(there.triggers.map((x) => x.hotkey), ["F7", ""], "a key of a bind is not taken twice");

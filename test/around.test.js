@@ -209,8 +209,8 @@ test("the copy brings everything back, and nothing senseless comes with it", () 
   assert.deepEqual([other.binds.map((b) => [b.title, b.hotkey]), other.profile, other.notes, other.stars, other.timers.map((t) => t.hotkey), there.look, there.text], [[["А", ""], ["Моє фото", "F5"]], me.profile, me.notes, me.stars, ["F7"], "day", 1.2]);
   takeCopy(other, there, { ...copy, settings: { ...copy.settings, chatKey: ["T"] } }); assert.equal(typeof there.chatKey, "string");
   const before = structuredClone(there); for (const bad of [null, {}, { v: 2, binds: [] }, { v: 1 }]) assert.equal(takeCopy(other, there, bad), false); assert.deepEqual(there, before);
-  takeCopy(other, there, { v: 1, binds: [{ text: "" }, 5, { text: "ок", hotkey: "Nope" }], settings: { size: 99, look: "x", wall: "url(x)", showKey: "", order: [1, "laws"], own: { day: { wall: "red" } }, saved: [{ name: "a", look: "zzz" }], instant: "?" }, timers: [{ seconds: -1 }], stars: [{ book: "__proto__" }] });
-  assert.deepEqual([other.binds.filter((b) => !b.image).map((b) => [b.text, b.hotkey]), there.size, there.look, there.wall, there.showKey, there.order, there.own.day.wall, there.saved, there.instant, other.timers, other.stars], [[["ок", ""]], 1.4, "day", "", before.showKey, ["laws"], "", [], true, [], []]);
+  takeCopy(other, there, { v: 1, binds: [{ text: "" }, 5, { text: "ок", hotkey: "Nope" }], settings: { size: 99, look: "x", wall: "url(x)", showKey: "", order: [1, "laws"], own: { day: { wall: "red" } }, saved: [{ name: "a", look: "zzz" }] }, timers: [{ seconds: -1 }], stars: [{ book: "__proto__" }] });
+  assert.deepEqual([other.binds.filter((b) => !b.image).map((b) => [b.text, b.hotkey]), there.size, there.look, there.wall, there.showKey, there.order, there.own.day.wall, there.saved, other.timers, other.stars], [[["ок", ""]], 1.4, "day", "", before.showKey, ["laws"], "", [], [], []]);
 });
 test("the clipboard goes back as it was, and copied files are left alone", async () => {
   class Item { constructor(parts) { this.parts = parts; this.types = Object.keys(parts); } async getType(t) { return this.parts[t]; } }
@@ -218,6 +218,7 @@ test("the clipboard goes back as it was, and copied files are left alone", async
   const clip = createClip({ read: async () => now, readText: async () => now[0]?.parts["text/plain"] ?? "", writeText: async (t) => { now = [new Item({ "text/plain": t })]; }, write: async (items) => { now = items; }, clear: () => { now = []; } }, Item);
   for (const was of [[], [new Item({ "text/plain": "моє", "text/html": "<b>моє</b>" })], [new Item({ "image/png": "картинка" })]]) { now = was; const back = await clip.keep(); await clip.writeText("бінд"); await back(); assert.deepEqual(now, was); }
   now = [new Item({ "text/uri-list": "файл", "text/plain": "файл" })]; assert.equal(await clip.keep(), null);
+  const raw = { files: () => true, keep: async () => "files" }; assert.equal(await createClip({}, Item, raw).keep(), "files", "Windows keeps copied files itself");
 });
 test("the interface of the owner is the first one people see, and nobody loses their own", () => {
   const seen = (s) => { const { look, corners, text } = settingsFrom(s); return [look, corners, text]; }, first = ["pine", "soft", 0.95];
@@ -329,11 +330,11 @@ test("every answer to an idea is told once, where the person will see it", async
 });
 
 test("everybody begins with the same short pauses once, and what they choose afterwards stays", () => {
-  const pace = ({ openDelay, lineDelay, instant }) => [openDelay, lineDelay, instant];
-  assert.deepEqual(pace(settingsFrom({ openDelay: 200, lineDelay: 1500, instant: false })), [100, 200, true]);
-  assert.deepEqual(pace(settingsFrom({ swift: true, openDelay: 0, lineDelay: 3000, instant: false })), [100, 200, false], "from 1.30.0: only the pauses");
-  assert.deepEqual(pace(settingsFrom({ ...settingsFrom({}), lineDelay: 3000, instant: false })), [100, 3000, false]);
-  const here = settingsFrom({}), old = { v: 1, binds: [], settings: { lineDelay: 1500, chatKey: "/" } }; takeCopy({ binds: [] }, here, old); assert.deepEqual([...pace(here), here.chatKey], [100, 200, true, "/"]);
+  const pace = ({ openDelay, lineDelay, instant }) => [openDelay, lineDelay, instant]; // nobody types letter by letter any more
+  assert.deepEqual(pace(settingsFrom({ openDelay: 200, lineDelay: 1500, instant: false })), [100, 200, undefined]);
+  assert.deepEqual(pace(settingsFrom({ swift: true, openDelay: 0, lineDelay: 3000, instant: false })), [100, 200, undefined], "from 1.30.0: only the pauses");
+  assert.deepEqual(pace(settingsFrom({ ...settingsFrom({}), lineDelay: 3000, instant: false })), [100, 3000, undefined]);
+  const here = settingsFrom({}), old = { v: 1, binds: [], settings: { lineDelay: 1500, chatKey: "/" } }; takeCopy({ binds: [] }, here, old); assert.deepEqual([...pace(here), here.chatKey], [100, 200, undefined, "/"]);
   takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, lineDelay: 0 } }); assert.equal(here.lineDelay, 200);
   takeCopy({ binds: [] }, here, { ...old, settings: { swift: true, paced: true, lineDelay: 10_000 } }); assert.equal(here.lineDelay, 10_000);
 });

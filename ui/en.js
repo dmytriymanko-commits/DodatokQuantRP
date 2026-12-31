@@ -859,8 +859,6 @@ export const EN = {
   "У вас {}": "You have {}",
   "Біндів ще немає": "No binds yet",
   "Таймерів ще немає": "No timers yet",
-  "Надсилати одразу, без друкування": "Send at once, without typing",
-  "Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах.": "Every message appears in the chat whole. Turn off to type letter by letter.",
   "Тут нічого немає.": "There is nothing here.",
   "Не вдалося підключити планшет": "The tablet was not connected",
   "Поверніться до Dodatok і натисніть «Увійти на сайті» ще раз.": "Go back to Dodatok and press “Sign in on the site” again.",

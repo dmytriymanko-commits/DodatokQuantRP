@@ -447,7 +447,7 @@ function binderPage() {
     h("div.tabs", { role: "group", "aria-label": T("Профілі") }, tab("", T("Усі")), folders.map(profile), folders.length > 0 && nextKey()), folders.includes(at.dropSet) && dropping(at.dropSet),
     (at.folder || state.binds.length > 5) && h("div.set-bar", at.folder && setCode(at.folder), state.binds.length > 5 && find), worksNow(folders, works), none,
     list || h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
-    h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування")), h("label.check", { title: T("Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.") }, hintsSwitch(), T("Підказка з клавішами поверх гри"))));
+    h("div.rowed.under", h("label.check", { title: T("Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.") }, hintsSwitch(), T("Підказка з клавішами поверх гри"))));
 }
 
 // ---- The hint above the game: which key sends what
@@ -1369,8 +1369,6 @@ function forumTab() {
   return [h("p.hint", T("Кнопка оновлює тексти в усіх користувачів: у тих, хто онлайн, приблизно за хвилину, в інших під час запуску.")),
     line("laws", T("Законодавча база"), T("Сама оновлюється щодня о 00:01.")), line("rules", T("Правила сервера"), T("Самі оновлюються раз на тиждень, у понеділок о 00:01."))];
 }
-/** Whole messages at once, or letter by letter as before. */
-function instantSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Надсилати одразу, без друкування"), onchange: () => call("set", "instant", box.checked) }); box.checked = state.settings.instant; return box; }
 function framelessSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Гра у вікні без рамок"), onchange: () => call("set", "borderless", box.checked) }); box.checked = state.settings.borderless; return box; }
 function settingsPage() {
   const s = state.settings, u = state.update;
@@ -1396,7 +1394,7 @@ function settingsPage() {
     !closed("binder") && row(T("Рамка підказки"), T("Тонка лінія навколо підказки, у грі теж."), framed),
     !closed("binder") && row(T("Клавіша знімка екрана"), T("Та, якою робить знімок ваша програма, наприклад Steam чи NVIDIA. Dodatok натисне її після позначених біндів."), capture(s.shotKey, s.shotKey, (k) => ask("set", "shotKey", k))),
     !closed("binder") && row(T("Клавіша запису відео"), T("Так само для запису: її натискає Dodatok, а знімає ваша програма."), capture(s.recordKey, s.recordKey, (k) => ask("set", "recordKey", k))),
-    row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), row(T("Надсилати одразу, без друкування"), T("Кожне повідомлення з'являється в чаті цілим. Вимкніть, щоб текст друкувався по літерах."), instantSwitch()),
+    row(T("Клавіша чату в грі"), T("Та, якою ви самі відкриваєте чат: літера, цифра чи символ."), capture(s.chatKey, s.chatKey, (k) => ask("set", "chatKey", k), { clear: false, everywhere: "chat" })), 
     row(T("Пауза після відкриття чату"), T("Збільште, якщо зникає початок фрази."), range("openDelay", 0, 10_000, 100, seconds)), row(T("Пауза між повідомленнями"), T("Без паузи всі рядки бінда йдуть одразу. Збільште, якщо сервер вважає це флудом."), range("lineDelay", 0, 10_000, 100, seconds)),
     row(T("Сповіщати Windows про зміни в законах і правилах"), null, notify),
     row(T("Гра у вікні без рамок"), T("Поки гру закрито, Dodatok сам перемикає її з повного екрана на «Вікно без рамок», щоб його було видно поверх гри. Вимкніть, якщо хочете обирати режим у грі самі."), framelessSwitch()),
@@ -1719,7 +1717,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.instant, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.rates, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.rates, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");

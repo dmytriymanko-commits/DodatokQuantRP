@@ -8,6 +8,12 @@ const user = koffi.load("user32.dll"), kernel = koffi.load("kernel32.dll"), adv 
 const GetForegroundWindow = user.func("intptr_t __stdcall GetForegroundWindow()");
 const SetForegroundWindow = user.func("bool __stdcall SetForegroundWindow(intptr_t)");
 const OpenClipboard = user.func("bool __stdcall OpenClipboard(intptr_t)"), CloseClipboard = user.func("bool __stdcall CloseClipboard()");
+const EmptyClipboard = user.func("bool __stdcall EmptyClipboard()"), EnumClipboardFormats = user.func("uint32_t __stdcall EnumClipboardFormats(uint32_t)"), IsClipboardFormatAvailable = user.func("bool __stdcall IsClipboardFormatAvailable(uint32_t)");
+const GetClipboardData = user.func("intptr_t __stdcall GetClipboardData(uint32_t)"), SetClipboardData = user.func("intptr_t __stdcall SetClipboardData(uint32_t, intptr_t)");
+const GetClipboardFormatNameW = user.func("int __stdcall GetClipboardFormatNameW(uint32_t, void*, int)");
+const GlobalAlloc = kernel.func("intptr_t __stdcall GlobalAlloc(uint32_t, size_t)"), GlobalFree = kernel.func("intptr_t __stdcall GlobalFree(intptr_t)"), GlobalSize = kernel.func("size_t __stdcall GlobalSize(intptr_t)");
+const GlobalLock = kernel.func("intptr_t __stdcall GlobalLock(intptr_t)"), GlobalUnlock = kernel.func("bool __stdcall GlobalUnlock(intptr_t)");
+const copyOut = kernel.func("RtlMoveMemory", "void", [koffi.out("void *"), "intptr_t", "size_t"]), copyIn = kernel.func("RtlMoveMemory", "void", ["intptr_t", "void *", "size_t"]);
 const IsWindow = user.func("bool __stdcall IsWindow(intptr_t)");
 const IsIconic = user.func("bool __stdcall IsIconic(intptr_t)");
 const ShowWindow = user.func("bool __stdcall ShowWindow(intptr_t, int)");
@@ -74,7 +80,54 @@ function elevated(pid) {
   return !read || value.readUInt32LE() !== 0;
 }
 
-export function createKeyboard({ games, clipboard }) {
+/** Does something while the clipboard is open. False when another program holds it all this time. */
+async function opened(work) {
+  for (let i = 0; i < 20; i++) {
+    if (OpenClipboard(0)) { try { return work(); } finally { CloseClipboard(); } }
+    await sleep(10);
+  }
+  return false;
+}
+const FILES = 15;
+/** These hold a handle of a picture or belong to a running program, not bytes that may be copied. */
+const alive = (format) => {
+  if ([2, 3, 9, 14].includes(format) || (format >= 0x80 && format <= 0x8f) || (format >= 0x200 && format < 0x400)) return true;
+  if (format < 0xc000) return false;
+  const text = Buffer.alloc(256), n = GetClipboardFormatNameW(format, text, 127);
+  return ["DataObject", "Ole Private Data"].includes(text.toString("utf16le", 0, n * 2));
+};
+/** The clipboard as Windows holds it: for copied files and whatever else Electron cannot put back. */
+export const rawClip = {
+  files: () => IsClipboardFormatAvailable(FILES),
+  async keep() {
+    const kept = [];
+    const read = await opened(() => {
+      for (let format = EnumClipboardFormats(0); format; format = EnumClipboardFormats(format)) {
+        if (alive(format)) continue;
+        const handle = GetClipboardData(format), size = handle ? Number(GlobalSize(handle)) : 0, from = size ? GlobalLock(handle) : 0;
+        if (!from) continue;
+        const bytes = Buffer.alloc(size); copyOut(bytes, from, size); GlobalUnlock(handle);
+        kept.push([format, bytes]);
+      }
+      return true;
+    });
+    if (!read || !kept.length) return null;
+    return () => opened(() => {
+      EmptyClipboard();
+      for (const [format, bytes] of kept) {
+        const handle = GlobalAlloc(2, bytes.length), to = handle ? GlobalLock(handle) : 0;
+        if (!to) continue;
+        copyIn(to, bytes, bytes.length); GlobalUnlock(handle);
+        // From here on the memory belongs to Windows, unless it refused.
+        if (!SetClipboardData(format, handle)) GlobalFree(handle);
+      }
+      return true;
+    });
+  },
+};
+
+/** `onTyped` hears of a text that had to go letter by letter, because the clipboard could not be used. */
+export function createKeyboard({ games, clipboard, onTyped = () => {} }) {
   let game; // the last game window that was in front
   const isGame = (name) => games().some((g) => g.toLowerCase() === name.toLowerCase());
   const front = () => {
@@ -108,6 +161,11 @@ export function createKeyboard({ games, clipboard }) {
     owned = null;
     return false;
   });
+  /** Another program may hold the clipboard for a moment, so one refusal is not the last word. */
+  const borrow = async (text) => {
+    for (let i = 0; i < 5; i++) { if (i) await sleep(40); if (await lend(text)) return true; }
+    return false;
+  };
   /** Programs that watch the clipboard may open it after a change, and a paste at that moment brings nothing. Waits until it is free. */
   const settled = async () => {
     for (let i = 0, free = 0; i < 40 && free < 2; i++) { await sleep(5); if (OpenClipboard(0)) { CloseClipboard(); free++; } else free = 0; }
@@ -160,13 +218,14 @@ export function createKeyboard({ games, clipboard }) {
     /** At once through the clipboard, which gets back what the person had there, or letter by letter. */
     async write(text, instant) {
       clearTimeout(returning);
-      if (instant && await lend(text)) {
+      if (instant && await borrow(text)) {
         await settled();
         send([event("Ctrl"), event("V")]); send([event("V", true), event("Ctrl", true)]);
         // A slow game reads the clipboard late: given back too early, it would send the person's own copy into the chat.
         returning = setTimeout(giveBack, 1500);
         return void await sleep(90);
       }
+      if (instant) onTyped();
       for (let i = 0; i < text.length; i++) {
         const scan = text.charCodeAt(i);
         send([{ scan, flags: UNICODE }, { scan, flags: UNICODE | UP }]);
