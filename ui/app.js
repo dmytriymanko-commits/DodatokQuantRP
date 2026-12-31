@@ -1,4 +1,4 @@
-import { inOrder, moved, sortable, sortableTiles } from "./order.js";
+import { inOrder, moved, sortable, sortableTiles, tilesOf } from "./order.js";
 import { pulled } from "./pulled.js";
 import { risky } from "./risky.js";
 import { safeKey } from "./keys.js";
@@ -1530,10 +1530,10 @@ function homePage() {
   if (stars.length) all.push(["stars", h("section.tile", { "data-tile": "stars" }, h("h2", icon("star"), h("span", T("Обране"))), h("ul", stars.map((s) => h("li.clocked", h("button.go", { onclick: () => { at.goto = s.text; follow(`${s.book}:${s.id}`); }, title: s.text.slice(0, 600) }, h("span", s.text.replace(/\s+/g, " ").slice(0, 160))), sendLaw(s.book, s.id, s.text)))))]);
   const asked = helpFound(guide(), "", closed), first = [...asked[0].list.slice(1, 2), ...(asked[1].need === "binder" ? asked[1].list.slice(0, 2) : asked[0].list.slice(2, 4))];
   all.push(tile("help", T("Питання й відповіді"), "help", () => open("help"), h("ul", first.map(([q]) => line(q, () => { at.ask = ""; at.asked = [q]; open("help"); })), line(T("Усі питання"), () => { at.ask = ""; open("help"); }))));
-  // Until a person moves a tile, they stand as the sections do in the menu.
+  // Until a person moves a tile or a section of the menu, they stand as the owner has them.
   const tiles = h("div.home.scroll",
     told && h("section.tile.wide", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", told.text)),
-    inOrder(all, state.settings.tiles).map(([, x]) => x));
+    inOrder(all, tilesOf(state.settings)).map(([, x]) => x));
   sortableTiles(tiles, (order) => {
     const held = document.activeElement?.closest("[data-tile]")?.dataset.tile;
     if (order) { state.settings.tiles = order; call("set", "tiles", order); }

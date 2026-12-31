@@ -28,6 +28,7 @@ import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
 import { createPictures } from "../src/pictures.js";
 import { copyOf, takeCopy } from "../src/copy.js";
+import { tilesOf } from "../ui/order.js";
 import { answerOf, partsFor } from "../src/explain.js";
 import { PIECE, cardsIn, piecesOf, printOf, readyFor, tidyCards, topicsOf } from "../src/lore.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "../src/move.js";
@@ -220,6 +221,9 @@ test("the interface of the owner is the first one people see, and nobody loses t
   const seen = (s) => { const { look, corners, text } = settingsFrom(s); return [look, corners, text]; }, first = ["pine", "soft", 0.95];
   assert.deepEqual([seen(), seen({ look: "", corners: "", text: 1 })], [first, first]);
   assert.deepEqual([seen({ look: "day", corners: "", text: 1 }), seen({ look: "", corners: "", text: 1.2 })], [["day", "", 1], ["", "", 1.2]]);
+  assert.deepEqual([{}, { tiles: ["notes"] }, { order: ["rules"], tiles: [] }].map((s) => tilesOf(s)[0]), ["binder", "notes", undefined]);
+  const fill = (s) => settingsFrom(s).hintsFill; assert.deepEqual([fill(), fill({ hintsFill: .15 }), fill({ hintsFill: .5 }), fill({ ...settingsFrom({}), hintsFill: .15 })], [0, 0, .5, .15]);
+  const back = settingsFrom({}); takeCopy({ binds: [] }, back, { v: 1, binds: [], settings: { hintsFill: .15 } }); assert.equal(back.hintsFill, 0);
 });
 
 test("a key carries settings, binds and profile, and only the right key opens them", () => {
