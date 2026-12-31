@@ -38,6 +38,18 @@ export const asRest = (t, rest, gap) => ({ ...asBind(t), steps: rest[0].wait ? r
 /** The settings of the binds as a trigger needs them: the text goes in whole, the lines not too close. */
 export const forTrigger = (settings) => ({ ...settings, instant: true, lineDelay: Math.max(LINE_GAP, settings.lineDelay), leastWait: LINE_GAP });
 
+/** A group of triggers rests as a whole while its name is in `mute`. Triggers without a group always work. */
+export const groupWorks = (me, group) => !group || !(me.mute ?? []).includes(group);
+export const triggersAtWork = (me) => (me.triggers ?? []).filter((t) => groupWorks(me, t.group));
+/** Forgets groups that are gone, so a new one with the same name is not silent. */
+export function tidyMute(me) { if (me.mute) me.mute = [...new Set(me.mute)].filter((g) => g && (me.triggers ?? []).some((t) => t.group === g)); }
+/** Turns a group on or off. False when there is no such group. */
+export function turnGroup(me, group, on) {
+  if (!group || !(me.triggers ?? []).some((t) => t.group === group)) return false;
+  me.mute = [...(me.mute ?? []).filter((g) => g !== group), ...on ? [] : [group]]; tidyMute(me);
+  return true;
+}
+
 /** Every trigger sends its text by itself. The older ones are switched on once; what a person turns off later stays off. */
 export function sendAtOnce(me) {
   if (me.triggersSend) return me;

@@ -100,3 +100,15 @@ test("a trigger goes by its key like a bind, and the key travels with the copy",
   const me = { binds: [{ id: "b", title: "Б", folder: "", text: "б", hotkey: "F8", enter: true }], profile: {}, triggers: [t, { ...t, id: "u", word: ".б", hotkey: "F8" }] }, there = { binds: [] };
   takeCopy(there, structuredClone(DEFAULTS), copyOf(me, DEFAULTS)); assert.deepEqual(there.triggers.map((x) => x.hotkey), ["F7", ""], "a key of a bind is not taken twice");
 });
+
+test("a group of triggers rests as a whole, here and in the copy, and is forgotten when it is gone", async () => {
+  const { groupWorks, tidyMute, triggersAtWork, turnGroup } = await import("../src/triggers.js"), { copyOf, takeCopy } = await import("../src/copy.js"), { merge } = await import("../src/merge.js"), { DEFAULTS } = await import("../src/config.js");
+  const t = (id, group) => ({ id, word: `.${id}${id}`, text: id, group, enter: true }), me = { binds: [], profile: {}, triggers: [t("a", "LSPD"), t("b", "EMS"), t("c", "")] };
+  assert.equal(triggersAtWork(me).length, 3); assert.ok(turnGroup(me, "LSPD", false)); assert.deepEqual(triggersAtWork(me).map((x) => x.id), ["b", "c"]);
+  assert.ok(!turnGroup(me, "", false)); assert.ok(!turnGroup(me, "нема", false)); assert.ok(groupWorks(me, ""));
+  const there = { binds: [], profile: {} }, copy = copyOf(me, DEFAULTS); takeCopy(there, structuredClone(DEFAULTS), copy); assert.deepEqual(there.mute, ["LSPD"]);
+  const { mute, ...old } = copy; takeCopy(there, structuredClone(DEFAULTS), old); assert.deepEqual(there.mute, ["LSPD"], "an older copy turns nothing on");
+  assert.deepEqual(merge(copy, copy, old).mute, ["LSPD"]); assert.deepEqual(merge(copy, copy, { ...copy, mute: ["LSPD", "EMS"] }).mute, ["LSPD", "EMS"]); assert.deepEqual(merge(copy, { ...copy, mute: [] }, copy).mute, []);
+  turnGroup(me, "LSPD", true); assert.deepEqual(me.mute, []);
+  turnGroup(me, "EMS", false); me.triggers = me.triggers.filter((x) => x.group !== "EMS"); tidyMute(me); assert.deepEqual(me.mute, []);
+});

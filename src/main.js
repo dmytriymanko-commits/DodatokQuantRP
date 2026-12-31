@@ -42,7 +42,7 @@ import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
-import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, asBind, asRest, forTrigger, sendAtOnce } from "./triggers.js";
+import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, asBind, asRest, forTrigger, sendAtOnce, tidyMute, triggersAtWork, turnGroup } from "./triggers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
@@ -168,7 +168,7 @@ async function start() {
     if (!user) return base;
     const me = mine(); Shelf.adopt(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], mute: me.mute ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       ...noticeOf(user.notice, me), news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -466,7 +466,7 @@ async function start() {
     if (works && settings.on && settings.setKey && inGame && !shutBinder()) { wanted[settings.setKey] = turnProfile; quiet.add(settings.setKey); }
     if (works && settings.on && inGame) for (const b of atWork().sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey && !wanted[b.hotkey]) { wanted[b.hotkey] = () => fire(b.id); quiet.add(b.hotkey); }
     if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => timers.toggle(t.id); quiet.add(t.hotkey); }
-    if (works && settings.on && inGame && !shutTriggers()) for (const t of mine().triggers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => fireTrigger(t.id); quiet.add(t.hotkey); }
+    if (works && settings.on && inGame && !shutTriggers()) for (const t of triggersAtWork(mine())) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => fireTrigger(t.id); quiet.add(t.hotkey); }
     // While a new key is being chosen, the old ones must reach the form.
     if (choosing) for (const k of Object.keys(wanted)) delete wanted[k];
     actions = wanted;
@@ -495,7 +495,7 @@ async function start() {
   const typed = createTyped({ letter: keyboard.letter });
   let expanding = false;
   const shutTriggers = () => !user?.admin && (user?.closed ?? []).includes("triggers");
-  const triggersNow = () => user && !frozen() && settings.on && !choosing && !shutTriggers() ? mine().triggers ?? [] : [];
+  const triggersNow = () => user && !frozen() && settings.on && !choosing && !shutTriggers() ? triggersAtWork(mine()) : [];
   async function replaceWord(trigger) {
     const empty = missing(trigger.text, mine().profile);
     if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`);
@@ -1164,14 +1164,16 @@ async function start() {
       if (error) return { error };
       if (!old && all.length >= TRIGGERS_MAX) return { error: T`Тригерів уже ${TRIGGERS_MAX}. Видаліть зайвий.` };
       if (old) Object.assign(old, trigger); else all.push({ ...trigger, id: randomUUID() });
-      typed.reset(); store.save(); push();
+      tidyMute(me); typed.reset(); store.save(); hotkeys(true); push();
     },
     triggersDrop(group) {
       const me = mine(), all = me.triggers ?? [], left = all.filter((t) => !group || t.group !== String(group));
-      if (left.length < all.length) { me.triggers = left; store.save(); hotkeys(true); push(); }
+      if (left.length < all.length) { me.triggers = left; tidyMute(me); store.save(); hotkeys(true); push(); }
       return { gone: all.length - left.length };
     },
-    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); hotkeys(true); push(); },
+    triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); tidyMute(me); store.save(); hotkeys(true); push(); },
+    /** Turns a group of triggers on or off, words and keys alike. */
+    triggersTurn(group, on) { if (turnGroup(mine(), String(group), on === true)) { typed.reset(); store.save(); hotkeys(true); push(); } },
     /** The key that sends a trigger without its word; "" takes it away. */
     triggerKey(id, hotkey) {
       const me = mine(), t = (me.triggers ?? []).find((x) => x.id === id), key = hotkey ? knownHotkey(hotkey) : "";

@@ -10,7 +10,7 @@ import { readOf } from "./merge.js";
 import { FLAGS } from "./protocol.js";
 import { minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer } from "./timers.js";
-import { TRIGGERS_MAX, cleanTrigger } from "./triggers.js";
+import { TRIGGERS_MAX, cleanTrigger, tidyMute } from "./triggers.js";
 
 export const NOTES_MAX = 200, NOTE_MAX = 20_000, STARS_MAX = 200, STAR_MAX = 8000;
 /** Those that belong to this computer stay here: the language, the programs of the game, the picture on the wallpaper, and whether it is on. */
@@ -21,7 +21,7 @@ const MINE = Object.keys(DEFAULTS).filter((k) => !HERE.has(k));
 export function copyOf(me, settings) {
   return structuredClone({
     v: 1, binds: me.binds.filter((b) => b.image === undefined), profile: me.profile, off: me.off ?? [], notes: me.notes ?? [], stars: me.stars ?? [],
-    read: readOf(me.read), triggers: me.triggers ?? [], timers: (me.timers ?? []).map(({ end, ...t }) => t), settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
+    read: readOf(me.read), triggers: me.triggers ?? [], mute: me.mute ?? [], timers: (me.timers ?? []).map(({ end, ...t }) => t), settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
   });
 }
 export const printOf = (copy) => createHash("sha256").update(JSON.stringify(copy)).digest("base64url");
@@ -84,6 +84,8 @@ export function takeCopy(me, settings, data) {
   if (data.read) me.read = readOf(data.read);
   // A copy made before there were triggers takes none away.
   if (Array.isArray(data.triggers)) { me.triggers = []; for (const t of list(data.triggers, TRIGGERS_MAX)) { const { trigger } = cleanTrigger(t, me.triggers); if (trigger) me.triggers.push({ ...trigger, id: own(t.id), ...t.hotkey && { hotkey: free(t.hotkey) } }); } }
+  if (Array.isArray(data.mute)) me.mute = data.mute.filter((g) => typeof g === "string").slice(0, TRIGGERS_MAX);
+  tidyMute(me);
   // A countdown is not in the copy; one that runs here goes on.
   const running = new Map((me.timers ?? []).filter((t) => t.end).map((t) => [t.id, t.end]));
   me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); if (!timer) return []; const id = own(t.id); return [{ ...timer, id, hotkey: free(t.hotkey), ...running.has(id) && { end: running.get(id) } }]; });

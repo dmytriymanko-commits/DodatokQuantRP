@@ -440,10 +440,14 @@ dialog.rate { width: min(30rem, calc(100% - 48px)); max-height: calc(100% - 48px
 @media (prefers-reduced-motion: reduce) { .flake, .bulb-light { animation: none; } .flake { top: var(--still); } }
 
 /* A cross on the tab of a bind profile */
-.closable { position: relative; display: inline-flex; } .tabs .closable > button:first-child { max-width: 17rem; padding-right: 1.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.closable { position: relative; display: inline-flex; } .tabs .closable > button:nth-child(2) { max-width: 18rem; padding-left: 1.9rem; padding-right: 1.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs .closable .shut { position: absolute; right: 3px; top: 50%; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; transform: translateY(-50%); border-radius: 50%; color: inherit; opacity: .65; } .closable .shut .i { width: 11px; height: 11px; }
 .closable .lit + .shut { color: var(--on-pen); } .tabs .closable .shut:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; background: color-mix(in srgb, currentColor 22%, transparent); }
 .home .noticed .btn { margin-top: 12px; }
-.trigger-page .closable > button:first-child { padding-right: 2.1rem; } .trigger-page .closable .shut { right: 7px; } .trigger-page > .alert { margin: 8px 0; } .triggers .drop svg.i { width: 15px; height: 15px; }
+.trigger-page .closable > button:nth-child(2) { padding-left: 2.1rem; padding-right: 2.1rem; } .trigger-page .closable .shut { right: 7px; } .trigger-page > .alert { margin: 8px 0; } .triggers .drop svg.i { width: 15px; height: 15px; }
 button.tool.drop[data-sure] { color: var(--wall); }
 .triggers .change { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 0; border-radius: calc(99px * var(--pill)); background: var(--lift); color: var(--ink); font-size: .86rem; cursor: pointer; } .triggers .change svg.i { width: 15px; height: 15px; } .triggers .acts:has([data-sure]) .change { display: none; }
+.tabs .closable .lamp-dot { position: absolute; z-index: 1; left: 5px; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; transform: translateY(-50%); border-radius: 50%; background: none; color: inherit; }
+.lamp-dot i { box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--soft); } .lamp-dot[aria-checked=true] i { border-color: #5fd68b; background: #5fd68b; box-shadow: 0 0 7px #5fd68b99; } .tabs .closable .lamp-dot:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
+.closable:has(.lit) .lamp-dot { color: var(--on-pen); } .closable:has(.lit) .lamp-dot i { border-color: var(--on-pen); background: var(--on-pen); box-shadow: none; }
+.trigger-page > .hint.warn { margin-bottom: 8px; } .closable.resting > button:nth-child(2) { opacity: .6; } .triggers li.resting:not(:hover, :focus-within) { opacity: .5; }
