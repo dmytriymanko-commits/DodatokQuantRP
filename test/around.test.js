@@ -29,6 +29,7 @@ import { partOf } from "../ui/rules.js";
 import { createPictures } from "../src/pictures.js";
 import { copyOf, takeCopy } from "../src/copy.js";
 import { tilesOf } from "../ui/order.js";
+import * as Rating from "../src/rating.js";
 import { answerOf, partsFor } from "../src/explain.js";
 import { PIECE, cardsIn, piecesOf, printOf, readyFor, tidyCards, topicsOf } from "../src/lore.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "../src/move.js";
@@ -64,7 +65,7 @@ test("a closed program says why, and only the administrator is one", async () =>
   const who = (code, body) => createSite({ url: "https://s.test", version: "1.3.0", using: () => true, fetch: async (_, o) => { assert.deepEqual([o.headers["x-dodatok"], o.headers["x-dodatok-use"]], ["1.3.0", "1"]); return json(code, body); } }).who("x");
   assert.deepEqual(await who(401, { error: "blocked", reason: "Спам" }), { blocked: "Спам" }); assert.equal(await who(401, { error: "not connected" }), null);
   const u = { id: "1", name: "Б", username: "b", avatar: "" };
-  assert.deepEqual(await who(200, { ...u, admin: true, ideas: 3 }), { ...u, admin: true, ideas: 3, sets: 0 }); assert.deepEqual((await who(200, { ...u, judged: [{ title: "Патруль", reason: "Ні", at: 5, more: 1 }] })).judged, [{ title: "Патруль", reason: "Ні", at: 5 }]); assert.deepEqual(await who(200, { ...u, admin: "yes", ideas: 3 }), u);
+  assert.deepEqual(await who(200, { ...u, admin: true, ideas: 3 }), { ...u, admin: true, ideas: 3, rates: 0, sets: 0 }); assert.deepEqual((await who(200, { ...u, judged: [{ title: "Патруль", reason: "Ні", at: 5, more: 1 }] })).judged, [{ title: "Патруль", reason: "Ні", at: 5 }]); assert.deepEqual(await who(200, { ...u, admin: "yes", ideas: 3 }), u);
 });
 test("gives up when cancelled or too late", async () => {
   const site = createSite({ url: "https://s.test", fetch: async () => json(401, {}) }), stop = new AbortController();
@@ -377,4 +378,12 @@ test("the lawyer keeps a place for the rules of the server and knows their short
 test("one press marks every change in a book as read", () => {
   const t = (id, now, seen, changedAt) => ({ id, title: id, url: "", now, seen, changedAt }), laws = { checkedAt: 1, topics: { a: t("a", ["1"], ["0"], 5), b: t("b", ["1"], [], 5), c: t("c", [], ["1"], 5), d: t("d", ["1"], ["1"], 0) } };
   assert.equal(Laws.acknowledgeAll(laws), 3); assert.deepEqual(Laws.list(laws).map((l) => [l.id, l.kind]), [["a", ""], ["b", ""], ["d", ""]]); assert.equal(Laws.acknowledgeAll(laws), 0);
+});
+
+test("a mark is asked for after ten uses, an hour apart, and not more than three times", () => {
+  const me = {}, H = Rating.HOUR; let now = 1e12; assert.equal(Rating.isDue(me), false);
+  const use = (n) => { for (let i = 0; i < n; i++) assert.equal(Rating.noteUse(me, now += H), true); };
+  use(9); assert.equal(Rating.noteUse(me, now + 60_000), false, "opening it again at once is the same use"); assert.equal(Rating.isDue(me), false); use(1); assert.equal(Rating.isDue(me), true);
+  Rating.putOff(me); assert.equal(Rating.isDue(me), false); use(10); assert.equal(Rating.isDue(me), true); Rating.putOff(me); use(10); Rating.putOff(me); use(30); assert.equal(Rating.isDue(me), false);
+  const other = { uses: { n: 10, at: 1, due: 10, asks: 0 } }; Rating.rated(other); assert.equal(Rating.isDue(other), false); assert.equal(Rating.noteUse({ uses: { n: 1, at: now, due: 10, asks: 0 } }, now - 9 * H), true, "a clock set back");
 });

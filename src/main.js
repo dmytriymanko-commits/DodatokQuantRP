@@ -35,6 +35,7 @@ import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
 import { safeLink } from "../ui/links.js";
+import * as Rating from "./rating.js";
 import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
@@ -165,7 +166,7 @@ async function start() {
     if (!user) return base;
     const me = mine(); Shelf.adopt(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -374,7 +375,9 @@ async function start() {
     act("picture", `«${bind.title}»`); noteScreen(); push();
   }
 
-  function show() { if (!win.isVisible()) act("show"); win.show(); stayOnTop(); win.moveTop(); win.focus(); }
+  /** Counts a use, and says to the tablet when it is time to ask for a mark. */
+  function used() { if (!user || frozen() || !Rating.noteUse(mine(), Date.now())) return; store.save(); push(); }
+  function show() { used(); if (!win.isVisible()) act("show"); win.show(); stayOnTop(); win.moveTop(); win.focus(); }
   function stayOnTop() { win.setAlwaysOnTop(settings.onTop, settings.onTop ? "screen-saver" : "normal"); }
   /** Whether this person lets the windows into streams and screenshots; off until they say so. */
   const inStream = () => Boolean(store.data.inStream);
@@ -940,6 +943,17 @@ async function start() {
     shopShare: ({ id, faction, title, about, folders }) => site.api(secretNow(), "shop", "POST", { id: id || undefined, faction, title, about, binds: packed(mine().binds, folders) }),
     shopDelete: (id) => site.api(secretNow(), `shop/${Number(id)}`, "DELETE"),
     idea: (text, shot) => withShot("idea", text, shot),
+    async rate(score, text) {
+      const who = user.id, r = await site.api(secretNow(), "rating", "POST", { score: Number(score), text: String(text ?? "") });
+      if (r.error || user?.id !== who) return r;
+      Rating.rated(mine()); user = store.data.session.user = { ...user, rated: true }; store.save(); push(); return r;
+    },
+    rateLater() { Rating.putOff(mine()); store.save(); push(); },
+    async ratesSeen(until) {
+      const r = await site.api(secretNow(), "admin/ratings/seen", "POST", { until: Number(until) || 0 });
+      if (!r.error && user?.admin && user.rates) confirmSession();
+      return r;
+    },
     /** The person's open talks about their ideas. When all are ended, the lamp goes out at once. */
     async talks() {
       const r = await site.api(secretNow(), "talk");
@@ -1231,6 +1245,6 @@ async function start() {
   setInterval(watchGame, 250); setInterval(watchKeys, 15); setInterval(schedule.tick, 1000); setInterval(timers.tick, 250); setInterval(saveCopy, 20_000);
   setInterval(noteGame, 5000); setTimeout(tidyScreen, 4000); setInterval(tidyScreen, 20_000); setTimeout(journal.flush, 3000); setInterval(journal.flush, 20_000);
   seenIn(inStream());
-  confirmSession(); setInterval(confirmSession, SITE_EVERY);
+  used(); confirmSession(); setInterval(confirmSession, SITE_EVERY);
   setTimeout(() => { booksOnTime(); loreOnTime(); setInterval(() => { booksOnTime(); loreOnTime(); }, 20_000); }, 5000);
 }
