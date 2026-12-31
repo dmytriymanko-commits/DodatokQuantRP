@@ -14,7 +14,7 @@ import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, cloudByDefault, cloudStarts, copyOf, printOf, takeCopy } from "./copy.js";
 import { merge, textPrint, worded } from "./merge.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
-import { knownHotkey, isChatKey, byAltGr, silentKey, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
+import { knownHotkey, isChatKey, byAltGr, chatKeys, silentKey, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { makeBorderless, playing } from "./screen.js";
@@ -528,7 +528,7 @@ async function start() {
     const hotkey = watcher.step(down, expanding ? [] : Object.keys(actions), { chatKey: settings.chatKey, sending: busy, now });
     if (watcher.typing(now) !== silent) { silent = !silent; hotkeys(); }
     if (triggers.length) {
-      const done = typed.step(down, triggers, { opens: writing && !silentKey(settings.chatKey) ? "" : settings.chatKey, clicked: keyboard.clicked(), busy, unseen: !writing });
+      const done = typed.step(down, triggers, { opens: chatKeys(settings.chatKey).filter((k) => !writing || silentKey(k)), clicked: keyboard.clicked(), busy, unseen: !writing });
       if (done) return void replaceWord(done);
     }
     if (watched.has(hotkey) || byAltGr(hotkey, down)) actions[hotkey]?.();

@@ -65,6 +65,8 @@ export const isChatKey = (key) => typeof key === "string" && VIRTUAL.has(key) &&
 const SILENCE = 30_000;
 /** A letter held this long is walking or driving, not writing. */
 const WALK = 800;
+/** Quant RP opens its chat with F6 and with T. The program itself uses the first, the player may use either. */
+export const chatKeys = (chatKey) => chatKey === "F6" ? ["F6", "T"] : [chatKey];
 /** A chat key that writes nothing, such as F6: in an open chat it can only close it. */
 export const silentKey = (key) => /^F\d+$/.test(key);
 /**
@@ -94,7 +96,7 @@ export function createWatcher() {
       if (typing && !down.has("Ctrl") && [...since.values()].some((at) => now - at >= WALK)) typing = false;
       if (!sending) {
         if (typing) { if (pressed.includes("Enter") || pressed.includes("Escape") || (silentKey(chatKey) && pressed.includes(chatKey))) typing = false; waiting.clear(); return ""; }
-        if (pressed.includes(chatKey) && !down.has("Ctrl") && !down.has("Alt")) { typing = true; waiting.clear(); return ""; }
+        if (chatKeys(chatKey).some((k) => pressed.includes(k) && !hotkeys.includes(k)) && !down.has("Ctrl") && !down.has("Alt")) { typing = true; waiting.clear(); return ""; }
       }
       const able = sending ? hotkeys.filter((h) => !partsOf(h).some((k) => k === chatKey || k === "Enter")) : hotkeys;
       const groups = able.map((h) => [h, partsOf(h)]).filter(([, p]) => p.length > 1).sort((a, b) => b[1].length - a[1].length);

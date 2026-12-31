@@ -25,6 +25,10 @@ test("the letter that opened the chat does not get in the way, and one that is p
   go("T", { opens: "T" }); for (const k of WORD) go(k); assert.equal(go("Space"), badge);
   for (const k of WORD) go(k, k === "T" ? { opens: "T" } : {}); assert.equal(go("Space"), badge, "a line that was not opened by the chat key");
 });
+test("T and F6 both open the chat, and the first letter of the line is not lost", () => {
+  const word = { word: "бейдж", text: "x" };
+  for (const key of ["T", "F6"]) { const t = createTyped({ letter }); t.step(new Set(), []); let found = null; for (const k of ["A", key, ",", "T", "Q", "L", ";", "Space"]) { found = t.step(new Set([k]), [word], k === key && !found && k !== "T" ? { opens: ["F6", "T"] } : k === "T" ? { opens: key === "T" && t.first !== false ? ["F6", "T"] : ["F6"] } : {}) ?? found; if (k === key) t.first = false; t.step(new Set(), [word]); } assert.equal(found, word, key); }
+});
 test("steps of the player before a chat nobody saw open do not hide the word", () => {
   const go = (more) => { const t = createTyped({ letter }); t.step(new Set(), []); let found = null; for (const k of ["A", "A", ...WORD, "Space"]) { found = t.step(new Set([k]), [badge], more) ?? found; t.step(new Set(), [badge], more); } return found; };
   assert.equal(go({ unseen: true }), badge); assert.equal(go({}), null, "in an open chat it is a part of a longer word");
@@ -37,6 +41,7 @@ test("a chat closed unseen does not keep the keys silent", async () => {
   tap(w, "F6", 500); assert.ok(!w.typing(600)); assert.equal(tap(w, "G", 700), "G");
   tap(w, "F6", 1000); w.step(new Set(["W"]), ["G"], { ...F6, now: 1200 }); w.step(new Set(["W"]), ["G"], { ...F6, now: 1700 }); assert.ok(w.typing(1700));
   w.step(new Set(["W"]), ["G"], { ...F6, now: 2100 }); assert.ok(!w.typing(2100), "a letter held long is walking");
+  tap(w, "T", 3000); assert.ok(w.typing(3100), "the player may open the chat of Quant RP with T too"); assert.equal(tap(w, "G", 3200), ""); tap(w, "Enter", 3300); assert.equal(tap(w, "G", 3400), "G");
   const T = { chatKey: "T" }, l = createWatcher(); l.step(new Set(), [], { ...T, now: 0 }); tap(l, "T", 100, T); tap(l, "T", 300, T); assert.ok(l.typing(400), "a letter that opens the chat is also written in it");
 });
 test("arrows, Enter, a click, Ctrl and the program's own keys forget the word", () => {

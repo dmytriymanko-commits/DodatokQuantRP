@@ -8,7 +8,7 @@ export const EN = {
   "зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».": "will leave the binder; the downloaded profile stays in the “Downloaded” folder.",
   "зникне назавжди.": "will be gone for good.",
   "Тригер спрацьовує щоразу": "A trigger works every time",
-  "Тригер міг мовчати, якщо перед тим чат закрили клавішею F6, відкрили його іншою клавішею або гравець ходив перед написанням слова. Тепер чекати не потрібно: тригер можна надсилати скільки завгодно разів поспіль.": "A trigger could stay silent if the chat had been closed with F6, opened with another key, or the player had walked before writing the word. There is no need to wait now: a trigger can be sent as many times in a row as you like.",
+  "Відкривайте чат клавішею T або F6, тригер спрацює в обох випадках і скільки завгодно разів поспіль. Раніше після T, після закриття чату клавішею F6 або після ходьби він міг мовчати.": "Open the chat with T or F6: a trigger works either way and as many times in a row as you like. Before, it could stay silent after T, after closing the chat with F6 or after walking.",
   "Тригер на кілька повідомлень": "A trigger of several messages",
   "Натисніть у тексті тригера Shift + Enter, щоб почати новий рядок. Кожен рядок піде в чат окремо, одне за одним, з паузою щонайменше 0,2 секунди.": "Press Shift + Enter in the text of a trigger to begin a new line. Each line goes to the chat on its own, one after another, at least 0.2 seconds apart.",
   "Shift + Enter: новий рядок. Кожен рядок піде в чат окремим повідомленням, одне за одним.": "Shift + Enter: a new line. Each line goes to the chat as a message of its own, one after another.",

@@ -57,7 +57,7 @@ export function createTyped({ letter }) {
     reset() { before = null; forget(); },
     /**
      * `down`: names of the keys held now. Returns the trigger whose word has just been finished with a space.
-     * `opens`: the key that may have opened the chat just now, so its own letter may not be in the line.
+     * `opens`: the key or keys that may have opened the chat just now, so its own letter may not be in the line.
      * `unseen`: nobody saw the chat open, so what stands before the sign a trigger begins with may be steps of the player.
      */
     step(down, triggers, { opens = "", clicked = false, busy = false, unseen = false } = {}) {
@@ -78,7 +78,7 @@ export function createTyped({ letter }) {
           forget(); continue;
         }
         word = (word + letter(key, { shift, altGr })).slice(-LONGEST);
-        if (key === opens) inside = word.length;
+        if ([opens].flat().includes(key)) inside = word.length;
       }
       return found;
     },
