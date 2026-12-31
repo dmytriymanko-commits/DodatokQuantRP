@@ -1031,7 +1031,7 @@ async function start() {
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
-      else if (["notifyLaws", "timerSound", "bindSound", "instant", "hints", "hintsFrame", "borderless"].includes(key)) { settings[key] = Boolean(value); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
+      else if (["notifyLaws", "timerSound", "bindSound", "instant", "hints", "hintsFrame", "winter", "borderless"].includes(key)) { settings[key] = Boolean(value); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
       else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }

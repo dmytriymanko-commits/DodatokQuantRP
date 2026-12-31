@@ -7,6 +7,7 @@ import { CORNERS, FONTS, LISTS, LOOKS, NAVS, PENS, WALLS, columns, inkOn, isWorn
 import { LANGS, T, lang, locale, setLang } from "./lang.js";
 import { WHEEL_MOST, spokeAt } from "./wheel.js";
 import { isFrozen, statusOf } from "./pause.js";
+import { isWinter, winterSheet } from "./winter.js";
 import { codeOf, inLaw, isArticle, marksFor } from "./codes.js";
 import { hits, snippet, wordsOf } from "./find.js";
 import { helpFor, helpFound } from "./help.js";
@@ -180,9 +181,18 @@ function logo() {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
   svg.setAttribute("viewBox", "0 0 64 64"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "logo");
   path.setAttribute("fill-rule", "evenodd"); path.setAttribute("d", "M14 6h17c15 0 27 11.5 27 26S46 58 31 58H14a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8zM25.5 18v9.5H16v9h9.5V46h9v-9.5H44v-9h-9.5V18z");
-  svg.append(path);
+  const cap = document.createElementNS(NS, "path"); cap.setAttribute("class", "snowcap");
+  cap.setAttribute("d", "M4 17C3 8 8 3 14 3h17c10 0 18 4 22 11 1 3-3 5-6 2-2 4-6 3-7 0-2 5-7 5-9 1-2 4-7 4-8 0-2 5-7 5-9 2-3 4-9 3-10-2z");
+  svg.append(path, cap);
   return svg;
 }
+/** The winter mood, for the tablet itself and not for the small windows above the game. */
+function winter(on) {
+  const root = document.documentElement; if (on === root.hasAttribute("data-winter")) return;
+  root.toggleAttribute("data-winter", on);
+  if (on) document.querySelector(".tablet").prepend(winterSheet()); else document.querySelector(".winter")?.remove();
+}
+function winterSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Зимовий настрій"), onchange: () => call("set", "winter", box.checked) }); box.checked = state.settings.winter; return box; }
 function brand(big) {
   return h(big ? "div.brand" : "button.brand", { "aria-label": big ? "Dodatok by Lil Beagle" : T("Dodatok, головна сторінка"), title: big ? "" : T("Головна сторінка"), "aria-current": !big && at.page === "home" && "page", onclick: () => { tap(); if (!big && at.page !== "home") open("home"); } }, logo(), h("span", "Dodatok"), h("small", "by Lil Beagle"));
 }
@@ -1240,7 +1250,7 @@ function dress(s) {
   // The person's own picture covers the whole tablet; the colour of the wallpaper lies over it as a veil, so words stay readable.
   root.toggleAttribute("data-paper", Boolean(s.paper && !ALONE)); root.style.setProperty("--paper", s.paper && !ALONE ? `url("${pictureUrl(s.paper)}")` : "none"); root.style.setProperty("--veil", percent(s.paperDim));
   for (const [k, v] of [["--card", s.card], ["--cols", columns(s.binds || look.binds, s.card)], ["--see-wall", s.seeWall], ["--see-cards", s.seeCards]]) root.style.setProperty(k, v);
-  root.toggleAttribute("data-clear", s.seeWall < .9);
+  root.toggleAttribute("data-clear", s.seeWall < .9); winter(!ALONE && s.winter && isWinter());
   root.style.setProperty("--text", s.text); root.style.setProperty("--icons", s.icons);
   if (s.wall || s.pen) {
     const wall = s.wall || from("--wall"), ink = s.wall ? inkOn(wall) : "", pen = penOn(s.pen || from("--pen"), wall);
@@ -1288,6 +1298,7 @@ function interfaceTab() {
   return [
     h("div.looks", LOOKS.map((l) => h("button", { type: "button", "aria-pressed": String(l === now), onclick: () => call("set", "look", l.id) }, mini(l), h("span", T(l.name))))),
     savedLooks(s),
+    isWinter() && row(T("Зимовий настрій"), T("Сніг і гірлянда. Після Старого Нового року зникнуть самі."), winterSwitch()),
     row(T("Розмір шрифту"), null, range("text", .85, 1.3, .05, percent, (text) => dress({ ...s, text }))), row(T("Розмір іконок"), null, range("icons", .8, 1.6, .1, percent, (icons) => dress({ ...s, icons }))),
     wide(row(T("Картинка на шпалери"), null, paperField(s))), s.paper && row(T("Затемнення шпалер"), T("Що більше, то легше читати текст."), range("paperDim", 0, .9, .05, percent, (paperDim) => dress({ ...s, paperDim }))),
     wide(row(T("Колір обоїв"), null, colours("wall", WALLS, T("Обої")))), wide(row(T("Колір акценту"), null, colours("pen", PENS, T("Акцент")))),

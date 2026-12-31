@@ -425,3 +425,13 @@ dialog.rate { width: min(30rem, calc(100% - 48px)); max-height: calc(100% - 48px
 .sections[aria-expanded=true] { background: var(--lift) !important; } .spark { display: none; } .sections.fresh .spark { position: absolute; top: 1px; right: 1px; display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--pen); }
 [data-nav=menu] .shell { position: relative; grid-template-columns: minmax(0, 1fr); }
 [data-nav=menu] .side { display: none; } [data-nav=menu][data-unfolded] .side { position: absolute; z-index: 4; top: 0; left: 0; display: flex; width: clamp(230px, 15.5rem, 290px); max-height: 100%; padding: 10px 8px 8px; border-radius: calc(20px * var(--r)); background: var(--solid); box-shadow: 0 0 0 1px var(--edge), 0 14px 34px rgb(0 0 0 / .45); .nav { margin-block: 0; } .nav button[aria-current], .me[aria-current] { background: var(--lift); } }
+
+/* The winter mood (ui/winter.js): on the wallpaper, under the words, and nothing of it can be pressed. */
+.winter { position: absolute; inset: 7px; overflow: hidden; border-radius: calc(26px * var(--r)); pointer-events: none; --snow: #fff; } [data-look=day] .winter { --snow: #9dbbe0; }
+.winter svg { position: absolute; top: 0; left: 0; width: 100%; height: 11px; fill: none; stroke: color-mix(in srgb, var(--ink) 34%, transparent); stroke-width: 1px; } .winter path { vector-effect: non-scaling-stroke; }
+.flake { position: absolute; top: -8px; width: var(--d); height: var(--d); border-radius: 50%; background: var(--snow); opacity: var(--dim); animation: snow var(--long) linear var(--from) infinite; }
+.bulb-light { position: absolute; width: 5px; height: 7px; margin-left: -2.5px; border-radius: 45% 45% 50% 50%; background: var(--glow); box-shadow: 0 0 7px 1px var(--glow); animation: twinkle 3.6s ease-in-out var(--from) infinite; }
+@keyframes snow { 50% { transform: translate(var(--sway), 52vh); } to { transform: translate(0, 104vh); } }
+@keyframes twinkle { 50% { opacity: .35; } }
+.snowcap { display: none; fill: #fff; } [data-winter] .snowcap { display: inline; } [data-winter][data-look=day] .snowcap { fill: #cfe0f5; }
+@media (prefers-reduced-motion: reduce) { .flake, .bulb-light { animation: none; } .flake { top: var(--still); } }
