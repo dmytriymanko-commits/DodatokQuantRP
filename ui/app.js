@@ -32,6 +32,7 @@ function h(tag, props, ...children) {
   return el;
 }
 const ICONS = {
+  list: "M4 7h16M4 12h16M4 17h16",
   binder: "M4 7h16v10H4zM8.5 13.5h7", laws: "M12 5v14M8.5 19h7M5 8h14M5 8l-2.5 5.5h5zM19 8l-2.5 5.5h5z", profile: "M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 19.5c.6-3.2 3.4-5 7-5s6.4 1.8 7 5",
   rules: "M7 4h10v16H7zM10 8.500h4M10 12h4M10 15.500h2.500",
   gear: "M12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6zM12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8",
@@ -125,6 +126,7 @@ function say(text, kind = "info", go) {
 }
 function follow(go) { const [page, id] = go.split(":"); if (id) { turn(page); at.page = page; openLaw(id); } else open(go); }
 function open(page) {
+  unfold(false);
   if (page === "idea" && at.page !== "idea") at.before = at.page;
   if (page === "profile" && state.user.admin && at.desk !== "me") openDesk();
   if (Object.hasOwn(BOOKS, page)) { turn(page); freshen().then((now) => now && render(true)); }
@@ -220,6 +222,22 @@ const face = (u) => {
   const layer = (cls, still, moving) => [h(`img.${cls}${still && moving ? ".rests" : ""}`, { src: still || moving, alt: "" }), still && moving && h(`img.${cls}.moves`, { src: moving, alt: "" })];
   return h("span.face", u.avatar ? layer("photo", u.avatar, u.moving) : [...u.name][0].toLocaleUpperCase("uk"), u.frame && layer("ring", u.frame.still, u.frame.src));
 };
+/** The list of sections under the button "Меню", for who keeps it folded (nav: "menu"). */
+const unfolded = () => document.documentElement.hasAttribute("data-unfolded");
+function unfold(on) {
+  if (on === unfolded()) return;
+  document.documentElement.toggleAttribute("data-unfolded", on); $("sections").setAttribute("aria-expanded", String(on));
+  if (on) (side?.querySelector(".nav [aria-current]") ?? side?.querySelector(".nav button"))?.focus({ focusVisible: false });
+}
+$("sections").append(icon("list"), h("span"), h("i.spark"));
+$("sections").addEventListener("click", () => unfold(!unfolded()));
+addEventListener("pointerdown", (e) => { if (!e.target.closest(".side, .sections")) unfold(false); });
+addEventListener("blur", () => unfold(false));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && unfolded()) { unfold(false); $("sections").focus(); } });
+function sectionsButton() {
+  const b = $("sections"), fresh = state.user && (Object.keys(BOOKS).some((x) => state[x].list.some((l) => l.kind)) || state.user.talk?.fresh || state.newsFresh || waits() > 0), says = fresh ? T("Меню розділів, є нове") : T("Меню розділів");
+  b.hidden = !state.user || ALONE || ASK || isFrozen(state.user); b.classList.toggle("fresh", Boolean(fresh)); b.children[1].textContent = T("Меню"); b.title = says; b.setAttribute("aria-label", says);
+}
 let sideKey, side;
 function sidebar() {
   const changed = Object.fromEntries(Object.keys(BOOKS).map((b) => [b, state[b].list.filter((l) => l.kind).length])), fresh = state.newsFresh, nav = inOrder(NAV, state.settings.order);
@@ -270,7 +288,7 @@ const fitting = new ResizeObserver(fit); for (const box of [BAR, ...BAR.children
 function bar() {
   $("clock").replaceChildren(h("b", new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })), h("span", day.format(new Date())));
   const [dot, text] = !state.user ? ["", T("Вхід не виконано")] : state.running ? ["on", T("Надсилаю в чат")] : state.game.found ? ["on", T("Гру знайдено")] : ["wait", T("Чекаю на гру")];
-  const still = isFrozen(state.user); walkers();
+  const still = isFrozen(state.user); walkers(); sectionsButton();
   $("status").replaceChildren(...still ? [] : [h(`span.dot${dot && `.${dot}`}`), text, state.user?.pause && h(state.user.admin ? "button.paused" : "span.paused", { onclick: () => state.user.admin && openPause(), title: T("Зараз Dodatok зупинено для всіх, крім адміністратора й тестувальників.") }, T("Технічна перерва"))].filter(Boolean));
   $("support").hidden = !state.user || still || ASK; $("support").firstChild.textContent = T("Підтримай автора");
   if (ASK) {
@@ -288,7 +306,7 @@ function bar() {
   $("idea").hidden = !state.user || still; at.page === "idea" ? $("idea").setAttribute("aria-current", "page") : $("idea").removeAttribute("aria-current");
   $("tools").replaceChildren(...[
     state.user && !still && h("button.power.lit", { onclick: () => call("power"), "aria-pressed": String(on), title: on ? T("Вимкнути біндер") : T("Увімкнути біндер") }, h("span.glowdot"), on ? T("Увімкнено") : T("Вимкнено")),
-    h("button.tool.gear", { onclick: () => showMenu($("menu").hidden), "aria-haspopup": "true", "aria-expanded": String(!$("menu").hidden), "aria-current": at.page === "settings" && state.user && "page", title: T("Меню"), "aria-label": T("Меню") }, icon("gear")),
+    h("button.tool.gear", { onclick: () => showMenu($("menu").hidden), "aria-haspopup": "true", "aria-expanded": String(!$("menu").hidden), "aria-current": at.page === "settings" && state.user && "page", title: T("Налаштування"), "aria-label": T("Налаштування") }, icon("gear")),
     h(`button.tool.exit${closing ? ".sure" : ""}`, { onclick: exit, title: T("Закрити програму"), "aria-label": closing ? T("Точно закрити програму?") : T("Закрити програму") }, closing ? T("Закрити?") : icon("cross")),
   ].filter(Boolean));
   if (!$("menu").hidden) fillMenu();
