@@ -45,6 +45,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "setGive": return ["setGive", quoted(a)];
     case "setTake": return (r) => ["setTake", quoted(r?.title)];
     case "deleteBind": return ["bindDrop", bind];
+    case "bindsDrop": return ["bindDrop", `профіль ${quoted(a)}, біндів: ${binds.filter((x) => x.folder === a).length}`];
     case "stop": return ["stop", ""];
     case "schedule": return ["schedule", bind];
     case "scheduleStop": return ["schedule", "зупинено всі"];

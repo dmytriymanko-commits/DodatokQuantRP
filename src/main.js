@@ -25,7 +25,7 @@ import { forSite, toPng } from "./convert.js";
 import { download } from "./protocol.js";
 import { createClip } from "./clip.js";
 import { lock, nameOf, newKey, packOf, readKey, takePack, unlock } from "./move.js";
-import { clashes, isOn, neighbours, nextSet, onlySet, placed, readCode, settle, turnSet, wake, working } from "./sets.js";
+import { dropSet, clashes, isOn, neighbours, nextSet, onlySet, placed, readCode, settle, turnSet, wake, working } from "./sets.js";
 import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { freshVerdicts, unheard, wayToTell } from "./told.js";
@@ -876,6 +876,12 @@ async function start() {
       return { ...looked, code: true };
     },
     deleteBind(id) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); const me = mine(); me.binds = me.binds.filter((b) => b.id !== id); wake(me); store.save(); hotkeys(true); push(); },
+    bindsDrop(folder) {
+      const gone = dropSet(mine(), String(folder ?? ""));
+      for (const { id } of gone) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); }
+      if (gone.length) { store.save(); hotkeys(true); push(); }
+      return { gone: gone.length };
+    },
     schedule(id) {
       const bind = mine().binds.find((b) => b.id === id);
       if (!bind) return;

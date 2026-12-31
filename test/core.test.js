@@ -419,3 +419,22 @@ test("a section the forum did not open takes no topic away", () => {
   for (let i = 0; i < 3; i++) assert.deepEqual(L.finish(laws, ["2"], 1, ["5"]), []); for (let i = 0; i < 3; i++) assert.deepEqual(L.finish(laws, [], 1, ["home"]), []);
   L.finish(laws, ["1"], 1, []); assert.deepEqual(L.finish(laws, ["1"], 1, []).length, 2);
 });
+
+test("a profile of binds is deleted with all its binds and leaves nobody with silent keys", async () => {
+  const { dropSet, isOn, onlySet } = await import("../src/sets.js");
+  const me = { binds: [{ id: "a", folder: "LSPD" }, { id: "b", folder: "EMS" }, { id: "c", folder: "LSPD" }, { id: "d", folder: "" }] };
+  onlySet(me, "LSPD");
+  assert.deepEqual(dropSet(me, "LSPD").map((b) => b.id), ["a", "c"]);
+  assert.deepEqual(me.binds.map((b) => b.id), ["b", "d"]);
+  assert.ok(isOn(me, "") && isOn(me, "EMS"), "the only set at work is gone, so everything works");
+  onlySet(me, "EMS"); me.off = [...me.off, "LSPD"]; me.binds.push({ id: "e", folder: "LSPD" }); dropSet(me, "LSPD");
+  assert.ok(!me.off.includes("LSPD"), "a new profile with the same name starts switched on");
+  assert.deepEqual(dropSet(me, ""), [], "binds without a profile are not deleted this way"); assert.deepEqual(dropSet(me, "нема"), []); assert.equal(me.binds.length, 2);
+});
+
+test("the only profile at work, deleted on the phone, does not leave the other keys silent", async () => {
+  const { copyOf, takeCopy } = await import("../src/copy.js"), { working } = await import("../src/sets.js"), { DEFAULTS } = await import("../src/config.js");
+  const settings = structuredClone(DEFAULTS), me = { profile: {}, binds: [{ id: "a", title: "А", text: "/me а", folder: "LSPD", hotkey: "" }, { id: "b", title: "Б", text: "/me б", folder: "EMS", hotkey: "" }], off: ["", "EMS"] };
+  const data = copyOf(me, settings); data.binds = data.binds.filter((b) => b.folder !== "LSPD");
+  assert.ok(takeCopy(me, settings, data)); assert.deepEqual(working(me).map((b) => b.id), ["b"]);
+});

@@ -1,5 +1,6 @@
 // The copy of a person's own things that the site keeps for them, if they turn it on: binds, profile, notes, timers, triggers, favourites, settings and which laws were read.
 // Pictures stay on the computer. What comes back is checked like anything from outside.
+import { wake } from "./sets.js";
 import { createHash, randomUUID } from "node:crypto";
 import { PLAIN, SIZES, interfaceValue } from "../ui/looks.js";
 import { cleanBind } from "./binds.js";
@@ -76,6 +77,7 @@ export function takeCopy(me, settings, data) {
   }), ...pictures];
   const folders = new Set(me.binds.map((b) => b.folder));
   if (Array.isArray(data.off)) me.off = data.off.filter((f) => f === "" || folders.has(f));
+  wake(me);
   me.profile = Object.fromEntries(["name", "badge"].map((k) => [k, String(data.profile?.[k] ?? "").slice(0, 60)]));
   me.notes = list(data.notes, NOTES_MAX).map((n) => ({ id: own(n.id), text: String(n.text ?? "").slice(0, NOTE_MAX), at: Number(n.at) || 0 }));
   me.stars = list(data.stars, STARS_MAX).filter((s) => ["laws", "rules"].includes(s.book)).map((s) => ({ book: s.book, id: String(s.id).slice(0, 40), text: String(s.text ?? "").slice(0, STAR_MAX) }));

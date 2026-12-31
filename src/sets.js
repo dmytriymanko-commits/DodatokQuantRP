@@ -35,6 +35,15 @@ export function nextSet(me) {
 export const clashes = (me) => { const seen = new Set(), twice = new Set(); for (const { hotkey: k } of working(me)) if (k) (seen.has(k) ? twice : seen).add(k); return [...twice]; };
 /** When the last bind of the only set at work is gone, everything works again: the person must not be left with silent keys. */
 export function wake(me) { if (!isOn(me, "") && !setsOf(me).some((f) => isOn(me, f))) me.off = []; }
+/** Takes a set away with all its binds. The binds that went; none when there is no such set. */
+export function dropSet(me, folder) {
+  const gone = folder ? me.binds.filter((b) => b.folder === folder) : [];
+  if (!gone.length) return gone;
+  me.binds = me.binds.filter((b) => b.folder !== folder);
+  if (me.off) me.off = me.off.filter((f) => f !== folder);
+  wake(me);
+  return gone;
+}
 /** New sets that want keys already at work wait switched off. Their names. While one set works alone, every new one waits. */
 export function settle(me, folders) {
   const waiting = [];
