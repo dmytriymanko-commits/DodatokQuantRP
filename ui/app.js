@@ -1440,31 +1440,47 @@ const NEW_TRIGGER = { id: "", word: "", text: "", enter: true };
 function triggersPage() {
   const all = state.triggers, groups = [...new Set(all.map((t) => t.group))].filter(Boolean);
   if (at.group && !groups.includes(at.group)) at.group = "";
-  // What is being written stays through a redraw.
-  const d = at.trigger ??= { ...NEW_TRIGGER, group: at.group };
-  const word = h("input.word", { value: d.word, maxlength: "30", placeholder: T(".тригер"), "aria-label": T("Тригер"), spellcheck: "false" }), text = h("input", { value: d.text, maxlength: "500", placeholder: T("Текст заміни..."), "aria-label": T("Текст заміни") });
-  const group = h("input", { value: d.group, maxlength: "30", placeholder: T("Без групи"), list: "trigger-groups", "aria-label": T("Група") });
-  const caret = h("button.tool", { type: "button", "aria-label": T("Залишити курсор тут"), onclick: () => {
-    const from = text.selectionStart ?? text.value.length, had = text.value.includes("{|}"), before = text.value.slice(0, from).replaceAll("{|}", ""), after = text.value.slice(from).replaceAll("{|}", "");
-    text.value = had && !after && text.value.endsWith("{|}") ? before : `${before}{|}${after}`; d.text = text.value; draw(); text.focus(); text.setSelectionRange(before.length, before.length);
-  } }, icon("caret"));
-  const enter = h("button.tool", { type: "button", "aria-label": T("Автонадсилання"), onclick: () => { d.enter = !d.enter; draw(); } }, icon("enter"));
-  function draw() {
-    const marked = text.value.includes("{|}"); if (marked) d.enter = false; else if (d.marked) d.enter = true; d.marked = marked;
-    caret.setAttribute("aria-pressed", String(marked)); caret.title = T("Залишити курсор тут: поставте його в тексті й натисніть");
-    enter.disabled = marked; enter.setAttribute("aria-pressed", String(d.enter)); enter.title = marked ? T("Недоступно разом із місцем курсора") : T("Автонадсилання: Enter одразу після заміни");
+  // The card being written, kept through a redraw; without one every card is only read.
+  if (at.trigger?.id && !all.some((t) => t.id === at.trigger.id)) at.trigger = null;
+  const d = at.trigger, close = () => { at.trigger = null; render(true); };
+  const focus = (what) => { const field = document.querySelector(`.triggers form ${what}`); field?.focus(); field?.setSelectionRange?.(field.value.length, field.value.length); field?.closest("li").scrollIntoView({ block: "nearest" }); };
+  const save = async () => {
+    const { was, ...trigger } = at.trigger, to = String(trigger.group ?? "").trim();
+    if (!await ask("triggerSave", trigger)) return false;
+    state = await call("state"); at.trigger = null; if (at.group && at.group !== to) at.group = to; return true;
+  };
+  // Another card opens only when what was written in this one is kept.
+  const open = async (t, what) => {
+    const now = at.trigger; if (now && now.id === t.id) return focus(what);
+    if (now && (now.word || now.text) && JSON.stringify([now.word, now.text, now.group, now.enter]) !== now.was && !await save()) return;
+    at.trigger = { ...t, was: JSON.stringify([t.word, t.text, t.group, t.enter]) }; render(true); focus(what);
+  };
+  const add = () => open({ ...NEW_TRIGGER, group: at.group }, ".word");
+  function editor() {
+    const word = h("input.word", { value: d.word, maxlength: "30", placeholder: T(".тригер"), "aria-label": T("Тригер"), spellcheck: "false" });
+    const text = h("textarea", { maxlength: "500", rows: "1", placeholder: T("Текст заміни..."), "aria-label": T("Текст заміни") }); text.value = d.text;
+    const group = h("input.team", { value: d.group, maxlength: "30", placeholder: T("Без групи"), list: "trigger-groups", "aria-label": T("Група") });
+    const caret = h("button.tool", { type: "button", "aria-label": T("Залишити курсор тут"), onclick: () => {
+      const from = text.selectionStart ?? text.value.length, had = text.value.includes("{|}"), before = text.value.slice(0, from).replaceAll("{|}", ""), after = text.value.slice(from).replaceAll("{|}", "");
+      text.value = had && !after && text.value.endsWith("{|}") ? before : `${before}{|}${after}`; d.text = text.value; draw(); text.focus(); text.setSelectionRange(before.length, before.length);
+    } }, icon("caret"));
+    const enter = h("button.tool", { type: "button", "aria-label": T("Автонадсилання"), onclick: () => { d.enter = !d.enter; draw(); } }, icon("enter"));
+    const marks = (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", title: T("Вставити:"), onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v));
+    function draw() {
+      const marked = text.value.includes("{|}"); if (marked) d.enter = false; else if (d.marked) d.enter = true; d.marked = marked;
+      caret.setAttribute("aria-pressed", String(marked)); caret.title = T("Залишити курсор тут: поставте його в тексті й натисніть");
+      enter.disabled = marked; enter.setAttribute("aria-pressed", String(d.enter)); enter.title = marked ? T("Недоступно разом із місцем курсора") : T("Автонадсилання: Enter одразу після заміни");
+    }
+    draw();
+    const submit = async () => { if (await save()) render(true); };
+    return h("form", { oninput: () => { Object.assign(d, { word: word.value, text: text.value, group: group.value }); draw(); }, onsubmit: (e) => { e.preventDefault(); submit(); },
+      onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === "Enter" && e.target === text && !e.isComposing) { e.preventDefault(); submit(); } } },
+      h("div.write", word, text), h("div.write", group, h("datalist", { id: "trigger-groups" }, groups.map((g) => h("option", { value: g }))), h("div.chips", marks), h("span.acts", caret, enter, h("button.btn.second", { type: "button", onclick: close }, T("Скасувати")), h("button.btn", d.id ? T("Зберегти") : T("Додати")))));
   }
-  draw();
-  const clear = () => { at.trigger = { ...NEW_TRIGGER, group: at.group }; render(true); };
-  const form = h("form.trigger-form", { oninput: () => { Object.assign(d, { word: word.value, text: text.value, group: group.value }); draw(); }, onsubmit: async (e) => {
-    e.preventDefault(); if (!await ask("triggerSave", { ...d, word: word.value, text: text.value, group: group.value })) return;
-    const to = group.value.trim(); state = await call("state"); if (at.group && at.group !== to) at.group = to; clear(); document.querySelector(".trigger-form .word")?.focus();
-  } }, word, text, group, h("datalist", { id: "trigger-groups" }, groups.map((g) => h("option", { value: g }))), caret, enter,
-    h("button.btn", { "aria-label": d.id ? T("Зберегти") : T("Додати") }, d.id ? T("Зберегти") : icon("plus")), d.id && h("button.tool", { type: "button", onclick: clear, title: T("Скасувати"), "aria-label": T("Скасувати") }, icon("cross")));
   const shown = all.filter((t) => !at.group || t.group === at.group), sorted = ["", ...groups].flatMap((g) => shown.filter((t) => t.group === g));
-  const texted = (t) => h("p", t.text.split("{|}").flatMap((part, i) => [i > 0 && h("span.caret", { title: T("Тут стане курсор") }), part]));
-  const tab = (g, name) => h("button", { "aria-pressed": String(at.group === g), onclick: () => { at.group = g; if (!d.id && !d.word) d.group = g; render(true); } }, name);
-  const gone = async () => { state = await call("state"); if (d.id && !state.triggers.some((t) => t.id === d.id)) at.trigger = null; render(true); };
+  const texted = (t) => h("p", { title: T("Натисніть, щоб змінити"), onclick: () => open(t, "textarea") }, t.text.split("{|}").flatMap((part, i) => [i > 0 && h("span.caret", { title: T("Тут стане курсор") }), part]));
+  const tab = (g, name) => h("button", { "aria-pressed": String(at.group === g), onclick: () => { at.group = g; if (d && !d.id && !d.word) d.group = g; render(true); } }, name);
+  const gone = async () => { state = await call("state"); render(true); };
   const crossOff = (t) => {
     const name = `${T("Видалити")}: ${t.word}`;
     const b = h("button.tool.drop", { type: "button", title: T("Видалити"), "aria-label": name, onclick: async () => {
@@ -1480,13 +1496,12 @@ function triggersPage() {
     return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити групу «${g}» повністю? ${plural(n, T("тригер"), T("тригери"), T("тригерів"))} зникне назавжди.`),
       h("button.btn.danger", { onclick: async () => { at.dropGroup = ""; if (await ask("triggersDrop", g)) say(T`Групу «${g}» видалено.`); await gone(); } }, T("Видалити")), h("button.btn.second", { onclick: leave }, T("Скасувати")));
   };
-  return h("section.page.trigger-page", h("div.head", h("h1", T("Тригери"))),
+  return h("section.page.trigger-page", h("div.head", h("h1", T("Тригери")), h("button.btn", { type: "button", onclick: add }, icon("plus"), T("Новий тригер"))),
     h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл, або просто натисніть клавішу тригера. Текст одразу піде в чат цілим.")),
     !state.settings.on && h("p.hint.warn", T("Біндер вимкнено, тож тригери зараз не працюють.")),
-    d.id && h("p.changing", T`Змінюєте тригер ${all.find((t) => t.id === d.id)?.word ?? d.word}. Виправте слово, текст чи групу й натисніть «Зберегти».`), form, h("div.rowed.marks", h("span.hint", T("Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: () => { text.setRangeText(v, text.selectionStart, text.selectionEnd, "end"); d.text = text.value; draw(); text.focus(); } }, v)))),
     groups.length > 0 && h("div.tabs", tab("", T("Усі")), groups.map(groupTab)), groups.includes(at.dropGroup) && dropping(at.dropGroup),
-    shown.length ? h("ul.triggers.scroll", sorted.map((t) => h(`li${t.id === d.id ? ".now" : ""}`, h("kbd.key", t.word), texted(t), capture(t.hotkey, t.id, (k) => ask("triggerKey", t.id, k), { face: { name: T`Клавіша тригера ${t.word}`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h("kbd.key", k)) : [h("span.key.none", T("Обрати клавішу"))] } }), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
-      h("div.acts", h("button.change", { type: "button", onclick: () => { at.trigger = { ...t }; render(true); document.querySelector(".trigger-form .word")?.focus(); }, "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit"), T("Змінити")), crossOff(t))))) : h("div.empty", h("p", T("Немає тригерів"))));
+    shown.length || d ? h("ul.triggers.scroll", d && !sorted.some((t) => t.id === d.id) && h("li.now", editor()), sorted.map((t) => t.id === d?.id ? h("li.now", editor()) : h("li", h("kbd.key", t.word), texted(t), capture(t.hotkey, t.id, (k) => ask("triggerKey", t.id, k), { face: { name: T`Клавіша тригера ${t.word}`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h("kbd.key", k)) : [h("span.key.none", T("Обрати клавішу"))] } }), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
+      h("div.acts", h("button.change", { type: "button", onclick: () => open(t, "textarea"), "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit"), T("Змінити")), crossOff(t))))) : h("div.empty", h("p", T("Немає тригерів"))));
 }
 
 // ---- Notes. The first line is the title; everything is saved as it is written.
