@@ -70,7 +70,7 @@ async function start() {
   // The windows of the program need neither the camera nor the place nor anything else a page may ask for.
   session.defaultSession.setPermissionRequestHandler((_, __, answer) => answer(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
-  const settings = store.data.settings = settingsFrom(store.data.settings);
+  const settings = store.data.settings = settingsFrom(store.data.settings, Object.values(store.data.people ?? {}).some((p) => [...p.binds ?? [], ...p.timers ?? []].some((x) => opensChat(x.hotkey ?? "", "F6"))));
   setLang(settings.lang);
   const pictures = createPictures(join(app.getPath("userData"), "pictures"));
   if (!spoiledLately(join(app.getPath("userData"), "binder.json"))) pictures.tidy(JSON.stringify(store.data));

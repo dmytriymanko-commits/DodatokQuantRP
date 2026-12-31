@@ -7,6 +7,8 @@ export const EN = {
   "Видалити профіль «{}» повністю? {} {}": "Delete the profile “{}” completely? {} {}",
   "зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».": "will leave the binder; the downloaded profile stays in the “Downloaded” folder.",
   "зникне назавжди.": "will be gone for good.",
+  "Чат гри відкривається клавішею F6": "The game chat opens with F6",
+  "Бінди тепер відкривають чат клавішею F6, як у грі. Якщо ви раніше обрали іншу клавішу або F6 уже має ваш бінд, усе лишилося як було. Змінити можна в «Налаштуваннях», «Клавіша чату в грі».": "Binds now open the chat with F6, as the game does. If you chose another key before, or one of your binds already has F6, nothing changed. You can change it in “Settings”, “Chat key in the game”.",
   "Тригер сам надсилає текст": "A trigger sends its text by itself",
   "Напишіть тригер і натисніть Пробіл: Dodatok вставить текст і сам натисне Enter. Це ввімкнено для всіх тригерів. Щоб якийсь лише вставляв текст, вимкніть у ньому кнопку зі стрілкою Enter.": "Write a trigger and press Space: Dodatok puts the text in and presses Enter itself. This is on for every trigger. To have one only put the text in, turn off the button with the Enter arrow in it.",
   "Тригери видаляються хрестиком": "Triggers are deleted with a cross",
