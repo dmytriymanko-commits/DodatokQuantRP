@@ -280,8 +280,9 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 /* Binds that show a picture. */
 .thumb { height: 3rem; min-width: 0; } .thumb img { display: block; max-width: 100%; height: 100%; object-fit: contain; object-position: left; border-radius: calc(8px * var(--r)); }
 [data-binds=rows] .thumb { height: 1.8rem; }
-.full { justify-items: stretch; } .nopicture { display: grid; justify-items: center; gap: 12px; padding: 34px 24px; border: 1px dashed var(--soft); border-radius: calc(18px * var(--r)); text-align: center; } .nopicture .hint { max-width: 52ch; }
+.full { justify-items: stretch; } .addpicture { flex-wrap: nowrap; } .addpicture .btn { flex: none; } .addpicture .hint { max-width: 60ch; }
 .picture { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: center; } .beside { display: grid; gap: 14px; justify-items: start; } .beside .full { width: 100%; } .sizer { flex-wrap: nowrap; } .sizer input { flex: 1; min-width: 0; }
+.addpicture .btn, .beside .btn { height: auto; min-height: 32px; padding: .15rem .75rem; border-radius: calc(10px * var(--r)); font-size: .85rem; } .addpicture .btn svg { width: 16px; height: 16px; } .beside .rowed:last-child { gap: 8px; }
 .stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: calc(14px * var(--r)); background: linear-gradient(#54697c, #33404b 60%, #23292e); } .stage img { position: absolute; object-fit: contain; }
 .spots { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); } .spots button { border: 0; background: none; cursor: pointer; } .spots button:hover { background: rgb(255 255 255 / .16); } .spots button:focus-visible { outline: 2px solid var(--pen); outline-offset: -3px; }
 .spots button::before { content: ""; display: block; width: 7px; height: 7px; margin: auto; border-radius: 50%; background: #fff; opacity: .6; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); } .spots button[aria-pressed=true]::before { width: 11px; height: 11px; background: var(--pen); opacity: 1; box-shadow: 0 0 0 2px #fff; }

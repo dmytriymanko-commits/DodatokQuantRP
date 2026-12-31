@@ -392,7 +392,6 @@ function binderPage() {
       h("button.shop", { onclick: () => { at.take = !at.take; render(true); document.querySelector(".take input")?.focus(); }, "aria-expanded": String(Boolean(at.take)), title: T("Додати набір за кодом від друга") }, icon("code"), T("За кодом")),
       h("button.shop", { onclick: loadFile, title: T("Додати бінди з файлу .protocol, .bb або .json") }, icon("down"), T("З файлу")),
       h("button.shop", { onclick: saveFile, disabled: !state.binds.length, title: at.folder ? T`Зберегти категорію «${at.folder}» у файл .protocol` : T("Зберегти всі бінди у файл .protocol") }, icon("up"), T("У файл")),
-      h("button.btn.second", { onclick: () => { at.edit = { folder: at.folder, enter: true, image: "" }; render(true); }, title: T("Клавіша, що показує зображення поверх гри") }, icon("picture"), T("Зображення")),
       h("button.btn", { onclick: () => { at.edit = { folder: at.folder, enter: true }; render(true); } }, icon("plus"), T("Новий бінд")))),
     at.take && takeForm(),
     !state.settings.on && h("div.alert", h("p", T("Біндер вимкнено, клавіші в грі не діють.")), h("button.btn", { onclick: () => call("power") }, T("Увімкнути"))),
@@ -704,7 +703,7 @@ function turnWheel(w) {
 
 // ---- A bind that shows a picture
 const PICTURES = "image/*,.tif,.tiff,.heic,.heif,.jxl,.jxr,.wdp,.dds,.psd";
-const wantsPicture = () => !closed("binder") && at.page === "binder" && !at.shop && at.edit?.image !== undefined;
+const wantsPicture = () => !closed("binder") && at.page === "binder" && !at.shop && Boolean(at.edit);
 /** Keeps a picture on this computer and gives its name, or says why it cannot. */
 async function bringIn(file) {
   if (file.size > 25 * 1024 * 1024) return say(T("Зображення завелике. Оберіть файл до 25 МБ."), "error");
@@ -722,7 +721,8 @@ async function takePicture(file) {
 }
 /** Whoever takes a picture now: the bind that is open, or the field for words with a screenshot. */
 const taker = () => wantsPicture() ? takePicture : document.querySelector("[data-takes]")?.take;
-addEventListener("paste", (e) => { const f = e.clipboardData.files[0], take = f && taker(); if (take) { e.preventDefault(); take(f); } });
+// Office programs copy words together with their picture: in a field for words the words win.
+addEventListener("paste", (e) => { const f = e.clipboardData.files[0], words = e.target.closest?.("textarea, input") && e.clipboardData.types.includes("text/plain"), take = f && !words && taker(); if (take) { e.preventDefault(); take(f); } });
 addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = taker() ? "copy" : "none"; });
 addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) taker()?.(f); });
 /** A small screen with the picture where it will stand in the game. A press on one of the nine spots moves it. */
@@ -730,8 +730,8 @@ function pictureField(b) {
   b.place ??= 4; b.scale ??= .5; b.opacity ??= 1;
   const PLACES = [T("Угорі ліворуч"), T("Угорі"), T("Угорі праворуч"), T("Ліворуч"), T("Посередині"), T("Праворуч"), T("Унизу ліворуч"), T("Унизу"), T("Унизу праворуч")];
   const file = h("input", { type: "file", accept: PICTURES, hidden: true, onchange: () => takePicture(file.files[0]) });
-  const pick = (label, kind) => h(`button.${kind}`, { type: "button", onclick: () => file.click() }, label);
-  if (!b.image) return h("div.field.full", T("Зображення"), file, h("div.nopicture", pick(T("Обрати файл"), "btn"), h("p.hint", T("Або перетягніть його сюди чи вставте скопійоване через Ctrl+V. Підійде PNG, JPG, GIF, WEBP, SVG та інші, до 25 МБ."))));
+  const pick = (label) => h("button.btn.second", { type: "button", onclick: () => file.click() }, label);
+  if (!b.image) return h("div.rowed.addpicture", file, h("button.btn.second", { type: "button", onclick: () => file.click() }, icon("picture"), T("Додати зображення")), h("span.hint", T("Клавіша покаже його поверх гри замість тексту. Можна перетягнути файл сюди або вставити через Ctrl+V, до 25 МБ.")));
   const img = h("img", { src: pictureUrl(b.image), alt: "" }), size = h("output"), spots = PLACES.map((name, i) => h("button", { type: "button", title: name, "aria-label": name, onclick: () => { b.place = i; set(); keep(); } }));
   const scale = h("input", { type: "range", min: ".1", max: "1", step: ".05", "aria-label": T("Розмір на екрані"), oninput: () => { b.scale = Number(scale.value); set(); } }); scale.value = String(b.scale);
   const clear = h("input", { type: "range", min: ".2", max: "1", step: ".05", "aria-label": T("Непрозорість"), oninput: () => { b.opacity = Number(clear.value); set(); } }), seen = h("output"); clear.value = String(b.opacity);
@@ -742,7 +742,7 @@ function pictureField(b) {
     size.textContent = `${Math.round(b.scale * 100)}%`; spots.forEach((s, i) => s.setAttribute("aria-pressed", String(i === b.place)));
   };
   set();
-  return h("div.picture", file, h("div.stage", img, h("div.spots", spots)), h("div.beside", h("div.field.full", T("Розмір на екрані"), h("div.rowed.sizer", scale, size)), h("div.field.full", T("Непрозорість"), h("div.rowed.sizer", clear, seen)), h("p.hint", T("Натисніть на місце на екрані, де має з'явитися зображення.")), pick(T("Обрати інше"), "btn.second")));
+  return h("div.picture", file, h("div.stage", img, h("div.spots", spots)), h("div.beside", h("div.field.full", T("Розмір на екрані"), h("div.rowed.sizer", scale, size)), h("div.field.full", T("Непрозорість"), h("div.rowed.sizer", clear, seen)), h("p.hint", T("Натисніть на місце на екрані, де має з'явитися зображення.")), h("div.rowed", pick(T("Обрати інше")), h("button.btn.second", { type: "button", onclick: () => { capturing?.(); delete b.image; keep(); render(true); } }, T("Прибрати зображення")))));
 }
 function editPage() {
   const b = at.edit, close = () => { capturing?.(); at.edit = null; render(true); };
@@ -755,10 +755,9 @@ function editPage() {
   const marks = () => ({ wheel: wheel.checked, scheduled: timed.checked, shot: shot.checked, record: record.checked, every: Number(every.value) || 10 });
   const add = (s) => () => { text.setRangeText(s, text.selectionStart, text.selectionEnd, "end"); text.focus(); text.dispatchEvent(new Event("input", { bubbles: true })); };
   const remove = h("button.btn.danger.push", { type: "button", onclick: async () => { if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = T("Точно видалити?"); setTimeout(() => { delete remove.dataset.sure; remove.textContent = T("Видалити"); }, 4000); return; } await call("deleteBind", b.id); close(); } }, T("Видалити"));
-  const shows = b.image !== undefined;
-  const kind = (label, on, turn) => h("button", { type: "button", "aria-pressed": String(on), onclick: () => { if (on) return; capturing?.(); turn(); render(true); } }, label);
+  // A picture is added to a bind like any other: while it is there, it stands in place of the text, and the text comes back without it.
+  const shows = Boolean(b.image);
   return h("section.page", h("div.head", h("h1", b.id ? T("Змінити бінд") : T("Новий бінд"))),
-    !b.id && h("div.tabs", kind(T("Текст у чат"), !shows, () => { b.kept = b.image; delete b.image; }), kind(T("Зображення"), shows, () => { b.image = b.kept ?? ""; })),
     h("form.form.scroll", { oninput: () => { Object.assign(b, { title: title.value, folder: folder.value, group: group.value, text: text.value, enter: enter.checked, ...marks() }); several(); keep(); }, onsubmit: async (e) => {
     e.preventDefault(); const saved = await ask("saveBind", { id: b.id ?? "", title: title.value, folder: folder.value, group: group.value.trim(), text: text.value, hotkey, enter: enter.checked, ...marks(), ...shows && { image: b.image, place: b.place, scale: b.scale, opacity: b.opacity } }); if (saved) {
       state = await call("state"); if (at.folder) at.folder = folder.value.trim(); at.fresh = [...new Set([...at.fresh, ...saved.fresh ?? []])]; close();
@@ -766,7 +765,7 @@ function editPage() {
     }
   } },
     h("div.two", h("label", T("Назва"), title), h("label", T("Категорія"), folder, h("datalist", { id: "folders" }, [...new Set(state.binds.map((x) => x.folder))].filter(Boolean).map((f) => h("option", { value: f })))), h("label", T("Заголовок у категорії"), group, h("datalist", { id: "groups" }, [...new Set(state.binds.map((x) => x.group))].filter(Boolean).map((g) => h("option", { value: g }))))),
-    shows ? pictureField(b) : [h("label", T("Що надіслати в чат"), text), h("div.rowed", h("span.hint", T("Кожен рядок окреме повідомлення. Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: add(v) }, v)), h("button", { type: "button", onclick: add(`\n${PAUSE}\n`) }, PAUSE), h("button", { type: "button", onclick: add(ONE_OF), title: T("Запитає варіант перед надсиланням") }, ONE_OF), h("button", { type: "button", onclick: add("{|}"), title: T("Тут стане курсор, якщо не надсилати одразу") }, "{|}")))],
+    shows ? pictureField(b) : [h("label", T("Що надіслати в чат"), text), h("div.rowed", h("span.hint", T("Кожен рядок окреме повідомлення. Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: add(v) }, v)), h("button", { type: "button", onclick: add(`\n${PAUSE}\n`) }, PAUSE), h("button", { type: "button", onclick: add(ONE_OF), title: T("Запитає варіант перед надсиланням") }, ONE_OF), h("button", { type: "button", onclick: add("{|}"), title: T("Тут стане курсор, якщо не надсилати одразу") }, "{|}"))), pictureField(b)],
     h("div.field", T("Клавіша"), capture(hotkey, b.id ?? "", (k) => { hotkey = b.hotkey = k; keep(); }, { folder: () => folder.value }), h("p.hint", shows ? T("Перше натискання в грі показує зображення, друге ховає. Бачите його лише ви, а мишка й клавіші працюють у грі, як завжди.") : T("Будь-яка кнопка клавіатури чи миші або дві разом. Поки ви пишете в чаті гри, такі бінди мовчать. Кнопку, якою ви керуєте в грі, краще не брати: гра її теж побачить."))),
     !shows && h("label.check", enter, T("Надсилати одразу. Без позначки текст лишиться в чаті, і Enter натиснете ви")), !shows && alone,
     h("label.check", wheel, h("span", T("Показувати в колесі"), " ", h("span.hint", state.settings.wheelKey ? T`Затисніть у грі ${keysOf(state.settings.wheelKey).join(" + ")}, наведіть на бінд і відпустіть.` : T("Клавішу колеса оберіть у налаштуваннях, «Клавіші та гра».")))),
