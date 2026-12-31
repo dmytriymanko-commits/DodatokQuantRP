@@ -387,3 +387,9 @@ test("a mark is asked for after ten uses, an hour apart, and not more than three
   Rating.putOff(me); assert.equal(Rating.isDue(me), false); use(10); assert.equal(Rating.isDue(me), true); Rating.putOff(me); use(10); Rating.putOff(me); use(30); assert.equal(Rating.isDue(me), false);
   const other = { uses: { n: 10, at: 1, due: 10, asks: 0 } }; Rating.rated(other); assert.equal(Rating.isDue(other), false); assert.equal(Rating.noteUse({ uses: { n: 1, at: now, due: 10, asks: 0 } }, now - 9 * H), true, "a clock set back");
 });
+
+test("the winter mood ends by itself with the Old New Year", async () => {
+  const { bulbs, isWinter } = await import("../ui/winter.js");
+  assert.deepEqual(["2026-12-31T12:00:00+02:00", "2027-01-14T23:59:00+02:00", "2027-01-15T00:00:00+02:00", "2027-12-31T12:00:00+02:00"].map((t) => isWinter(Date.parse(t))), [true, true, false, false]);
+  assert.equal(DEFAULTS.winter, true); assert.ok(bulbs().every((b) => b.left > 0 && b.left < 100 && b.top >= 0 && b.top <= 12));
+});
