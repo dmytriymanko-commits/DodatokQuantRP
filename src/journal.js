@@ -102,6 +102,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "timerDrop": return ["timer", "видалив"];
     case "triggerSave": return ["trigger", a?.id ? "змінив" : "створив"];
     case "triggerDrop": return ["trigger", "видалив"];
+    case "triggersDrop": return ["trigger", `видалив групу ${quoted(a)}`];
     case "noteDrop": return ["note", "видалив нотатку"];
     case "star": return ["star", quoted(titleOf(a, b))];
     case "lawSend": return ["lawSend", quoted(titleOf(a, b))];

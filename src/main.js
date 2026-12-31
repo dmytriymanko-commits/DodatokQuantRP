@@ -19,6 +19,7 @@ import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { makeBorderless, playing } from "./screen.js";
 import { PIECES_MAX, messagesOf } from "./lawchat.js";
+import { noticeOf } from "./notices.js";
 import { NAMES, NEWS, hasFresh, shownAs, visibleNews } from "./news.js";
 import { PICTURE_LIMIT, createPictures, isPicture, kindOf, pageOf, spot, typeOf } from "./pictures.js";
 import { forSite, toPng } from "./convert.js";
@@ -169,7 +170,7 @@ async function start() {
     return {
       ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
-      told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
+      ...noticeOf(user.notice, me), news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
     };
   }
@@ -715,7 +716,7 @@ async function start() {
       sayWhereSeen(judged.map((s) => s.reason ? T`Профіль «${s.title}» не схвалено для магазину. Причина: ${s.reason}` : T`Профіль «${s.title}» схвалено. Він уже в магазині.`).join("\n"));
     }
     const { notice } = user;
-    if (!notice || notice.id === before.notice?.id || notice.id === mine().noticeRead || win.isVisible() || !Notification.isSupported()) return;
+    if (!notice || notice.id === before.notice?.id || !noticeOf(notice, mine()).notice || win.isVisible() || !Notification.isSupported()) return;
     const n = new Notification({ title: T("Оголошення Dodatok"), body: notice.text, icon: join(ROOT, "build/icon.png") });
     n.on("click", show); n.show();
   }
@@ -1037,7 +1038,7 @@ async function start() {
     async adminCode(code) { const r = await site.api(secretNow(), "code", "POST", { code: String(code) }); if (!r.error) await confirmSession(); return r; },
     lesson() { act("lesson", "Відкрив відеоурок"); return shell.openExternal(`${site.home}#lesson`); },
     adminSite: () => shell.openExternal(site.home),
-    readNotice(id) { mine().noticeRead = Number(id); store.save(); push(); },
+    readNotice(id) { Object.assign(mine(), { noticeRead: Number(id), noticeAt: Date.now() }); store.save(); push(); },
     async closeSection(id, closed) {
       const r = await site.api(secretNow(), `admin/section/${encodeURIComponent(id)}`, "POST", { closed: closed === true });
       if (!r.error) await confirmSession();
@@ -1145,6 +1146,11 @@ async function start() {
       if (!old && all.length >= TRIGGERS_MAX) return { error: T`Тригерів уже ${TRIGGERS_MAX}. Видаліть зайвий.` };
       if (old) Object.assign(old, trigger); else all.push({ ...trigger, id: randomUUID() });
       typed.reset(); store.save(); push();
+    },
+    triggersDrop(group) {
+      const me = mine(), all = me.triggers ?? [], left = all.filter((t) => !group || t.group !== String(group));
+      if (left.length < all.length) { me.triggers = left; store.save(); push(); }
+      return { gone: all.length - left.length };
     },
     triggerDrop(id) { const me = mine(); me.triggers = (me.triggers ?? []).filter((t) => t.id !== id); store.save(); push(); },
     /** Saved as it is written. Returns the id: a new note gets one with its first letter. */
