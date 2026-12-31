@@ -11,7 +11,7 @@ export function createSender({ keyboard, sleep, onState = () => {}, onSent = () 
 
   async function type(job, settings) {
     for (const [i, step] of job.steps.entries()) {
-      if (step.wait) { await pause(job, step.wait); if (job.stopped) return; continue; }
+      if (step.wait) { await pause(job, Math.max(step.wait, settings.leastWait ?? 0)); if (job.stopped) return; continue; }
       // Whatever the player opened in the meantime must not receive the text.
       if (!keyboard.inGame()) return T("Гра вже не на екрані, тож біндер зупинився.");
       await keyboard.releaseModifiers(job.bind.hotkey);
@@ -23,12 +23,13 @@ export function createSender({ keyboard, sleep, onState = () => {}, onSent = () 
       if (job.stopped) { keyboard.press("Enter"); return; }
       await keyboard.write(step.say, settings.instant);
       await sleep(settings.instant ? 20 : 60);
-      if (!job.bind.enter) {
+      const more = job.steps.slice(i + 1).some((s) => s.say);
+      if (!job.bind.enter && !(more && job.bind.lastWaits)) {
         for (let i = 0; i < (step.back ?? 0); i++) { keyboard.press("Left"); if (i % 4 === 3) await sleep(8); }
         return;
       }
       keyboard.press("Enter");
-      if (job.steps.slice(i + 1).some((s) => s.say) && !job.steps[i + 1].wait) await pause(job, Math.max(BREATH, settings.lineDelay));
+      if (more && !job.steps[i + 1].wait) await pause(job, Math.max(BREATH, settings.lineDelay));
       if (job.stopped) return;
     }
   }
@@ -46,7 +47,7 @@ export function createSender({ keyboard, sleep, onState = () => {}, onSent = () 
       if (before) { before.stopped = true; if (before.bind.id === bind.id) return; await before.done; }
       // While this one waited, someone may have pressed yet another.
       if (running) return;
-      const job = running = { bind, steps: steps(bind.text, profile), stopped: false };
+      const job = running = { bind, steps: bind.steps ?? steps(bind.text, profile), stopped: false };
       onState({ id: bind.id });
       let problem;
       job.done = type(job, settings).then((p) => { problem = p; }, (e) => { console.error(e); problem = T("Не вдалося надіслати текст у гру."); });
