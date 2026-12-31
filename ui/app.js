@@ -278,11 +278,12 @@ async function exit() {
   $("tools").querySelector(".exit").focus({ focusVisible: false });
 }
 $("support").addEventListener("click", () => call("support"));
+$("invite").addEventListener("click", async () => { await call("invite"); say(T("Посилання скопійовано. Надішліть його другові.")); });
 /** With large letters the top bar gives up its extras one by one, so nothing overlaps and the buttons on the right stay in the window. */
 const BAR = document.querySelector(".bar");
 function fit() {
   const [left, middle, tools] = BAR.children, end = (box) => Math.max(...[...box.children].map((e) => e.getBoundingClientRect().right));
-  for (const tight of ["", "idea", "idea sign", "idea sign support"]) {
+  for (const tight of ["", "idea", "idea sign", "idea sign invite", "idea sign invite support"]) {
     BAR.dataset.tight = tight;
     if (end(left) + 8 <= middle.getBoundingClientRect().left && middle.getBoundingClientRect().right + 8 <= tools.getBoundingClientRect().left && BAR.scrollWidth <= BAR.clientWidth) break;
   }
@@ -303,6 +304,7 @@ function bar() {
   const still = isFrozen(state.user); walkers(); sectionsButton();
   $("status").replaceChildren(...still ? [] : [h(`span.dot${dot && `.${dot}`}`), text, state.user?.pause && h(state.user.admin ? "button.paused" : "span.paused", { onclick: () => state.user.admin && openPause(), title: T("Зараз Dodatok зупинено для всіх, крім адміністратора й тестувальників.") }, T("Технічна перерва"))].filter(Boolean));
   $("support").hidden = !state.user || still || ASK; $("support").firstChild.textContent = T("Підтримай автора");
+  $("invite").hidden = $("support").hidden; $("invite").textContent = T("Запроси друга!"); $("invite").title = T("Відкрити сторінку, де можна завантажити Dodatok, і скопіювати посилання");
   if (ASK) {
     $("idea").hidden = true; $("status").textContent = "";
     $("tools").replaceChildren(h("button.tool", { onclick: () => call("askClose"), title: T`Закрити (${"Esc"})`, "aria-label": T("Не надсилати") }, icon("cross")));
@@ -1728,7 +1730,7 @@ function showNotice() {
   const n = ALONE ? null : state.notice;
   if ((n ? String(n.id) : "") === (box.dataset.id ?? "")) return;
   box.hidden = !n; box.dataset.id = n ? n.id : "";
-  box.replaceChildren(...n ? [h("p.lines", h("strong", T("Оголошення")), h("br"), n.text), h("button.btn", { onclick: () => call("readNotice", n.id) }, T("Прочитано"))] : []);
+  box.replaceChildren(...n ? [h("p.lines", h("strong", T("Оголошення")), h("br"), worded(n.text)), h("button.btn", { onclick: () => call("readNotice", n.id) }, T("Прочитано"))] : []);
 }
 let drawn;
 function render(force) {

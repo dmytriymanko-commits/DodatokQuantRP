@@ -795,6 +795,8 @@ async function start() {
   };
   const closed = {
     support: () => { shell.openExternal(SUPPORT); },
+    /** The page where Dodatok can be downloaded; its address is copied too, ready to be sent to a friend. */
+    async invite() { act("invite", "Запросив друга"); await clipboard.writeText(site.invite); await shell.openExternal(site.invite); },
     async signOut() { const secret = secretNow(); act("signOut"); await Promise.race([journal.flush(), sleep(3000)]); leave(); if (secret) site.forget(secret); },
     power: () => power(),
     async fire(id) {

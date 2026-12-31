@@ -54,6 +54,7 @@ export function createSite({ url, version = "", using = () => false, fetch = glo
     who, api, picture,
     page: (secret, port) => `${url}/binder?key=${keyOf(secret)}&port=${port}`,
     home: `${url}/binder`,
+    invite: `${url}/dodatok`,
     claim: (secret, ticket) => api(secret, "claim", "POST", { ticket }),
     forget: (secret) => ask(secret, "DELETE").then(() => {}, () => {}),
     /** Asks until the person agrees. A lost connection does not end the waiting, only `signal` or the time does. */
