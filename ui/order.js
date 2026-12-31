@@ -3,6 +3,10 @@ export function inOrder(sections, order = []) {
   const place = ([id]) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
   return [...sections].sort((a, b) => place(a) - place(b));
 }
+/** The tiles of the home page as the owner of Dodatok has them: so everybody begins. */
+const FIRST_TILES = ["binder", "laws", "explain", "timers", "rules", "notes"];
+/** The person's own order of the tiles; who only arranged the menu keeps the tiles as in the menu. */
+export const tilesOf = ({ tiles = [], order = [] }) => tiles.length || order.length ? tiles : FIRST_TILES;
 /** The list with one thing moved to another place. */
 export function moved(list, from, to) { const out = [...list]; out.splice(to, 0, ...out.splice(from, 1)); return out; }
 
