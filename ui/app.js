@@ -1458,7 +1458,7 @@ function triggersPage() {
   const add = () => open({ ...NEW_TRIGGER, group: at.group }, ".word");
   function editor() {
     const word = h("input.word", { value: d.word, maxlength: "30", placeholder: T(".тригер"), "aria-label": T("Тригер"), spellcheck: "false" });
-    const text = h("textarea", { maxlength: "500", rows: "1", placeholder: T("Текст заміни..."), "aria-label": T("Текст заміни") }); text.value = d.text;
+    const text = h("textarea", { maxlength: "2000", rows: "1", placeholder: T("Текст заміни..."), "aria-label": T("Текст заміни") }); text.value = d.text;
     const group = h("input.team", { value: d.group, maxlength: "30", placeholder: T("Без групи"), list: "trigger-groups", "aria-label": T("Група") });
     const caret = h("button.tool", { type: "button", "aria-label": T("Залишити курсор тут"), onclick: () => {
       const from = text.selectionStart ?? text.value.length, had = text.value.includes("{|}"), before = text.value.slice(0, from).replaceAll("{|}", ""), after = text.value.slice(from).replaceAll("{|}", "");
@@ -1474,8 +1474,8 @@ function triggersPage() {
     draw();
     const submit = async () => { if (await save()) render(true); };
     return h("form", { oninput: () => { Object.assign(d, { word: word.value, text: text.value, group: group.value }); draw(); }, onsubmit: (e) => { e.preventDefault(); submit(); },
-      onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === "Enter" && e.target === text && !e.isComposing) { e.preventDefault(); submit(); } } },
-      h("div.write", word, text), h("div.write", group, h("datalist", { id: "trigger-groups" }, groups.map((g) => h("option", { value: g }))), h("div.chips", marks), h("span.acts", caret, enter, h("button.btn.second", { type: "button", onclick: close }, T("Скасувати")), h("button.btn", d.id ? T("Зберегти") : T("Додати")))));
+      onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === "Enter" && !e.shiftKey && e.target === text && !e.isComposing) { e.preventDefault(); submit(); } } },
+      h("div.write", word, text), h("p.hint.lines", T("Shift + Enter: новий рядок. Кожен рядок піде в чат окремим повідомленням, одне за одним.")), h("div.write", group, h("datalist", { id: "trigger-groups" }, groups.map((g) => h("option", { value: g }))), h("div.chips", marks), h("span.acts", caret, enter, h("button.btn.second", { type: "button", onclick: close }, T("Скасувати")), h("button.btn", d.id ? T("Зберегти") : T("Додати")))));
   }
   const shown = all.filter((t) => !at.group || t.group === at.group), sorted = ["", ...groups].flatMap((g) => shown.filter((t) => t.group === g));
   const texted = (t) => h("p", { title: T("Натисніть, щоб змінити"), onclick: () => open(t, "textarea") }, t.text.split("{|}").flatMap((part, i) => [i > 0 && h("span.caret", { title: T("Тут стане курсор") }), part]));

@@ -14,7 +14,7 @@ import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, cloudByDefault, cloudStarts, copyOf, printOf, takeCopy } from "./copy.js";
 import { merge, textPrint, worded } from "./merge.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
-import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
+import { knownHotkey, isChatKey, byAltGr, silentKey, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { makeBorderless, playing } from "./screen.js";
@@ -42,7 +42,7 @@ import { DURING_BREAK, isFrozen } from "../ui/pause.js";
 import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
-import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, asBind, sendAtOnce } from "./triggers.js";
+import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion, asBind, asRest, forTrigger, sendAtOnce } from "./triggers.js";
 import { startUpdates } from "./updates.js";
 import { LANGS, T, setLang } from "../ui/lang.js";
 import { WHEEL, WHEEL_MOST, spokeOf } from "../ui/wheel.js";
@@ -502,10 +502,12 @@ async function start() {
     if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
     const what = expansion(trigger, mine().profile);
     if (!what) return;
+    const how = forTrigger(settings); let sent = false;
     expanding = true;
-    try { if (await expand({ keyboard, sleep }, trigger, what, { ...settings, instant: true })) watcher.chatSent(); }
+    try { if (sent = await expand({ keyboard, sleep }, trigger, what, how)) watcher.chatSent(); }
     catch (e) { console.error(e); note(T("Не вдалося надіслати текст у гру."), "error"); }
     finally { expanding = false; }
+    if (sent && what.rest.length) await sender.send(asRest(trigger, what.rest, how.lineDelay), mine().profile, how);
   }
   /** The key of a trigger: the chat opens, the whole text goes in at once, then Enter. */
   async function fireTrigger(id) {
@@ -515,7 +517,7 @@ async function start() {
     if (empty.length) return tellInGame(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`);
     if (keyboard.needsAdmin()) return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings");
     typed.reset();
-    await sender.send(asBind(t), mine().profile, { ...settings, instant: true });
+    await sender.send(asBind(t), mine().profile, forTrigger(settings));
   }
   let choosing = false;
   function watchKeys() {
@@ -526,7 +528,7 @@ async function start() {
     const hotkey = watcher.step(down, expanding ? [] : Object.keys(actions), { chatKey: settings.chatKey, sending: busy, now });
     if (watcher.typing(now) !== silent) { silent = !silent; hotkeys(); }
     if (triggers.length) {
-      const done = typed.step(down, triggers, { opens: writing ? "" : settings.chatKey, clicked: keyboard.clicked(), busy });
+      const done = typed.step(down, triggers, { opens: writing && !silentKey(settings.chatKey) ? "" : settings.chatKey, clicked: keyboard.clicked(), busy, unseen: !writing });
       if (done) return void replaceWord(done);
     }
     if (watched.has(hotkey) || byAltGr(hotkey, down)) actions[hotkey]?.();

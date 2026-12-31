@@ -25,6 +25,20 @@ test("the letter that opened the chat does not get in the way, and one that is p
   go("T", { opens: "T" }); for (const k of WORD) go(k); assert.equal(go("Space"), badge);
   for (const k of WORD) go(k, k === "T" ? { opens: "T" } : {}); assert.equal(go("Space"), badge, "a line that was not opened by the chat key");
 });
+test("steps of the player before a chat nobody saw open do not hide the word", () => {
+  const go = (more) => { const t = createTyped({ letter }); t.step(new Set(), []); let found = null; for (const k of ["A", "A", ...WORD, "Space"]) { found = t.step(new Set([k]), [badge], more) ?? found; t.step(new Set(), [badge], more); } return found; };
+  assert.equal(go({ unseen: true }), badge); assert.equal(go({}), null, "in an open chat it is a part of a longer word");
+});
+test("a chat closed unseen does not keep the keys silent", async () => {
+  const { createWatcher } = await import("../src/hotkeys.js"), F6 = { chatKey: "F6" };
+  const tap = (w, k, now, o = F6) => { const r = w.step(new Set([k]), ["G"], { ...o, now }); w.step(new Set(), ["G"], { ...o, now: now + 50 }); return r; };
+  const w = createWatcher(); w.step(new Set(), ["G"], { ...F6, now: 0 });
+  tap(w, "F6", 100); assert.ok(w.typing(200)); assert.equal(tap(w, "G", 300), "", "a letter of the line");
+  tap(w, "F6", 500); assert.ok(!w.typing(600)); assert.equal(tap(w, "G", 700), "G");
+  tap(w, "F6", 1000); w.step(new Set(["W"]), ["G"], { ...F6, now: 1200 }); w.step(new Set(["W"]), ["G"], { ...F6, now: 1700 }); assert.ok(w.typing(1700));
+  w.step(new Set(["W"]), ["G"], { ...F6, now: 2100 }); assert.ok(!w.typing(2100), "a letter held long is walking");
+  const T = { chatKey: "T" }, l = createWatcher(); l.step(new Set(), [], { ...T, now: 0 }); tap(l, "T", 100, T); tap(l, "T", 300, T); assert.ok(l.typing(400), "a letter that opens the chat is also written in it");
+});
 test("arrows, Enter, a click, Ctrl and the program's own keys forget the word", () => {
   for (const k of ["Left", "Enter", "Escape", "Home"]) assert.equal(typed()([...WORD, k, "Space"], [badge]), null, k);
   const t = createTyped({ letter }); t.step(new Set(), []);
@@ -36,9 +50,9 @@ test("arrows, Enter, a click, Ctrl and the program's own keys forget the word", 
 test("checks a trigger and fills its text", () => {
   assert.ok(cleanTrigger({ word: "а б", text: "x" }).error); assert.ok(cleanTrigger({ word: ".", text: "x" }).error); assert.ok(cleanTrigger({ word: ".а", text: " " }).error); assert.ok(cleanTrigger({ word: ".а", text: "[пауза 3]" }).error);
   assert.ok(cleanTrigger({ word: ".БЕЙДЖ", text: "x" }, [badge]).error, "the same word twice");
-  assert.deepEqual(cleanTrigger({ word: " .ок ", text: "Так,\n точно", group: "Чат", enter: true }).trigger, { word: ".ок", text: "Так, точно", group: "Чат", enter: true });
+  assert.deepEqual(cleanTrigger({ word: " .ок ", text: "Так,\n\n точно", group: "Чат", enter: true }).trigger, { word: ".ок", text: "Так,\nточно", group: "Чат", enter: true });
   assert.equal(cleanTrigger({ word: ".ок", text: "Так {|} ні", enter: true }).trigger.enter, false, "not together with the cursor");
-  assert.deepEqual(expansion({ text: "Жетон {жетон}, {|}дякую", enter: true }, { badge: "77" }), { say: "Жетон 77, дякую", back: 5, enter: false });
+  assert.deepEqual(expansion({ text: "Жетон {жетон}, {|}дякую", enter: true }, { badge: "77" }), { say: "Жетон 77, дякую", back: 5, enter: false, rest: [] });
 });
 test("takes the word away, writes the text, then Enter or the cursor", async () => {
   const run = async (what, front = true) => { const log = [], keyboard = { inGame: () => front, press: (k) => log.push(k), releaseModifiers() {}, write: (t) => log.push(`«${t}»`) }; return [await expand({ keyboard, sleep: async () => {} }, { word: ".а" }, what, { instant: true }), log.join(" ")]; };
@@ -52,6 +66,25 @@ test("every trigger sends at once, and a later choice stays", async () => {
   assert.deepEqual(sendAtOnce(me).triggers.map((t) => t.enter), [true, false], "the one with a place for the cursor waits for the person");
   me.triggers[0].enter = false; assert.equal(sendAtOnce(me).triggers[0].enter, false);
   assert.ok(sendAtOnce({}).triggersSend);
+});
+test("the lines of a trigger go one after another, not closer than 0.2 seconds", async () => {
+  const { LINE_GAP, asBind, asRest, forTrigger } = await import("../src/triggers.js"), { DEFAULTS } = await import("../src/config.js"), { createSender } = await import("../src/sender.js");
+  const run = async (t, byWord, settings = {}) => {
+    const log = [], how = forTrigger({ ...DEFAULTS, ...settings }); let clock = 0; const sleep = async (ms) => { clock += ms; };
+    const keyboard = { inGame: () => true, releaseModifiers: async () => {}, press: (k) => k !== "Backspace" && log.push([k, clock]), write: async (s) => log.push([s, clock]) }, sender = createSender({ sleep, keyboard });
+    if (byWord) { const what = expansion(t, {}); if (await expand({ keyboard, sleep }, t, what, how) && what.rest.length) await sender.send(asRest(t, what.rest, how.lineDelay), {}, how); }
+    else await sender.send(asBind(t), {}, how);
+    const sent = log.filter(([k]) => k === "Enter").map(([, at]) => at);
+    return { keys: log.map(([k]) => k).join(" "), gaps: sent.slice(1).map((at, i) => at - sent[i]) };
+  };
+  const t = { id: "t", word: ".а", text: "/me раз\n/do два\n[пауза 0.1]\nтри", enter: true };
+  for (const byWord of [true, false]) {
+    const r = await run(t, byWord, { lineDelay: 0 });
+    assert.equal(r.keys, `${byWord ? "" : "F6 "}/me раз Enter F6 /do два Enter F6 три Enter`); assert.equal(r.gaps.length, 2); assert.ok(r.gaps.every((g) => g >= LINE_GAP), String(r.gaps));
+    assert.ok((await run(t, byWord, { lineDelay: 900 })).gaps[0] >= 900, "a longer pause of the person stays");
+    assert.equal((await run({ ...t, enter: false }, byWord)).keys, `${byWord ? "" : "F6 "}/me раз Enter F6 /do два Enter F6 три`, "only the last line waits");
+  }
+  assert.equal((await run({ ...t, text: "раз\nдва {|}!", enter: true }, true)).keys, "раз Enter F6 два ! Left");
 });
 test("a trigger goes by its key like a bind, and the key travels with the copy", async () => {
   const { asBind } = await import("../src/triggers.js"), { copyOf, takeCopy } = await import("../src/copy.js"), { DEFAULTS } = await import("../src/config.js"), { createSender } = await import("../src/sender.js");
