@@ -40,7 +40,7 @@ import { DEFAULTS } from "../src/config.js";
 
 test("this version is described in «Що нового?»", () => {
   const { version, build } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
-  assert.deepEqual([NEWS[0].version, NEWS[0].name, shownAs(version), shownAs("1.2.3")], [version, build.releaseInfo.releaseName, NEWS[0].name, "1.2.3"]); assert.match(NEWS[0].name, /^v\d+\.\d+( Beta)?$/);
+  assert.deepEqual([NEWS[0].version, NEWS[0].name, shownAs(version), shownAs("1.2.3")], [version, build.releaseInfo.releaseName, NEWS[0].name, "1.2.3"]); assert.match(NEWS[0].name, /^v\d+\.\d+\.\d+$/);
   for (const n of NEWS) assert.ok(n.title && n.text && /^\d{4}-\d\d-\d\d$/.test(n.at));
 });
 

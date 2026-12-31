@@ -42,6 +42,8 @@ export function merge(last, here, theirs) {
   out.notes = lists(last.notes, here.notes, theirs.notes, byId, notes);
   out.stars = lists(last.stars, here.stars, theirs.stars, (s) => JSON.stringify([s.book, s.id, s.text]), one);
   out.off = lists(last.off, here.off, theirs.off, String, (_l, h) => [h]);
+  // A copy from before groups could rest says nothing about them.
+  out.mute = lists(last.mute, here.mute, theirs.mute ?? last.mute, String, (_l, h) => [h]);
   for (const k of ["profile", "settings"]) out[k] = fields(last[k], here[k], theirs[k]);
   out.read = readOf(Object.fromEntries(["laws", "rules"].map((b) => [b, fields(last.read?.[b], here.read?.[b], theirs.read?.[b])])));
   return out;

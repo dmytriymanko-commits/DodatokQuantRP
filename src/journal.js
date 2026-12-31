@@ -103,6 +103,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "triggerSave": return ["trigger", a?.id ? "змінив" : "створив"];
     case "triggerKey": return ["trigger", b ? `клавіша ${b}` : "без клавіші"];
     case "triggerDrop": return ["trigger", "видалив"];
+    case "triggersTurn": return ["trigger", `${b ? "увімкнув" : "вимкнув"} групу ${quoted(a)}`];
     case "triggersDrop": return ["trigger", `видалив групу ${quoted(a)}`];
     case "noteDrop": return ["note", "видалив нотатку"];
     case "star": return ["star", quoted(titleOf(a, b))];

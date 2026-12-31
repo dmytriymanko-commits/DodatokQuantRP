@@ -94,7 +94,7 @@ function keep(now) {
   if (!state.user || ASK || WHEEL || isFrozen(state.user)) return;
   const books = { ...shelf, [book]: { law: at.law, query: at.query } };
   for (const b in books) books[b] = { law: books[b].law, query: books[b].query };
-  const view = ALONE ? { page: at.page, book, books } : { page: at.page === "news" ? "home" : at.page, news: at.page === "news", folder: at.folder, tab: at.tab, books, edit: at.edit, idea: at.idea, folded: at.folded, parts: at.parts, note: at.note, before: at.before }, text = JSON.stringify(view);
+  const view = ALONE ? { page: at.page, book, books } : { page: at.page === "news" ? "home" : at.page, news: at.page === "news", folder: at.folder, group: at.group, tab: at.tab, books, edit: at.edit, idea: at.idea, folded: at.folded, parts: at.parts, note: at.note, before: at.before }, text = JSON.stringify(view);
   if (text === kept) return;
   clearTimeout(keeping);
   const save = () => { kept = text; return call("view", ALONE ? "laws" : "main", view); };
@@ -104,7 +104,7 @@ async function restore() {
   const v = state.view?.[ALONE ? "laws" : "main"];
   if (ALONE) at.page = IN_GAME(v?.page) ? v.page : "laws";
   if (!v) return;
-  for (const k of ALONE ? [] : ["folder", "tab", "edit", "idea", "folded", "parts", "before", "note"]) if (v[k] !== undefined) at[k] = v[k];
+  for (const k of ALONE ? [] : ["folder", "group", "tab", "edit", "idea", "folded", "parts", "before", "note"]) if (v[k] !== undefined) at[k] = v[k];
   if (!ALONE && Object.hasOwn(PAGES, v.page)) at.page = v.page;
   for (const name of Object.keys(BOOKS)) {
     const { law, query = "" } = v.books?.[name] ?? {}, there = law && state[name].list.some((l) => l.id === law);
@@ -370,25 +370,30 @@ function gate() {
     h("p.hint", T`Версія ${state.version}`)));
 }
 
+/** The small lamp in a tab: lit while what the tab holds works in the game. A press turns it on or off and leaves the others alone. */
+const lampDot = (name, on, turn) => h("button.lamp-dot", { type: "button", role: "switch", "aria-checked": String(on), title: on ? T`«${name}» працює в грі. Натисніть, щоб вимкнути` : T`«${name}» вимкнено. Натисніть, щоб увімкнути`, "aria-label": T`«${name}» працює в грі`, onclick: turn }, h("i"));
+
 // ---- Binder
 const pictureUrl = (id) => `picture://file/${id}`;
 function binderPage() {
   const folders = [...new Set(state.binds.map((b) => b.folder))].filter(Boolean);
   if (at.folder && !folders.includes(at.folder)) at.folder = "";
   // The page opens on the profile that works, and follows it when a key in the game changes it.
-  const works = atWork(folders); if (works !== null && works !== at.works) at.folder = works; at.works = works;
+  // After a start it stays on the tab that was open, and a press on a lamp moves nowhere.
+  const works = atWork(folders); if (works !== null && works !== at.works && !at.turning && (works || at.works !== undefined)) at.folder = works; at.works = works;
   // Inside a category the binds stand under the headings their set came with, those without one first.
   const groupsOf = (list) => at.folder ? [...new Set(["", ...list.map((b) => b.group ?? "")])].flatMap((g) => list.filter((b) => (b.group ?? "") === g)) : list;
   const shown = groupsOf(state.binds.filter((b) => !at.folder || b.folder === at.folder));
   const off = (f) => state.off.includes(f);
   // One press shows a profile and puts it to work alone; with Ctrl it joins the others or leaves them. What works in the game is lit.
   const lit = (name) => works === null ? Boolean(name) && !off(name) : works === name;
-  const tab = (name, label) => h(`button${lit(name) ? ".lit" : ""}`, { "aria-pressed": String(at.folder === name), title: !name ? T("У грі працюватимуть усі бінди") : lit(name) ? T("Працює в грі") : T`У грі працюватиме лише «${name}». З Ctrl: разом з іншими`, onclick: (e) => {
+  const tab = (name, label) => h(`button${lit(name) ? ".lit" : ""}`, { "aria-pressed": String(at.folder === name), title: !name ? T("У грі працюватимуть усі бінди") : lit(name) ? T("Працює в грі") : T`У грі працюватиме лише «${name}». Лампочка на вкладці вмикає його разом з іншими`, onclick: (e) => {
     if (name && (e.ctrlKey || e.metaKey)) return joinWork(name, !lit(name));
     if (works === name) { at.folder = name; at.code = null; render(true); } else workWith(name);
   } }, label);
   // A profile goes with all its binds, so the question names what will be lost.
-  const profile = (f) => h("span.closable", tab(f, f), h("button.shut", { title: T`Видалити профіль «${f}»`, "aria-label": T`Видалити профіль «${f}»`, "aria-expanded": String(at.dropSet === f), onclick: () => { at.dropSet = at.dropSet === f ? "" : f; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
+  const lamp = (f) => lampDot(f, !off(f), async () => { at.turning = true; try { await joinWork(f, off(f)); state = await call("state"); render(true); } finally { at.turning = false; } });
+  const profile = (f) => h(`span.closable${off(f) ? ".resting" : ""}`, lamp(f), tab(f, f), h("button.shut", { title: T`Видалити профіль «${f}»`, "aria-label": T`Видалити профіль «${f}»`, "aria-expanded": String(at.dropSet === f), onclick: () => { at.dropSet = at.dropSet === f ? "" : f; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
   const dropping = (f) => {
     const n = state.binds.filter((b) => b.folder === f).length, leave = () => { at.dropSet = ""; render(true); };
     return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити профіль «${f}» повністю? ${plural(n, T("бінд"), T("бінди"), T("біндів"))} ${state.shelf.some((s) => s.folders.includes(f)) ? T("зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».") : T("зникне назавжди.")}`),
@@ -1517,7 +1522,10 @@ function triggersPage() {
     } }, icon("close"));
     return b;
   };
-  const groupTab = (g) => h("span.closable", tab(g, g), h("button.shut", { type: "button", title: T`Видалити групу «${g}»`, "aria-label": T`Видалити групу «${g}»`, "aria-expanded": String(at.dropGroup === g), onclick: () => { at.dropGroup = at.dropGroup === g ? "" : g; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
+  // The lamp in a tab turns its group on and off; pressing the name only shows it.
+  const works = (g) => !g || !state.mute.includes(g);
+  const lamp = (g) => lampDot(g, works(g), async () => { await call("triggersTurn", g, !works(g)); await gone(); });
+  const groupTab = (g) => h(`span.closable${works(g) ? "" : ".resting"}`, lamp(g), tab(g, g), h("button.shut", { type: "button", title: T`Видалити групу «${g}»`, "aria-label": T`Видалити групу «${g}»`, "aria-expanded": String(at.dropGroup === g), onclick: () => { at.dropGroup = at.dropGroup === g ? "" : g; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
   const dropping = (g) => {
     const n = all.filter((t) => t.group === g).length, leave = () => { at.dropGroup = ""; render(true); };
     return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити групу «${g}» повністю? ${plural(n, T("тригер"), T("тригери"), T("тригерів"))} зникне назавжди.`),
@@ -1527,7 +1535,8 @@ function triggersPage() {
     h("p.hint.about", T("Напишіть у грі слово-тригер, наприклад .бейдж, і натисніть Пробіл, або просто натисніть клавішу тригера. Текст одразу піде в чат цілим.")),
     !state.settings.on && h("p.hint.warn", T("Біндер вимкнено, тож тригери зараз не працюють.")),
     groups.length > 0 && h("div.tabs", tab("", T("Усі")), groups.map(groupTab)), groups.includes(at.dropGroup) && dropping(at.dropGroup),
-    shown.length || d ? h("ul.triggers.scroll", d && !sorted.some((t) => t.id === d.id) && h("li.now", editor()), sorted.map((t) => t.id === d?.id ? h("li.now", editor()) : h("li", h("kbd.key", t.word), texted(t), capture(t.hotkey, t.id, (k) => ask("triggerKey", t.id, k), { face: { name: T`Клавіша тригера ${t.word}`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h("kbd.key", k)) : [h("span.key.none", T("Обрати клавішу"))] } }), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
+    !works(at.group) && h("p.hint.warn", T("Цю групу вимкнено, тож її тригери не спрацьовують.")),
+    shown.length || d ? h("ul.triggers.scroll", d && !sorted.some((t) => t.id === d.id) && h("li.now", editor()), sorted.map((t) => t.id === d?.id ? h("li.now", editor()) : h(`li${works(t.group) ? "" : ".resting"}`, h("kbd.key", t.word), texted(t), capture(t.hotkey, t.id, (k) => ask("triggerKey", t.id, k), { face: { name: T`Клавіша тригера ${t.word}`, draw: (hotkey) => hotkey ? keysOf(hotkey).map((k) => h("kbd.key", k)) : [h("span.key.none", T("Обрати клавішу"))] } }), t.group && !at.group && h("span.hint", t.group), t.enter && h("span.sent", { title: T("Автонадсилання") }, icon("enter")),
       h("div.acts", h("button.change", { type: "button", onclick: () => open(t, "textarea"), "aria-label": `${T("Змінити")}: ${t.word}` }, icon("edit"), T("Змінити")), crossOff(t))))) : h("div.empty", h("p", T("Немає тригерів"))));
 }
 
