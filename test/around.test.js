@@ -356,6 +356,16 @@ test("the guide hides answers about closed sections and finds a question by any 
   assert.ok(helpFound(all, "шпалери", open)[0].list[0][0].includes("шпалери")); assert.deepEqual(helpFound(all, "абракадабра", open), []);
 });
 
+test("pulling a side of the hint lays the keys out anew and loses none silently", async () => {
+  const { hintGrid, stretched } = await import("../ui/pulled.js"), size = { row: 24, line: 20 }, lay = (n, o) => Object.values(hintGrid(n, { ...size, ...o }));
+  assert.deepEqual(lay(4, {}), [4, 1, 4]); assert.deepEqual(lay(20, {}), [10, 2, 20]);
+  assert.deepEqual(lay(8, { wide: 340 }), [4, 2, 8], "wider: more columns"); assert.deepEqual(lay(8, { wide: 100 }), [8, 1, 8]);
+  assert.deepEqual(lay(8, { tall: 110 }), [4, 2, 8], "lower: fewer rows"); assert.deepEqual(lay(8, { tall: 400 }), [8, 1, 8]);
+  assert.deepEqual(lay(8, { wide: 340, tall: 80 }), [3, 3, 8], "columns get narrower before anything goes");
+  const [rows, cols, shown] = lay(8, { wide: 100, tall: 80 }); assert.deepEqual([rows, cols, shown], [2, 1, 2], "the rest is counted in a line of its own");
+  for (let n = 1; n < 60; n++) for (const wide of [0, 100, 400, 900]) for (const tall of [0, 24, 90, 500]) { const g = hintGrid(n, { ...size, wide, tall }); assert.ok(g.rows * g.cols >= g.shown && g.shown >= 1 && g.shown <= n); if (!tall) assert.equal(g.shown, Math.min(n, 42)); }
+  assert.equal(stretched(200, 50, 2, 120, 1600), 225); assert.equal(stretched(200, -500, 1, 120, 1600), 120);
+});
 test("pulling the corner of the hint changes its size within limits", async () => {
   const { pulled } = await import("../ui/pulled.js"), { DEFAULTS, LIMITS } = await import("../src/config.js");
   assert.equal(pulled(1, 100, 50, 200, 100), 1.5); assert.equal(pulled(1, 0, 0, 200, 100), 1); assert.equal(pulled(1.5, -50, -25, 100, 50), .75);
