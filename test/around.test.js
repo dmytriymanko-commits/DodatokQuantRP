@@ -308,6 +308,9 @@ test("addresses in somebody's text open in the browser, and nothing else does", 
   assert.deepEqual(linksIn("Ось https://imgur.com/a/x?y=1#z, (див. www.quant.ua/вікі_(1)). Кінець"), ["Ось ", { link: "https://imgur.com/a/x?y=1#z" }, ", (див. ", { link: "www.quant.ua/вікі_(1)" }, "). Кінець"]);
   assert.deepEqual(linksIn("без адрес"), ["без адрес"]); assert.deepEqual(linksIn("javascript:alert(1) file:///c:/x https://x"), ["javascript:alert(1) file:///c:/x https://x"]);
   assert.equal(safeLink("www.quant.ua"), "https://www.quant.ua/");
+  assert.deepEqual(linksIn("Відкрийте beagle-family.up.railway.app/dodatok/mobile, далі discord.gg/abc."), ["Відкрийте ", { link: "beagle-family.up.railway.app/dodatok/mobile" }, ", далі ", { link: "discord.gg/abc" }, "."], "without https:// too");
+  assert.equal(safeLink("discord.gg/abc"), "https://discord.gg/abc");
+  for (const plain of ["версія v2.7, 8.6кк, о 20.00", "файл.txt і notes.txt", "пишіть me@quant.com", "discord://quant.com", "кінець.Початок", "a.com.evil"]) assert.deepEqual(linksIn(plain), [plain]);
   for (const bad of ["javascript:alert(1)", "file:///C:/Windows", "discord://x", "ms-settings:x", "https://bank.ua@evil.test/", "", null, `https://a.b/${"x".repeat(2000)}`]) assert.equal(safeLink(bad), "", String(bad));
 });
 test("the lamp burns only while a talk is open, and a screenshot comes only as a picture", async () => {
@@ -443,4 +446,10 @@ test("the chat opens with F6 unless the person chose a key or needs F6 for somet
   assert.equal(chat({ ...settingsFrom({}), chatKey: "T" }), "T", "a T chosen afterwards stays");
   const here = settingsFrom({}); takeCopy({ binds: [] }, here, { v: 1, binds: [], settings: { chatKey: "T" } }); assert.equal(here.chatKey, "F6", "an old copy does not bring T back");
   takeCopy({ binds: [] }, here, { v: 1, binds: [], settings: { chatKey: "T", chatF6: true } }); assert.equal(here.chatKey, "T");
+});
+
+test("the log of errors leaves out only what is no error", async () => {
+  const { harmless } = await import("../src/journal.js");
+  assert.ok(harmless("ResizeObserver loop completed with undelivered notifications.")); assert.ok(harmless("ResizeObserver loop limit exceeded"));
+  for (const real of ["Uncaught TypeError: x is not a function", "ResizeObserver is not defined", ""]) assert.ok(!harmless(real));
 });

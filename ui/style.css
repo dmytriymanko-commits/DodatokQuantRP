@@ -352,7 +352,7 @@ button:not(.link, .note, .brand, .whats-new, .swatches *, .spots *, .btn, .sure,
 
 /* The author's words beside the status; the code for a phone camera drops down under the pointer. */
 .middle { display: flex; align-items: center; gap: 1.1rem; white-space: nowrap; }
-[data-tight~=idea] .idea { gap: 0; font-size: 0; } [data-tight~=sign] .sign, [data-tight~=support] .support { display: none !important; }
+[data-tight~=idea] .idea { gap: 0; font-size: 0; } [data-tight~=sign] .sign, [data-tight~=invite] .invite, [data-tight~=support] .support { display: none !important; }
 .support { position: relative; z-index: 6; padding: 4px 2px; border: 0; background: none !important; box-shadow: none !important; color: var(--ink); font-size: .84rem; line-height: 1.2; white-space: nowrap; opacity: .7; cursor: pointer; -webkit-app-region: no-drag; } .support[hidden] { display: none; }
 .support img { position: absolute; top: 100%; left: 50%; width: 124px; height: 124px; margin-left: -62px; border-radius: 15px; box-shadow: 0 10px 28px rgb(0 0 0 / .4); visibility: hidden; pointer-events: none; }
 .support:is(:hover, :focus-visible) { opacity: 1; } .support:is(:hover, :focus-visible) img { visibility: visible; }

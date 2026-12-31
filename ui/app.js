@@ -278,11 +278,12 @@ async function exit() {
   $("tools").querySelector(".exit").focus({ focusVisible: false });
 }
 $("support").addEventListener("click", () => call("support"));
+$("invite").addEventListener("click", async () => { await call("invite"); say(T("Посилання скопійовано. Надішліть його другові.")); });
 /** With large letters the top bar gives up its extras one by one, so nothing overlaps and the buttons on the right stay in the window. */
 const BAR = document.querySelector(".bar");
 function fit() {
   const [left, middle, tools] = BAR.children, end = (box) => Math.max(...[...box.children].map((e) => e.getBoundingClientRect().right));
-  for (const tight of ["", "idea", "idea sign", "idea sign support"]) {
+  for (const tight of ["", "idea", "idea sign", "idea sign invite", "idea sign invite support"]) {
     BAR.dataset.tight = tight;
     if (end(left) + 8 <= middle.getBoundingClientRect().left && middle.getBoundingClientRect().right + 8 <= tools.getBoundingClientRect().left && BAR.scrollWidth <= BAR.clientWidth) break;
   }
@@ -303,6 +304,7 @@ function bar() {
   const still = isFrozen(state.user); walkers(); sectionsButton();
   $("status").replaceChildren(...still ? [] : [h(`span.dot${dot && `.${dot}`}`), text, state.user?.pause && h(state.user.admin ? "button.paused" : "span.paused", { onclick: () => state.user.admin && openPause(), title: T("Зараз Dodatok зупинено для всіх, крім адміністратора й тестувальників.") }, T("Технічна перерва"))].filter(Boolean));
   $("support").hidden = !state.user || still || ASK; $("support").firstChild.textContent = T("Підтримай автора");
+  $("invite").hidden = $("support").hidden; $("invite").textContent = T("Запроси друга!"); $("invite").title = T("Відкрити сторінку, де можна завантажити Dodatok, і скопіювати посилання");
   if (ASK) {
     $("idea").hidden = true; $("status").textContent = "";
     $("tools").replaceChildren(h("button.tool", { onclick: () => call("askClose"), title: T`Закрити (${"Esc"})`, "aria-label": T("Не надсилати") }, icon("cross")));
@@ -1100,7 +1102,7 @@ function noticesTab() {
   const { notices = [] } = desk.data, text = h("textarea", { rows: "3", maxlength: "500", required: true, placeholder: T("Що мають знати всі?") }); text.value = at.notice ?? ""; text.addEventListener("input", () => { at.notice = text.value; });
   return h("div.scroll.desk", h("form.form", { onsubmit: async (e) => { e.preventDefault(); if (await ask("noticeSend", text.value)) { at.notice = ""; say(T("Оголошення надіслано.")); await openDesk(); render(true); } } }, h("label", T("Нове оголошення"), text),
     h("div.rowed", h("button.btn", T("Надіслати всім")), h("span.hint", T("Стоятиме вгорі Dodatok, доки людина не натисне «Прочитано», а потім ще 3 доби на головній. Показується лише найновіше, до 14 днів.")))),
-    notices.length ? h("ul.lines-list", notices.map((n) => h("li", h("p.lines.wide-hint", n.text), h("span.hint", when.format(n.at)), sure(T("Видалити"), T("Прибрати для всіх?"), () => change(T("Оголошення прибрано."), "noticeDrop", n.id), "btn.danger")))) : h("p.hint", T("Оголошень ще не було.")));
+    notices.length ? h("ul.lines-list", notices.map((n) => h("li", h("p.lines.wide-hint", worded(n.text)), h("span.hint", when.format(n.at)), sure(T("Видалити"), T("Прибрати для всіх?"), () => change(T("Оголошення прибрано."), "noticeDrop", n.id), "btn.danger")))) : h("p.hint", T("Оголошень ще не було.")));
 }
 
 /** The technical break, and who tests the program through it. */
@@ -1663,7 +1665,7 @@ function homePage() {
   all.push(tile("help", T("Питання й відповіді"), "help", () => open("help"), h("ul", first.map(([q]) => line(q, () => { at.ask = ""; at.asked = [q]; open("help"); })), line(T("Усі питання"), () => { at.ask = ""; open("help"); }))));
   // Until a person moves a tile or a section of the menu, they stand as the owner has them.
   const tiles = h("div.home.scroll",
-    told && h("section.tile.wide.noticed", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", told.text),
+    told && h("section.tile.wide.noticed", h("h2", T("Оголошення"), h("small", when.format(told.at))), h("p.lines", worded(told.text)),
       state.user.admin && sure(T("Видалити"), T("Прибрати для всіх?"), async () => { if (await ask("noticeDrop", told.id)) say(T("Оголошення прибрано.")); }, "btn.danger")),
     inOrder(all, tilesOf(state.settings)).map(([, x]) => x));
   sortableTiles(tiles, (order) => {
@@ -1728,7 +1730,7 @@ function showNotice() {
   const n = ALONE ? null : state.notice;
   if ((n ? String(n.id) : "") === (box.dataset.id ?? "")) return;
   box.hidden = !n; box.dataset.id = n ? n.id : "";
-  box.replaceChildren(...n ? [h("p.lines", h("strong", T("Оголошення")), h("br"), n.text), h("button.btn", { onclick: () => call("readNotice", n.id) }, T("Прочитано"))] : []);
+  box.replaceChildren(...n ? [h("p.lines", h("strong", T("Оголошення")), h("br"), worded(n.text)), h("button.btn", { onclick: () => call("readNotice", n.id) }, T("Прочитано"))] : []);
 }
 let drawn;
 function render(force) {
