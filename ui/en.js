@@ -1,6 +1,15 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Профіль біндів видаляється хрестиком": "A bind profile is deleted with a cross",
+  "На вкладці кожного профілю в «Біндері» тепер є хрестик. Він видаляє профіль разом з усіма біндами, але спершу перепитує. У телефоні так само.": "The tab of every profile in the Binder now has a cross. It deletes the profile with all its binds, but asks first. The same on the phone.",
+  "Видалити профіль «{}»": "Delete the profile “{}”",
+  "Видалити профіль «{}» повністю? {} {}": "Delete the profile “{}” completely? {} {}",
+  "зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».": "will leave the binder; the downloaded profile stays in the “Downloaded” folder.",
+  "зникне назавжди.": "will be gone for good.",
+  "Профіль «{}» видалено.": "The profile “{}” was deleted.",
+  "Як видалити профіль?": "How do I delete a profile?",
+  "Натисніть хрестик на його вкладці й підтвердьте. Профіль зникне разом з усіма біндами. Завантажений профіль лишиться в папці «Завантажені».": "Press the cross on its tab and confirm. The profile goes with all its binds. A downloaded profile stays in the “Downloaded” folder.",
   "Без «Надсилати одразу» в чат потрапить лише перший рядок. Щоб пішли всі, поставте цю позначку.": "Without “Send at once” only the first line gets into the chat. Tick it to send them all.",
   "Ви пишете в чаті, тож ця клавіша мовчить. Якщо чат закрито, натисніть її ще раз.": "You are typing in the chat, so this key stays quiet. If the chat is closed, press it once more.",
   "Новий стандартний інтерфейс": "New standard interface",

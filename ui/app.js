@@ -33,6 +33,7 @@ function h(tag, props, ...children) {
   return el;
 }
 const ICONS = {
+  close: "M6 6l12 12M18 6 6 18",
   phone: "M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2",
   list: "M4 7h16M4 12h16M4 17h16",
   binder: "M4 7h16v10H4zM8.5 13.5h7", laws: "M12 5v14M8.5 19h7M5 8h14M5 8l-2.5 5.5h5zM19 8l-2.5 5.5h5z", profile: "M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 19.5c.6-3.2 3.4-5 7-5s6.4 1.8 7 5",
@@ -384,6 +385,13 @@ function binderPage() {
     if (name && (e.ctrlKey || e.metaKey)) return joinWork(name, !lit(name));
     if (works === name) { at.folder = name; at.code = null; render(true); } else workWith(name);
   } }, label);
+  // A profile goes with all its binds, so the question names what will be lost.
+  const profile = (f) => h("span.closable", tab(f, f), h("button.shut", { title: T`Видалити профіль «${f}»`, "aria-label": T`Видалити профіль «${f}»`, "aria-expanded": String(at.dropSet === f), onclick: () => { at.dropSet = at.dropSet === f ? "" : f; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
+  const dropping = (f) => {
+    const n = state.binds.filter((b) => b.folder === f).length, leave = () => { at.dropSet = ""; render(true); };
+    return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити профіль «${f}» повністю? ${plural(n, T("бінд"), T("бінди"), T("біндів"))} ${state.shelf.some((s) => s.folders.includes(f)) ? T("зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».") : T("зникне назавжди.")}`),
+      h("button.btn.danger", { onclick: async () => { at.dropSet = ""; if (await ask("bindsDrop", f)) say(T`Профіль «${f}» видалено.`); render(true); } }, T("Видалити")), h("button.btn.second", { onclick: leave }, T("Скасувати")));
+  };
   // The first press asks, the second deletes. Only this person's own copy goes.
   const drop = (b) => {
     const name = T`Видалити: ${b.title}`, calm = () => { delete go.dataset.sure; go.setAttribute("aria-label", name); go.replaceChildren(icon("trash")); };
@@ -429,7 +437,7 @@ function binderPage() {
     Object.keys(state.scheduled).length > 0 && h("div.alert", h("p", T`За розкладом надсилаються: ${plural(Object.keys(state.scheduled).length, T("бінд"), T("бінди"), T("біндів"))}. Вони чекають, доки гра на екрані й ви не пишете в чаті.`), h("button.btn", { onclick: () => call("scheduleStop") }, T("Зупинити всі"))),
     at.loaded && h("div.alert", h("p", at.loaded), h("button.btn", { onclick: () => { at.loaded = ""; render(true); } }, T("Зрозуміло"))),
     freshSets(folders),
-    h("div.tabs", { role: "group", "aria-label": T("Профілі") }, tab("", T("Усі")), folders.map((f) => tab(f, f)), folders.length > 0 && nextKey()),
+    h("div.tabs", { role: "group", "aria-label": T("Профілі") }, tab("", T("Усі")), folders.map(profile), folders.length > 0 && nextKey()), folders.includes(at.dropSet) && dropping(at.dropSet),
     (at.folder || state.binds.length > 5) && h("div.set-bar", at.folder && setCode(at.folder), state.binds.length > 5 && find), worksNow(folders, works), none,
     list || h("div.empty", h("p", T("Тут ще немає біндів. Додайте фразу або команду, оберіть клавішу, і вона піде в чат одним натисканням."))),
     h("div.rowed.under", h("label.check", instantSwitch(), T("Надсилати одразу, без друкування")), h("label.check", { title: T("Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана.") }, hintsSwitch(), T("Підказка з клавішами поверх гри"))));

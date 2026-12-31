@@ -435,3 +435,8 @@ dialog.rate { width: min(30rem, calc(100% - 48px)); max-height: calc(100% - 48px
 @keyframes twinkle { 50% { opacity: .35; } }
 .snowcap { display: none; fill: #fff; } [data-winter] .snowcap { display: inline; } [data-winter][data-look=day] .snowcap { fill: #cfe0f5; }
 @media (prefers-reduced-motion: reduce) { .flake, .bulb-light { animation: none; } .flake { top: var(--still); } }
+
+/* A cross on the tab of a bind profile */
+.closable { position: relative; display: inline-flex; } .compact .tabs .closable > button:first-child { max-width: 17rem; padding-right: 1.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact .tabs .closable .shut { position: absolute; right: 3px; top: 50%; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; transform: translateY(-50%); border-radius: 50%; color: inherit; opacity: .65; } .closable .shut .i { width: 11px; height: 11px; }
+.closable .lit + .shut { color: var(--on-pen); } .compact .tabs .closable .shut:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; background: color-mix(in srgb, currentColor 22%, transparent); }
