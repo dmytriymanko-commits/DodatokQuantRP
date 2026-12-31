@@ -87,3 +87,8 @@ export function takeCopy(me, settings, data) {
   me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); if (!timer) return []; const id = own(t.id); return [{ ...timer, id, hotkey: free(t.hotkey), ...running.has(id) && { end: running.get(id) } }]; });
   return true;
 }
+
+/** The copy in the cloud is on for whoever never chose. Notes and binds are the person's own, so they are told first:
+ *  it starts when they agree, or from the next start of the program after they saw the words. Whoever turned it off is left alone. */
+export const cloudByDefault = (me, onSite) => !me.cloud && !me.cloudAsked && !onSite;
+export const cloudStarts = (me, onSite, startedAt) => cloudByDefault(me, onSite) && me.cloudTold > 0 && me.cloudTold < startedAt;

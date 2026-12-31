@@ -107,6 +107,7 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "cloudOn": return ["cloud", "увімкнув"];
     case "cloudTake": return ["cloud", "відновив із хмари"];
     case "cloudMine": return ["cloud", "залишив свою копію"];
+    case "cloudLater": return ["cloud", "відмовився від копії"];
     case "cloudOff": return ["cloud", "вимкнув і видалив копію"];
   }
 }

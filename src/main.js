@@ -11,7 +11,7 @@ import { LINKS_MAX, LINK_KINDS, preview, vetted } from "./stranger.js";
 import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js";
 import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank, untouched } from "./binds.js";
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
-import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
+import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, cloudByDefault, cloudStarts, copyOf, printOf, takeCopy } from "./copy.js";
 import { merge, textPrint, worded } from "./merge.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
 import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
@@ -167,7 +167,7 @@ async function start() {
     if (!user) return base;
     const me = mine(); Shelf.adopt(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       told: user.notice && user.notice.id === me.noticeRead ? user.notice : null, notice: user.notice && user.notice.id !== me.noticeRead ? user.notice : null, news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -300,8 +300,9 @@ async function start() {
     hold(); hintsWin.once("ready-to-show", showHints);
   }
 
-  // ---- The copy in the cloud, for whoever turns it on. Nobody else's program can ask for it.
+  // ---- The copy in the cloud, on unless the person turned it off. Nobody else's program can ask for it.
   let copying = false, copyFailed = 0;
+  const startedAt = Date.now();
   /** After everything here was replaced at once: from the cloud or by a key. */
   const renewed = () => { store.save(); resize(); fade(); trayMenu(); hotkeys(true); showTimers(); push(); };
   /** What a key opened, until the person agrees to it, and the last key made here; neither is ever written down. */
@@ -309,7 +310,9 @@ async function start() {
   /** The question the AI is answering now. */
   let explaining = null;
   async function saveCopy() {
-    const who = user?.id, me = user && mine(), { cloud } = me ?? {};
+    const who = user?.id, me = user && mine();
+    if (me && !frozen() && cloudStarts(me, user.copy, startedAt)) { me.cloud = { on: true }; me.cloudAsked = true; store.save(); push(); }
+    const { cloud } = me ?? {};
     if (!cloud?.on || frozen() || cloud.newer || copying || Date.now() - copyFailed < 5 * 60_000) return;
     if (user.copy > (cloud.base ?? Infinity)) return takeChanges(cloud);
     const data = copyOf(me, settings), print = printOf(data);
@@ -1235,6 +1238,7 @@ async function start() {
       sender.stop(); schedule.stop(); hidePicture();
       takePack(me, settings, me.before, { binds: true, profile: true, settings: true }); delete me.before; renewed();
     },
+    cloudTold() { const me = mine(); if (me.cloudTold || !cloudByDefault(me, user.copy)) return; me.cloudTold = Date.now(); store.save(); },
     cloudLater() { mine().cloudAsked = true; store.save(); push(); },
     readNews() { mine().newsRead = NEWS[0].version; store.save(); push(); },
     checkBook: (name, withPerson) => checkBook(name, withPerson === true),
