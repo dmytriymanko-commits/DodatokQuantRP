@@ -750,6 +750,7 @@ function editPage() {
   const title = h("input", { value: b.title ?? "", maxlength: "60", placeholder: T("Кайданки") }), folder = h("input", { value: b.folder ?? "", maxlength: "30", list: "folders", placeholder: T("Стане вкладкою біля «Усі»") }), group = h("input", { value: b.group ?? "", maxlength: "30", list: "groups", placeholder: T("Необов'язково") });
   const text = h("textarea", { maxlength: "4000", spellcheck: "false", placeholder: T("/me дістає кайданки\n[пауза 2]\n/do Кайданки застібнуті.") }); text.value = b.text ?? "";
   const enter = h("input", { type: "checkbox" }); enter.checked = b.enter !== false;
+  const alone = h("p.hint.only-first", T("Без «Надсилати одразу» в чат потрапить лише перший рядок. Щоб пішли всі, поставте цю позначку.")), several = () => { alone.hidden = enter.checked || text.value.split("\n").filter((l) => l.trim() && !/^\[\s*(?:пауза|pause)\s/i.test(l.trim())).length < 2; }; several();
   const wheel = h("input", { type: "checkbox" }), timed = h("input", { type: "checkbox" }), shot = h("input", { type: "checkbox" }), record = h("input", { type: "checkbox" }), every = h("input.short", { type: "number", min: "1", max: "180", value: String(b.every ?? 10), "aria-label": T("Скільки хвилин між надсиланнями") }); wheel.checked = Boolean(b.wheel); timed.checked = Boolean(b.scheduled); shot.checked = Boolean(b.shot); record.checked = Boolean(b.record);
   const marks = () => ({ wheel: wheel.checked, scheduled: timed.checked, shot: shot.checked, record: record.checked, every: Number(every.value) || 10 });
   const add = (s) => () => { text.setRangeText(s, text.selectionStart, text.selectionEnd, "end"); text.focus(); text.dispatchEvent(new Event("input", { bubbles: true })); };
@@ -757,7 +758,7 @@ function editPage() {
   // A picture is added to a bind like any other: while it is there, it stands in place of the text, and the text comes back without it.
   const shows = Boolean(b.image);
   return h("section.page", h("div.head", h("h1", b.id ? T("Змінити бінд") : T("Новий бінд"))),
-    h("form.form.scroll", { oninput: () => { Object.assign(b, { title: title.value, folder: folder.value, group: group.value, text: text.value, enter: enter.checked, ...marks() }); keep(); }, onsubmit: async (e) => {
+    h("form.form.scroll", { oninput: () => { Object.assign(b, { title: title.value, folder: folder.value, group: group.value, text: text.value, enter: enter.checked, ...marks() }); several(); keep(); }, onsubmit: async (e) => {
     e.preventDefault(); const saved = await ask("saveBind", { id: b.id ?? "", title: title.value, folder: folder.value, group: group.value.trim(), text: text.value, hotkey, enter: enter.checked, ...marks(), ...shows && { image: b.image, place: b.place, scale: b.scale, opacity: b.opacity } }); if (saved) {
       state = await call("state"); if (at.folder) at.folder = folder.value.trim(); at.fresh = [...new Set([...at.fresh, ...saved.fresh ?? []])]; close();
       if (saved.silent && !saved.fresh?.length) say(T("Збережено, але зараз цей бінд мовчить: у грі ввімкнено інший профіль."));
@@ -766,7 +767,7 @@ function editPage() {
     h("div.two", h("label", T("Назва"), title), h("label", T("Категорія"), folder, h("datalist", { id: "folders" }, [...new Set(state.binds.map((x) => x.folder))].filter(Boolean).map((f) => h("option", { value: f })))), h("label", T("Заголовок у категорії"), group, h("datalist", { id: "groups" }, [...new Set(state.binds.map((x) => x.group))].filter(Boolean).map((g) => h("option", { value: g }))))),
     shows ? pictureField(b) : [h("label", T("Що надіслати в чат"), text), h("div.rowed", h("span.hint", T("Кожен рядок окреме повідомлення. Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: add(v) }, v)), h("button", { type: "button", onclick: add(`\n${PAUSE}\n`) }, PAUSE), h("button", { type: "button", onclick: add(ONE_OF), title: T("Запитає варіант перед надсиланням") }, ONE_OF), h("button", { type: "button", onclick: add("{|}"), title: T("Тут стане курсор, якщо не надсилати одразу") }, "{|}"))), pictureField(b)],
     h("div.field", T("Клавіша"), capture(hotkey, b.id ?? "", (k) => { hotkey = b.hotkey = k; keep(); }, { folder: () => folder.value }), h("p.hint", shows ? T("Перше натискання в грі показує зображення, друге ховає. Бачите його лише ви, а мишка й клавіші працюють у грі, як завжди.") : T("Будь-яка кнопка клавіатури чи миші або дві разом. Поки ви пишете в чаті гри, такі бінди мовчать. Кнопку, якою ви керуєте в грі, краще не брати: гра її теж побачить."))),
-    !shows && h("label.check", enter, T("Надсилати одразу. Без позначки текст лишиться в чаті, і Enter натиснете ви")),
+    !shows && h("label.check", enter, T("Надсилати одразу. Без позначки текст лишиться в чаті, і Enter натиснете ви")), !shows && alone,
     h("label.check", wheel, h("span", T("Показувати в колесі"), " ", h("span.hint", state.settings.wheelKey ? T`Затисніть у грі ${keysOf(state.settings.wheelKey).join(" + ")}, наведіть на бінд і відпустіть.` : T("Клавішу колеса оберіть у налаштуваннях, «Клавіші та гра».")))),
     !shows && h("div.check", h("label.check", timed, T("Можна надсилати за розкладом, кожні")), every, T("хв"), h("span.hint", T("Запускаєте ви самі, годинником на картці бінда."))),
     !shows && [[shot, state.settings.shotKey, T("Знімок екрана після бінда")], [record, state.settings.recordKey, T("Запис відео після бінда")]].map(([box, key, name]) => h("label.check", box, h("span", name, " ", h("span.hint", key ? T`Dodatok натисне ${keysOf(key).join(" + ")}, клавішу вашої програми.` : T("Спершу вкажіть клавішу вашої програми в налаштуваннях, «Клавіші та гра».")))),),
@@ -1426,7 +1427,7 @@ function notesPage() {
 function cloudTab() {
   const c = state.cloud, busy = (label, name, kind = "btn") => { const b = h(`button.${kind}`, { type: "button", onclick: async () => { b.disabled = true; if (await ask(name) && name === "cloudTake") { say(T("Ваші бінди, нотатки й налаштування відновлено.")); sideKey = null; } state = await call("state"); render(true); } }, label); return b; };
   return [
-    h("p.hint", T("Копія зберігає бінди, профіль, нотатки, таймери, обране й налаштування. Увійдіть у Dodatok на іншому комп'ютері, і їх можна буде повернути. Зображення з біндів у копію не входять.")),
+    h("p.hint", T("Копія зберігає бінди, профіль, нотатки, таймери, тригери, обране й налаштування. Увійдіть у Dodatok на іншому комп'ютері, і їх можна буде повернути. Зображення з біндів у копію не входять.")),
     !c?.on ? row(T("Копія в хмарі"), T("Зараз усе зберігається лише на цьому комп'ютері."), busy(T("Увімкнути"), "cloudOn"))
       : c.newer ? h("div.alert", h("p", T`У хмарі є інша копія, від ${when.format(c.newer)}. Яку залишити? Інша зникне.`), busy(T("Узяти з хмари"), "cloudTake"), busy(T("Залишити з цього комп'ютера"), "cloudMine", "btn.second"))
         : row(T("Копія в хмарі"), c.problem || (c.at ? T`Збережено ${when.format(c.at)}. Зміни зберігаються самі.` : T("Зберігаю першу копію.")), c.at ? sure(T("Відновити з хмари"), T("Замінити те, що тут?"), async () => { if (await ask("cloudTake")) say(T("Ваші бінди, нотатки й налаштування відновлено.")); state = await call("state"); sideKey = null; render(true); }) : null),
@@ -1437,6 +1438,8 @@ function cloudTab() {
 
 // ---- The interpreter of laws and rules
 const VERDICTS = { right: T("Правильно, це дозволено"), wrong: T("Неправильно, це порушення"), depends: T("Залежить від обставин"), info: T("Пояснення"), unknown: T("У текстах немає відповіді") };
+/** How many answers are ready. It grows while the page is open, so the line is changed in its place and nobody loses the cursor. */
+const loreLine = () => T`Готових відповідей у базі: ${state.lore.count}.` + (state.lore.total > 0 && state.lore.done < state.lore.total ? ` ${T`Опрацьовано частин законів і правил: ${state.lore.done} з ${state.lore.total}.`}` : "");
 function explainPage() {
   const busy = Boolean(state.explaining), text = h("textarea", { rows: "4", maxlength: "1000", required: true, placeholder: T("Наприклад: поліцейський обшукав мене без пояснень. Або: що буде за ДМ у зеленій зоні?") }), go = h("button.btn", { disabled: busy }, busy ? T("Читаю статті...") : T("Запитати адвоката"));
   text.value = busy ? state.explaining : at.event; text.readOnly = busy;
@@ -1458,7 +1461,7 @@ function explainPage() {
       state = await call("state"); if (at.page === "explain") render(true);
     } }, h("label", T("Що сталося або що хочете знати?"), text), h("div.rowed", go, h("p.hint", T("Відповідає ШІ від Google, він може помилятися. Перевіряйте статті під відповіддю й не пишіть справжніх особистих даних.")))),
     at.refusal && h("div.alert", { role: "alert" }, h("p", at.refusal)),
-    state.lore.count > 0 && h("p.hint", T`Готових відповідей у базі: ${state.lore.count}.`, state.lore.total > 0 && state.lore.done < state.lore.total && ` ${T`Опрацьовано частин законів і правил: ${state.lore.done} з ${state.lore.total}.`}`),
+    h("p.hint.lore", { hidden: !state.lore.count }, loreLine()),
     ready,
     state.asked.map((a) => h("article.answer", { "data-verdict": a.verdict }, h("header", h("strong.verdict", VERDICTS[a.verdict]), h("small", when.format(a.at)), sure(T("Видалити"), T("Точно видалити?"), () => call("explainDrop", a.key), "link")),
       h("p.asked", a.question), h("p.lines", h("strong", a.short), a.why && `\n${a.why}`), a.articles.length > 0 && h("ul.articles", a.articles.map(article))))));
@@ -1618,6 +1621,7 @@ function render(force) {
   const shell = document.querySelector(".shell"), s = ALONE ? null : sidebar();
   // A tile in the hand is not taken away: the page is drawn again when it is let go.
   if (at.page === "home" && document.querySelector(".home[data-sorting]")) return;
+  const lore = document.querySelector(".lore"); if (lore) { lore.hidden = !state.lore.count; lore.textContent = loreLine(); }
   if (!force && key === drawn && shell) { if (s && shell.firstChild !== s) shell.firstChild.replaceWith(s); return; }
   drawn = key;
   if (capturing && !force) return;

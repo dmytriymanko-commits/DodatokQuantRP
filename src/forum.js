@@ -57,7 +57,7 @@ export function createForum({ rules = false, listUrl = LAWS_URL, gap = GAP, pati
     await sleep(gap);
     const url = origin + RULES_TOPIC;
     try { await visit(url); yield { topic: { id: "17", title: "Загальні правила", url } }; const home = await ask(readHome); if (home) lists.unshift(home); }
-    catch (e) { if (!(e instanceof Refused)) throw e; }
+    catch (e) { if (!(e instanceof Refused)) throw e; yield { refused: "home" }; }
     for (const list of lists) { if (seen.has(forumOf(list))) continue; seen.add(forumOf(list)); await sleep(gap); yield { list }; }
   }
 
@@ -66,21 +66,22 @@ export function createForum({ rules = false, listUrl = LAWS_URL, gap = GAP, pati
     async *read({ withPerson = false } = {}) {
       try {
         if (withPerson) { open().show(); shown = true; }
-        const topics = new Map();
-        for await (const { list, topic } of places()) {
+        const topics = new Map(), refused = [];
+        for await (const { list, topic, refused: shut } of places()) {
+          if (shut) refused.push(shut);
           if (topic) topics.set(topic.id, topic);
           for (let url = list, n = 0; url && n < PAGES; n++) {
             if (n) await sleep(gap);
             // A section that is closed to guests is passed over.
-            try { await visit(url); } catch (e) { if (rules && e instanceof Refused) break; throw e; }
+            try { await visit(url); } catch (e) { if (rules && e instanceof Refused) { refused.push(forumOf(list)); break; } throw e; }
             if (shown && win) { win.hide(); shown = false; }
             const page = await ask(readList);
-            for (const t of page.topics) topics.set(t.id, t);
+            for (const t of page.topics) topics.set(t.id, { ...t, from: forumOf(list) });
             url = page.next;
           }
         }
         if (!topics.size) throw new Error("no topics in the list");
-        yield { list: [...topics.keys()] };
+        yield { list: [...topics.keys()], refused };
         for (const t of topics.values()) {
           const text = [];
           let author;
