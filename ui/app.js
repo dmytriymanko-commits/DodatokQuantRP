@@ -1,5 +1,5 @@
 import { inOrder, moved, sortable, sortableTiles, tilesOf } from "./order.js";
-import { pulled } from "./pulled.js";
+import { HINT_LEAST, hintGrid, leastTall, pulled, stretched } from "./pulled.js";
 import { risky } from "./risky.js";
 import { safeKey } from "./keys.js";
 import { PARTS, partOf } from "./rules.js";
@@ -444,30 +444,54 @@ function binderPage() {
 }
 
 // ---- The hint above the game: which key sends what
-const HINTS_MOST = 42, HINTS_TALL = 14;
 /** The binds that work now and have a key, in the order of the binder. */
 const hintsOf = () => state.binds.filter((b) => b.hotkey && !state.off.includes(b.folder));
 function hintsOver(list) {
-  const shown = list.slice(0, HINTS_MOST), s = state.settings, box = h(`div.hints${state.hintsLoose ? ".loose" : ""}${s.hintsFrame ? ".framed" : ""}`, state.hintsLoose && h("p", T("Перетягніть підказку, куди зручно")),
-    h("ul", shown.map((b) => h("li", h("span.combo", keysOf(b.hotkey).map((k) => h("kbd", k))), h("span.what", b.title)))), list.length > shown.length && h("p", T`і ще ${list.length - shown.length}`), state.hintsLoose && corner());
+  const s = state.settings, loose = state.hintsLoose, box = h(`div.hints${loose ? ".loose" : ""}${s.hintsFrame ? ".framed" : ""}`);
+  arrange(box, list, s.hintsWide, s.hintsTall);
   // While it can be moved it never fades away whole, or nobody would find it again.
-  box.style.opacity = state.hintsLoose ? Math.max(s.hintsSeen, .25) : s.hintsSeen;
-  box.style.zoom = s.hintsScale; box.style.setProperty("--fill", `${Math.round(s.hintsFill * 100)}%`); box.style.setProperty("--rows", Math.min(HINTS_TALL, shown.length));
+  box.style.opacity = loose ? Math.max(s.hintsSeen, .25) : s.hintsSeen;
+  box.style.zoom = s.hintsScale; box.style.setProperty("--fill", `${Math.round(s.hintsFill * 100)}%`);
+  if (loose) box.append(...["n", "s", "w", "e", "nw", "ne", "sw", "se"].map((side) => handle(side, box, list)));
   return box;
 }
-/** Pulling the corner makes the hint larger or smaller; the window follows (`hintsFit`), and the size is kept when the button is let go. */
-function corner() {
-  const el = h("i.corner", { title: T("Потягніть, щоб змінити розмір") });
+function hintsRow() { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize); return { row: 1.35 * rem + 2, line: 1.2 * rem + 6 }; }
+/** Lays the keys out in a hint of this width and height; 0 is as much as they need. */
+function arrange(box, list, wide, tall) {
+  const { row, line } = hintsRow();
+  if (tall) tall = Math.max(tall, leastTall(row, line));
+  // The line about moving is not there in the game, but its place is kept, so nothing jumps.
+  const { rows, cols, shown } = hintGrid(list.length, { wide: wide && wide - 20, tall: tall && tall - 16 - line, row, line });
+  box.classList.toggle("wide", wide > 0); box.classList.toggle("tall", tall > 0);
+  box.style.width = wide ? `${wide}px` : ""; box.style.height = tall ? `${tall}px` : ""; box.style.setProperty("--rows", rows); box.style.setProperty("--cols", cols);
+  for (const old of box.querySelectorAll(":scope > :is(p, ul)")) old.remove();
+  box.prepend(...[state.hintsLoose && h("p", T("Перетягніть підказку, куди зручно")),
+    h("ul", list.slice(0, shown).map((b) => h("li", h("span.combo", keysOf(b.hotkey).map((k) => h("kbd", k))), h("span.what", b.title)))), list.length > shown && h("p", T`і ще ${list.length - shown}`)].filter(Boolean));
+}
+/** The side being pulled, whose opposite one keeps its place. */
+let hintsStill = null;
+/** A side makes the hint wider or taller, a corner makes all of it larger; the window follows (`hintsFit`), and the size is kept when the button is let go. */
+function handle(side, box, list) {
+  const corner = side.length === 2, across = /[we]/.test(side), out = { x: side.includes("w") ? -1 : 1, y: side.includes("n") ? -1 : 1 };
+  const el = h(`i.${corner ? "corner" : "edge"}.${side}`, { title: corner ? T("Потягніть, щоб змінити розмір") : T("Потягніть, щоб змінити ширину чи висоту. Подвійне натискання: за вмістом") });
+  const key = across ? "hintsWide" : "hintsTall";
   el.addEventListener("pointerdown", (e) => {
     if (e.button) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
-    const box = el.parentElement, { width, height } = box.getBoundingClientRect(), from = state.settings.hintsScale; let to = from;
-    el.onpointermove = (m) => { to = pulled(from, (m.screenX - e.screenX) / state.settings.size, (m.screenY - e.screenY) / state.settings.size, width, height); box.style.zoom = to; };
-    el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (to !== from) call("set", "hintsScale", to); };
+    const s = state.settings, { width, height } = box.getBoundingClientRect(), scale = s.hintsScale, { row, line } = hintsRow(), from = corner ? scale : Math.round((across ? width : height) / scale); let to = from;
+    hintsStill = { right: out.x < 0, bottom: out.y < 0 };
+    el.onpointermove = (m) => {
+      const dx = out.x * (m.screenX - e.screenX) / s.size, dy = out.y * (m.screenY - e.screenY) / s.size;
+      if (corner) { to = pulled(from, dx, dy, width, height); box.style.zoom = to; return; }
+      to = stretched(from, across ? dx : dy, scale, across ? HINT_LEAST : leastTall(row, line), across ? 1600 : 1200);
+      arrange(box, list, across ? to : s.hintsWide, across ? s.hintsTall : to);
+    };
+    el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (to !== from) call("set", corner ? "hintsScale" : key, to); setTimeout(() => { hintsStill = null; }, 100); };
   });
+  if (!corner) el.addEventListener("dblclick", () => call("set", key, 0));
   return el;
 }
-const hintsSize = new ResizeObserver(([e]) => { const { width, height } = e.target.getBoundingClientRect(); if (width) call("hintsFit", width, height); });
+const hintsSize = new ResizeObserver(([e]) => { const { width, height } = e.target.getBoundingClientRect(); if (width) call("hintsFit", width, height, hintsStill); });
 function hintsSwitch() { const box = h("input", { type: "checkbox", "aria-label": T("Підказка з клавішами поверх гри"), onchange: () => call("set", "hints", box.checked) }); box.checked = state.settings.hints; return box; }
 /** Leaves one set at work in the game, or with "" brings all binds back, and says so. */
 async function workWith(folder) {
@@ -1360,7 +1384,8 @@ function settingsPage() {
     !closed("binder") && row(T("Підказка з клавішами поверх гри"), T("Назви біндів і їхні клавіші. Поки Dodatok відкрито, її можна перетягнути мишкою в будь-яке місце екрана, а в грі мишка проходить крізь неї."), hintsSwitch()),
     !closed("binder") && row(T("Прозорість підказки"), T("Уся підказка разом із текстом: 0% видно повністю, 100% у грі не видно зовсім. Поки Dodatok відкрито, вона лишається ледь помітною, щоб її можна було знайти."), clear("hintsSeen", 1)),
     !closed("binder") && row(T("Тло підказки"), T("0% залишає тільки текст."), range("hintsFill", 0, 1, 0.05, percent)),
-    !closed("binder") && row(T("Розмір підказки"), T("Або потягніть саму підказку за нижній правий кут, поки Dodatok відкрито."), range("hintsScale", 0.6, 2, 0.05, percent)),
+    !closed("binder") && row(T("Розмір підказки"), T("Або потягніть підказку за кут, поки Dodatok відкрито. За лівий чи правий край змінюється ширина, за верхній чи нижній висота."), range("hintsScale", 0.6, 2, 0.05, percent)),
+    !closed("binder") && (s.hintsWide > 0 || s.hintsTall > 0) && row(T("Ширина й висота підказки"), T("Зараз такі, як ви потягнули."), h("button.btn.second", { type: "button", onclick: async () => { await call("set", "hintsWide", 0); await call("set", "hintsTall", 0); } }, T("Зробити за вмістом"))),
     !closed("binder") && row(T("Рамка підказки"), T("Тонка лінія навколо підказки, у грі теж."), framed),
     !closed("binder") && row(T("Клавіша знімка екрана"), T("Та, якою робить знімок ваша програма, наприклад Steam чи NVIDIA. Dodatok натисне її після позначених біндів."), capture(s.shotKey, s.shotKey, (k) => ask("set", "shotKey", k))),
     !closed("binder") && row(T("Клавіша запису відео"), T("Так само для запису: її натискає Dodatok, а знімає ваша програма."), capture(s.recordKey, s.recordKey, (k) => ask("set", "recordKey", k))),
@@ -1712,7 +1737,7 @@ function render(force) {
   if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
   if (HINTS) {
     if (!state.user) return;
-    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, state.settings.hintsSeen, state.settings.hintsScale, state.settings.hintsFrame, lang]);
+    const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, state.settings.hintsSeen, state.settings.hintsScale, state.settings.hintsWide, state.settings.hintsTall, state.settings.text, state.settings.hintsFrame, lang]);
     if (key !== drawn) { drawn = key; hintsSize.disconnect(); const box = hintsOver(list); $("view").replaceChildren(box); hintsSize.observe(box); }
     return;
   }

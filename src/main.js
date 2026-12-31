@@ -850,11 +850,14 @@ async function start() {
         return id ? { id } : { error: T("Не вдалося відкрити це зображення. Збережіть його як PNG або JPG і спробуйте ще раз.") };
       } catch (e) { console.error("picture:", e.message); return { error: T("Не вдалося зберегти зображення на диск.") }; }
     },
-    /** The hint is as large as what it shows. */
-    hintsFit(width, height) {
+    /** The hint is as large as what it shows. `still`: while its left or upper side is pulled, the opposite one keeps its place. */
+    hintsFit(width, height, still) {
       if (!hintsWin || hintsWin.isDestroyed() || !(width > 0 && height > 0)) return;
       const size = { width: Math.min(2400, Math.ceil(width)), height: Math.min(1600, Math.ceil(height)) };
-      const real = scaled(size), [x, y] = hintsWin.getPosition(), at = { x, y, ...placeOf("hintsPlace") }, { bounds: s } = screen.getDisplayNearestPoint(at);
+      const real = scaled(size), [x, y] = hintsWin.getPosition(), [w, h] = hintsWin.getSize(), at = { x, y, ...placeOf("hintsPlace") }, { bounds: s } = screen.getDisplayNearestPoint(at);
+      if (still?.right) at.x = x + w - real.width;
+      if (still?.bottom) at.y = y + h - real.height;
+      if (still?.right || still?.bottom) { store.data.hintsPlace = { x: at.x, y: at.y }; store.save(); }
       // A longer list by the edge moves in, and goes back to its place when it is short again.
       sizes.set(hintsWin, size); hintsWin.setResizable(true);
       hintsWin.setBounds({ x: Math.max(s.x, Math.min(at.x, s.x + s.width - real.width)), y: Math.max(s.y, Math.min(at.y, s.y + s.height - real.height)), ...real }); hintsWin.setResizable(false);
