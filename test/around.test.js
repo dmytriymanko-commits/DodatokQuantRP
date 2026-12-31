@@ -8,7 +8,7 @@ import { join } from "node:path";
 import * as Laws from "../src/laws.js";
 import { DURING_BREAK, isFrozen, statusOf } from "../ui/pause.js";
 import { codeOf, isCode, marksFor } from "../ui/codes.js";
-import { isDue, isWeekDue } from "../src/laws.js";
+import { isDue, isWeekDue, readElsewhere } from "../src/laws.js";
 import { NEWS, shownAs } from "../src/news.js";
 import { createSite, newSecret } from "../src/site.js";
 import { ACTS, SERVER, SYSTEM, actOf, createJournal, movesOf, scrub } from "../src/journal.js";
@@ -28,6 +28,7 @@ import { risky } from "../ui/risky.js";
 import { partOf } from "../ui/rules.js";
 import { createPictures } from "../src/pictures.js";
 import { copyOf, takeCopy } from "../src/copy.js";
+import { merge, readOf, textPrint } from "../src/merge.js";
 import { tilesOf } from "../ui/order.js";
 import * as Rating from "../src/rating.js";
 import { answerOf, partsFor } from "../src/explain.js";
@@ -392,4 +393,25 @@ test("the winter mood ends by itself with the Old New Year", async () => {
   const { bulbs, isWinter } = await import("../ui/winter.js");
   assert.deepEqual(["2026-12-31T12:00:00+02:00", "2027-01-14T23:59:00+02:00", "2027-01-15T00:00:00+02:00", "2027-12-31T12:00:00+02:00"].map((t) => isWinter(Date.parse(t))), [true, true, false, false]);
   assert.equal(DEFAULTS.winter, true); assert.ok(bulbs().every((b) => b.left > 0 && b.left < 100 && b.top >= 0 && b.top <= 12));
+});
+
+test("changes from the phone and from here join, and nothing written is lost", () => {
+  const b = (id, title, more = {}) => ({ id, title, folder: "", text: title, hotkey: "", enter: true, ...more });
+  const last = { v: 1, binds: [b("1", "А"), b("2", "Б"), b("3", "В"), b("4", "Г")], notes: [{ id: "n", text: "було", at: 1 }, { id: "m", text: "лист", at: 1 }], stars: [{ book: "laws", id: "1", text: "x" }], timers: [], triggers: [], off: [], profile: { name: "І", badge: "1" }, settings: { size: 1, look: "pine" }, read: { laws: {}, rules: {} } };
+  const here = structuredClone(last), there = structuredClone(last);
+  here.binds[0].hotkey = "F5"; there.binds[0].text = "з телефона"; here.binds.splice(1, 1); there.binds.splice(2, 1); here.binds.find((x) => x.id === "4").text = "правлено"; there.binds = there.binds.filter((x) => x.id !== "4"); there.binds.push(b("5", "Новий")); here.binds.push(b("6", "Тут"));
+  here.notes[0] = { id: "n", text: "тут", at: 5 }; there.notes[0] = { id: "n", text: "там", at: 6 }; there.notes.splice(1, 1); here.settings.size = 1.2; delete there.settings.look; there.profile.name = "Б"; there.stars = []; here.stars.push({ book: "rules", id: "2", text: "y" });
+  there.read = { laws: { 7: "a".repeat(16) } }; here.read = { laws: { 8: "b".repeat(16) }, rules: {} };
+  const all = merge(last, here, there);
+  assert.deepEqual(all.binds.map((x) => [x.id, x.text, x.hotkey]), [["1", "з телефона", "F5"], ["5", "Новий", ""], ["4", "правлено", ""], ["6", "Тут", ""]].sort((x, y) => all.binds.findIndex((z) => z.id === x[0]) - all.binds.findIndex((z) => z.id === y[0])));
+  assert.deepEqual(all.notes.map((n) => n.text), ["там", "тут"]); assert.equal(all.notes[0].id, "n"); assert.notEqual(all.notes[1].id, "n");
+  assert.deepEqual([all.settings, all.profile, all.stars], [{ size: 1.2, look: "pine" }, { name: "Б", badge: "1" }, [{ book: "rules", id: "2", text: "y" }]]); assert.deepEqual(all.read.laws, { 7: "a".repeat(16), 8: "b".repeat(16) });
+  assert.deepEqual(merge(last, last, there).binds, there.binds, "nothing was changed here"); assert.deepEqual(merge(last, here, last).binds, here.binds, "nothing was changed there");
+  const { triggers, ...old } = last; assert.deepEqual(merge(last, { ...last, triggers: [{ id: "t", word: "а" }] }, old).triggers.length, 1, "an older copy knows of no triggers");
+});
+test("what was read on the phone is read here, until the text changes again", () => {
+  const laws = { checkedAt: 1, topics: { 1: { id: "1", title: "К", seen: ["а"], now: ["а", "б"], changedAt: 5 }, 2: { id: "2", title: "Зник", seen: ["а"], now: [], changedAt: 5 }, 3: { id: "3", title: "Д", seen: ["а"], now: ["в"], changedAt: 5 } } }, read = readOf({ laws: { 1: textPrint(["а", " ", "б"]), 2: textPrint([]), 3: textPrint(["а"]), "../x": "a".repeat(16), 4: 5 } }).laws;
+  assert.deepEqual(Object.keys(read), ["1", "2", "3"]); assert.equal(readElsewhere(laws, (id, texts) => read[id] === textPrint(texts)), 2); assert.deepEqual(Object.values(laws.topics).map((t) => [t.id, t.changedAt]), [["1", 0], ["3", 5]]);
+  const me = { binds: [], profile: {}, read: { laws: read } }, other = { binds: [] }; takeCopy(other, { ...DEFAULTS }, copyOf(me, DEFAULTS)); assert.deepEqual(other.read.laws, read);
+  const live = { binds: [], profile: { name: "" }, notes: [] }, was = copyOf(live, DEFAULTS); live.notes.push({ id: "n", text: "нова", at: 1 }); live.profile.name = "І"; assert.deepEqual([was.notes, was.profile.name], [[], ""], "a copy does not change with the person's things");
 });

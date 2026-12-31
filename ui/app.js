@@ -33,6 +33,7 @@ function h(tag, props, ...children) {
   return el;
 }
 const ICONS = {
+  phone: "M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2",
   list: "M4 7h16M4 12h16M4 17h16",
   binder: "M4 7h16v10H4zM8.5 13.5h7", laws: "M12 5v14M8.5 19h7M5 8h14M5 8l-2.5 5.5h5zM19 8l-2.5 5.5h5z", profile: "M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 19.5c.6-3.2 3.4-5 7-5s6.4 1.8 7 5",
   rules: "M7 4h10v16H7zM10 8.500h4M10 12h4M10 15.500h2.500",
@@ -341,7 +342,7 @@ function fillMenu() {
   const go = (act) => () => { showMenu(false); act(); };
   $("menu").replaceChildren(...[
     h("button.item.pin", { onclick: () => call("pin"), "aria-pressed": String(onTop), title: onTop ? T("Поверх інших вікон: увімкнено") : T("Поверх інших вікон: вимкнено") }, icon("pin"), h("span", T("Закріпити вікно")), h("span.switch.small", h("span"))),
-    inside && h("button.item.stream", { onclick: () => call("stream"), "aria-pressed": String(state.inStream), title: T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах.") }, icon("stream"), h("span", T("Видно на демонстрації")), h("span.switch.small", h("span"))),
+    inside && h("button.item.stream", { onclick: () => call("stream"), "aria-pressed": String(state.inStream), title: state.streamStays ? T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах.") : T("Поки ввімкнено, Dodatok видно і на демонстрації, і на скріншотах та записах. Після перезапуску вимикається саме.") }, icon("stream"), h("span", T("Видно на демонстрації")), h("span.switch.small", h("span"))),
     h("button.item", { onclick: go(() => call("hide")) }, icon("hide"), h("span", T("Приховати")), h("kbd.key", keyName(showKey))),
     inside && h("button.item", { onclick: go(() => open("settings")) }, icon("gear"), h("span", T("Налаштування"))),
     state.user?.admin && h("button.item.break-switch", { onclick: () => { pausing = !pausing; fillMenu(); }, "aria-pressed": String(Boolean(state.user.pause)), "aria-expanded": String(pausing) }, icon("tools"), h("span", T("Технічна перерва")), h("span.switch.small", h("span"))),
@@ -980,14 +981,14 @@ async function openDesk() {
 }
 /** Asks the site to change something and shows the desk anew. */
 const change = async (done, ...what) => { if (await ask(...what)) { say(done); at.block = null; await openDesk(); render(true); } };
-const personOf = (p) => p.name ? h("div.who", h("button.link", { type: "button", onclick: () => call("discord", p.id), title: T("Відкрити в Discord, щоб написати") }, p.name), h("span.hint", `@${p.username}`)) : h("div.who", h("strong", p.id), h("span.hint", T("ще не було на сайті")));
+const personOf = (p, mark) => p.name ? h("div.who", h("div.named", h("button.link", { type: "button", onclick: () => call("discord", p.id), title: T("Відкрити в Discord, щоб написати") }, p.name), mark), h("span.hint", `@${p.username}`)) : h("div.who", h("strong", p.id), h("span.hint", T("ще не було на сайті")));
 const spent = (ms) => { const m = Math.floor(ms / 60_000), hours = Math.floor(m / 60); return hours ? T`${hours} год ${m % 60} хв` : T`${m} хв`; };
 function statsTab() {
   const { totals: t, people } = desk.data, box = (n, label) => h("div.stat", h("strong", String(n)), h("span", label));
-  const about = (p) => [p.online ? T("Зараз онлайн") : T`Офлайн, востаннє ${when.format(p.seen)}`, p.version ? T`версія ${versionName(p.version)}` : T("стара версія")].join(", ");
+  const about = (p) => [p.online ? T("Зараз онлайн") : T`Офлайн, востаннє ${when.format(p.seen)}`, p.version ? T`версія ${versionName(p.version)}` : p.phone ? T("лише з телефона") : T("стара версія")].join(", ");
   return h("div.scroll.desk", h("div.stats", box(t.online, T("зараз онлайн")), box(t.people, T("усього людей")), box(t.day, T("були за добу")), box(t.fresh, T("нові за тиждень")), box(t.sets, T("профілів у магазині")), box(t.takes, T("встановлень із магазину"))),
     h("p.hint", T("Час іде, поки планшет на екрані або запущено гру.")),
-    h("ul.lines-list", people.map((p) => h("li", h(`span.dot${p.online ? ".on" : ""}`), personOf(p), h("div.times", h("span", T`Сьогодні ${spent(p.today)}, усього ${spent(p.total)}`), h("span.hint", about(p))),
+    h("ul.lines-list", people.map((p) => h("li", h(`span.dot${p.online ? ".on" : ""}`), personOf(p, p.phone && h("span.onphone", { role: "img", "aria-label": T("з телефона"), title: T("з телефона") }, icon("phone"))), h("div.times", h("span", T`Сьогодні ${spent(p.today)}, усього ${spent(p.total)}`), h("span.hint", about(p))),
       p.id === state.user.id ? h("span.key", T("Це ви")) : p.blocked ? h("span.key.bad", T("У чорному списку")) : h("div.acts", p.tablets > 0 && sure(T("Вигнати"), T("Точно вигнати?"), () => change(T`${p.name}: сеанс завершено.`, "kick", p.id)),
         h("button.btn.danger", { type: "button", onclick: () => { at.desk = "blocked"; at.block = p.id; render(true); document.querySelector(".desk input:last-of-type")?.focus(); } }, T("У чорний список")))))));
 }
@@ -1113,9 +1114,9 @@ const moment = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "2-dig
 let refreshLog = () => {};
 function logTab(kind) {
   const mine = logs[kind], list = h("ul.log"), more = h("button.btn.second", { type: "button", onclick: () => load(true) }, T("Показати давніші")), hint = h("p.hint", T("Завантажую")), box = h("div.scroll.desk", hint, list, h("div.rowed", more));
-  const input = h("input", { type: "search", value: mine.q, maxlength: "100", placeholder: T("Нік, дія, версія чи дата"), "aria-label": T("Пошук у логах") });
+  const input = h("input", { type: "search", value: mine.q, maxlength: "100", placeholder: T("Нік, дія, дата, «з телефона» чи «з ПК»"), "aria-label": T("Пошук у логах") });
   let last = null, asked = 0, later;
-  const line = (e) => h("li", h("time", moment.format(e.at)), e.who ? h("button.link", { type: "button", title: `@${e.username}`, onclick: () => { input.value = e.username; search(); } }, e.name) : h("span.hint", T("Сервер")), h("p", h("strong", T(e.what)), e.detail && ` ${e.detail}`), h("small", versionName(e.version)));
+  const line = (e) => h("li", h("time", moment.format(e.at)), e.who ? h("button.link", { type: "button", title: `@${e.username}`, onclick: () => { input.value = e.username; search(); } }, e.name) : h("span.hint", T("Сервер")), h("p", h("strong", T(e.what)), e.detail && ` ${e.detail}`), h("small", e.phone ? h("span.from-phone", T("з телефона")) : [versionName(e.version), e.who && T("з ПК")].filter(Boolean).join(", ")));
   more.hidden = true;
   async function load(older) {
     const now = ++asked, r = await call("log", kind, input.value.trim(), older && last ? `${last.at}-${last.id}` : "");
@@ -1130,7 +1131,7 @@ function logTab(kind) {
   // New entries come by themselves while the top of the list is on the screen and nothing older was opened.
   refreshLog = () => { if (box.isConnected && !document.hidden && box.scrollTop < 40 && list.children.length <= 100) load(); };
   load();
-  return h("div.logs", input, h("p.hint", kind === "user" ? T("Що люди роблять у Dodatok. Записи надсилає сама програма на їхньому комп'ютері, тож це підказка, а не доказ. Зберігаються 90 днів.") : T("Запуски, оновлення, звірка з форумом і помилки. Записи зберігаються 90 днів.")), box);
+  return h("div.logs", input, h("p.hint", kind === "user" ? T("Що люди роблять у Dodatok. Записи надсилає сама програма на їхньому пристрої, тож це підказка, а не доказ. Зберігаються 90 днів.") : T("Запуски, оновлення, звірка з форумом і помилки. Записи зберігаються 90 днів.")), box);
 }
 setInterval(() => refreshLog(), 10_000);
 
@@ -1465,6 +1466,7 @@ function triggersPage() {
 }
 
 // ---- Notes. The first line is the title; everything is saved as it is written.
+let refreshNotes = () => {};
 function notesPage() {
   const search = h("input", { type: "search", value: at.find, placeholder: T("Пошук у нотатках"), "aria-label": T("Пошук у нотатках") }), items = h("ul.scroll");
   const area = h("textarea.pad", { maxlength: "20000", spellcheck: "false", "aria-label": T("Нотатка"), placeholder: T("Імена, номери авто, справи… Перший рядок стане назвою.") });
@@ -1475,14 +1477,16 @@ function notesPage() {
     items.replaceChildren(...all.length ? all.map((n) => h("li", h("button.name", { onclick: () => pick(n.id), "aria-current": n.id === at.note && "true" }, titleOf(n), h("span.found", when.format(n.at))))) : [h("li.hint", words.length ? T("Нічого не знайдено") : T("Нотаток ще немає"))]);
     drop.hidden = !current(); status.textContent = current() ? T`Збережено ${when.format(current().at)}` : "";
   };
-  let timer, saving = Promise.resolve();
-  const save = () => { clearTimeout(timer); timer = 0; const id = at.note, text = area.value; if (!id && !text.trim()) return saving; return saving = saving.then(async () => { const r = await ask("noteSave", id || made, text); if (r) { if (!id) { made = r.id; if (!at.note) at.note = r.id; } state = await call("state"); if (area.isConnected) fill(); } }); };
+  let timer, flying = 0, shown = "", saving = Promise.resolve();
+  /** The open note was changed on the phone: it changes here too, unless somebody is writing in it. */
+  refreshNotes = () => { if (!area.isConnected || timer || flying || area.value !== shown) return; const text = current()?.text ?? ""; if (at.note && text !== shown) { if (!current()) at.note = ""; area.value = shown = text; } fill(); };
+  const save = () => { clearTimeout(timer); timer = 0; const id = at.note, text = shown = area.value; if (!id && !text.trim()) return saving; flying++; return saving = saving.then(async () => { const r = await ask("noteSave", id || made, text).finally(() => { flying--; }); if (r) { if (!id) { made = r.id; if (!at.note) at.note = r.id; } state = await call("state"); if (area.isConnected) fill(); } }); };
   let made = "";
-  const pick = async (id) => { if (timer) await save(); at.note = id; made = ""; area.value = current()?.text ?? ""; fill(); area.focus(); keep(); };
+  const pick = async (id) => { if (timer) await save(); at.note = id; made = ""; area.value = shown = current()?.text ?? ""; fill(); area.focus(); keep(); };
   area.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 300); });
   area.addEventListener("blur", () => { if (timer) save(); });
   search.addEventListener("input", () => { at.find = search.value; fill(); });
-  if (!current()) at.note = ""; area.value = current()?.text ?? ""; fill();
+  if (!current()) at.note = ""; area.value = shown = current()?.text ?? ""; fill();
   return h("section.laws.notes-page", h("div.index", search, h("button.btn.second", { onclick: () => pick("") }, icon("plus"), T("Нова нотатка")), items), h("div.reader", area, h("div.sync", status, drop)));
 }
 
@@ -1490,7 +1494,7 @@ function notesPage() {
 function cloudTab() {
   const c = state.cloud, busy = (label, name, kind = "btn") => { const b = h(`button.${kind}`, { type: "button", onclick: async () => { b.disabled = true; if (await ask(name) && name === "cloudTake") { say(T("Ваші бінди, нотатки й налаштування відновлено.")); sideKey = null; } state = await call("state"); render(true); } }, label); return b; };
   return [
-    h("p.hint", T("Копія зберігає бінди, профіль, нотатки, таймери, тригери, обране й налаштування. Увійдіть у Dodatok на іншому комп'ютері, і їх можна буде повернути. Зображення з біндів у копію не входять.")),
+    h("p.hint", T("Копія зберігає бінди, профіль, нотатки, таймери, тригери, обране й налаштування. Те, що ви змінили на телефоні або на іншому комп'ютері, з'являється тут саме. Зображення з біндів у копію не входять.")),
     !c?.on ? row(T("Копія в хмарі"), T("Зараз усе зберігається лише на цьому комп'ютері."), busy(T("Увімкнути"), "cloudOn"))
       : c.newer ? h("div.alert", h("p", T`У хмарі є інша копія, від ${when.format(c.newer)}. Яку залишити? Інша зникне.`), busy(T("Узяти з хмари"), "cloudTake"), busy(T("Залишити з цього комп'ютера"), "cloudMine", "btn.second"))
         : row(T("Копія в хмарі"), c.problem || (c.at ? T`Збережено ${when.format(c.at)}. Зміни зберігаються самі.` : T("Зберігаю першу копію.")), c.at ? sure(T("Відновити з хмари"), T("Замінити те, що тут?"), async () => { if (await ask("cloudTake")) say(T("Ваші бінди, нотатки й налаштування відновлено.")); state = await call("state"); sideKey = null; render(true); }) : null),
@@ -1705,7 +1709,7 @@ onState(async (next) => {
   state = next;
   if ((came || thawed) && !isFrozen(state.user) && !ASK && !WHEEL && !TIMERS) await restore();
   if (state.user && !isFrozen(state.user) && !WHEEL) await freshen();
-  render();
+  render(); refreshNotes();
 });
 onNote(({ text, kind, go, open: now, sound }) => sound === true ? chime() : sound ? blip(sound) : now ? (follow(go), begin()) : say(text, kind, go));
 /** The lawyer above the game waits for the question at once. */
