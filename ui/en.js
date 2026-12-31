@@ -1,6 +1,10 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "Без «Надсилати одразу» в чат потрапить лише перший рядок. Щоб пішли всі, поставте цю позначку.": "Without “Send at once” only the first line gets into the chat. Tick it to send them all.",
+  "Ви пишете в чаті, тож ця клавіша мовчить. Якщо чат закрито, натисніть її ще раз.": "You are typing in the chat, so this key stays quiet. If the chat is closed, press it once more.",
+  "Бінди слухаються точніше": "Binds obey more precisely",
+  "Бінд надсилається повністю, навіть якщо довго тримати його клавішу, і таймер від цього більше не вмикається та вимикається по колу. Поки ви пишете в чаті, мовчать усі клавіші біндів, а цифровий блок знову набирає цифри. Відновлення з хмари й перенесення за ключем не зупиняють таймери. Ще ми виправили кілька дрібніших помилок.": "A bind is sent whole even if its key is held for long, and a timer no longer turns on and off because of that. While you type in the chat, all keys of binds stay quiet, and the number pad types digits again. Restoring from the cloud and moving by a key no longer stop the timers. We have also fixed several smaller errors.",
   "Тригери": "Triggers",
   ".тригер": ".trigger",
   "Тригер": "Trigger",
@@ -851,7 +855,7 @@ export const EN = {
   "Збережено {}": "Saved {}",
   "Нова нотатка": "New note",
   "Ваші бінди, нотатки й налаштування відновлено.": "Your binds, notes and settings are back.",
-  "Копія зберігає бінди, профіль, нотатки, таймери, обране й налаштування. Увійдіть у Dodatok на іншому комп'ютері, і їх можна буде повернути. Зображення з біндів у копію не входять.": "The copy holds binds, the profile, notes, timers, favourites and settings. Sign in to Dodatok on another computer and you can bring them back. Pictures of binds are not in the copy.",
+  "Копія зберігає бінди, профіль, нотатки, таймери, тригери, обране й налаштування. Увійдіть у Dodatok на іншому комп'ютері, і їх можна буде повернути. Зображення з біндів у копію не входять.": "The copy holds binds, the profile, notes, timers, triggers, favourites and settings. Sign in to Dodatok on another computer and you can bring them back. Pictures of binds are not in the copy.",
   "Копія в хмарі": "Cloud copy",
   "Перенесення за ключем": "Transfer by key",
   "«Адвокат Бігль»": "“Lawyer Beagle”",

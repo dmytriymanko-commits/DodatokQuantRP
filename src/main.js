@@ -9,11 +9,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { openDoor } from "./doorway.js";
 import { LINKS_MAX, LINK_KINDS, preview, vetted } from "./stranger.js";
 import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js";
-import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank } from "./binds.js";
+import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank, untouched } from "./binds.js";
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, copyOf, printOf, takeCopy } from "./copy.js";
 import { LAWS_URL, NeedsPerson, createForum } from "./forum.js";
-import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf } from "./hotkeys.js";
+import { knownHotkey, isChatKey, byAltGr, createWatcher, hotkeyFrom, isGlobal, opensChat, partsOf, writes } from "./hotkeys.js";
 import { actOf, createJournal, movesOf } from "./journal.js";
 import * as Laws from "./laws.js";
 import { makeBorderless, playing } from "./screen.js";
@@ -29,14 +29,14 @@ import { ASKED_MAX, answerOf, partsFor } from "./explain.js";
 import { cardsIn, piecesOf, readyFor, tidyCards, topicsOf } from "./lore.js";
 import { freshVerdicts, unheard, wayToTell } from "./told.js";
 import { keepUnseen } from "./unseen.js";
-import { onePress, overAll } from "./over.js";
+import { createHold, overAll } from "./over.js";
 import * as Shelf from "./shelf.js";
 import { createSender } from "./sender.js";
 import { install, packed } from "./shop.js";
 import { createSite, newSecret } from "./site.js";
 import { safeLink } from "../ui/links.js";
 import { DURING_BREAK, isFrozen } from "../ui/pause.js";
-import { openStore } from "./store.js";
+import { openStore, spoiledLately } from "./store.js";
 import { createSchedule, minutes } from "./schedule.js";
 import { TIMERS_MAX, cleanTimer, createTimers } from "./timers.js";
 import { TRIGGERS_MAX, cleanTrigger, createTyped, expand, expansion } from "./triggers.js";
@@ -70,7 +70,7 @@ async function start() {
   const settings = store.data.settings = settingsFrom(store.data.settings);
   setLang(settings.lang);
   const pictures = createPictures(join(app.getPath("userData"), "pictures"));
-  pictures.tidy(JSON.stringify(store.data));
+  if (!spoiledLately(join(app.getPath("userData"), "binder.json"))) pictures.tidy(JSON.stringify(store.data));
   // Screenshots of the ideas lie on the site. The last ones are remembered for as long as their reader is signed in.
   let shots = new Map();
   async function shotOf(id) {
@@ -94,7 +94,7 @@ async function start() {
   const site = createSite({ url: SITE, version: app.getVersion(), using: () => Boolean(win?.isVisible() || lawsWin?.isVisible() || keyboard.found()) });
   // What the person is looking through before adding it: a file, a profile of the shop.
   let offered = null, looked = null;
-  let user = store.data.session?.user ?? null, signing = null, win, lawsWin, askWin, wheelWin, timersWin, hintsWin, hintsLoose = false, asking = null, tray, quitting = false, lastUse = Date.now();
+  let user = store.data.session?.user ?? null, signing = null, win, lawsWin, askWin, wheelWin, timersWin, hintsWin, hintsLoose = false, asking = null, tray, quitting = false, handed = false, lastUse = Date.now();
   let inGame = false, failedKeys = [], registered = "", actions = {}, watched = new Set();
   // ---- The journal for the administrator
   const journal = createJournal({
@@ -350,7 +350,6 @@ async function start() {
 
   // ---- A picture above the game. The mouse and the keys go through it.
   let picture = null;
-  const firstPress = onePress();
   /** In the game the tablet is hidden, so what went wrong is said above the game too. */
   const tellHere = (text) => { note(text, "error"); if (inGame) tellInGame(text); };
   function hidePicture(id) {
@@ -395,8 +394,23 @@ async function start() {
   }
 
   // ---- Hotkeys. Those of the binds belong to the program only while the game is in front.
+  /** The binds whose keys count. Whoever cannot open "Біндер" and never had it sends nothing by accident. */
+  const atWork = () => shutBinder() && untouched(mine().binds) ? [] : working(mine());
+  const held = createHold(() => keyboard.down());
+  /** Keys that keep silent while the player writes in the chat, and whether they do now. */
+  let quiet = new Set(), silent = false, hushed = null;
+  /** A key that Windows hands to the program. Nobody can see the chat, so whoever is not writing any more presses once again. */
+  function pressed(key) {
+    if (!held.press(key)) return;
+    if (quiet.has(key) && inGame && !sender.running() && watcher.typing(Date.now())) {
+      if (hushed?.key !== key || Date.now() - hushed.at > 5000) { hushed = { key, at: Date.now() }; return tellInGame(T("Ви пишете в чаті, тож ця клавіша мовчить. Якщо чат закрито, натисніть її ще раз.")); }
+      watcher.chatSent();
+    }
+    hushed = null;
+    actions[key]?.();
+  }
   function hotkeys(again = false) {
-    const wanted = {};
+    const wanted = {}; quiet = new Set();
     if (settings.showKey) wanted[settings.showKey] = toggle;
     const works = user && !frozen();
     if (works && (inGame || windows().some((w) => w.isFocused()))) {
@@ -404,18 +418,19 @@ async function start() {
       if (settings.explainKey && (user.admin || !(user.closed ?? []).includes("explain"))) wanted[settings.explainKey] = () => toggleLaws(true);
     }
     if (works && settings.powerKey && (inGame || win?.isFocused())) wanted[settings.powerKey] = () => power();
-    if (works && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; makeWheel(); }
-    if (works && settings.on && settings.setKey && inGame && !shutBinder()) wanted[settings.setKey] = turnProfile;
-    if (works && settings.on && inGame) for (const b of working(mine()).sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey) wanted[b.hotkey] ??= () => fire(b.id);
-    if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey) wanted[t.hotkey] ??= () => timers.toggle(t.id);
+    if (works && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; quiet.add(settings.wheelKey); makeWheel(); }
+    if (works && settings.on && settings.setKey && inGame && !shutBinder()) { wanted[settings.setKey] = turnProfile; quiet.add(settings.setKey); }
+    if (works && settings.on && inGame) for (const b of atWork().sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey && !wanted[b.hotkey]) { wanted[b.hotkey] = () => fire(b.id); quiet.add(b.hotkey); }
+    if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => timers.toggle(t.id); quiet.add(t.hotkey); }
     // While a new key is being chosen, the old ones must reach the form.
     if (choosing) for (const k of Object.keys(wanted)) delete wanted[k];
     actions = wanted;
-    const own = Object.keys(wanted).filter(isGlobal), now = Object.keys(wanted).join("|");
+    // While the player types, the keys that write go back to the chat.
+    const lent = silent ? [...quiet].filter(writes) : [], own = Object.keys(wanted).filter((k) => isGlobal(k) && !lent.includes(k)), now = [...Object.keys(wanted), "", ...lent].join("|");
     if (now === registered && !again) return;
     registered = now;
     globalShortcut.unregisterAll();
-    const failed = own.filter((k) => { try { return !globalShortcut.register(k, wanted[k]); } catch { return true; } });
+    const failed = own.filter((k) => { try { return !globalShortcut.register(k, () => pressed(k)); } catch { return true; } });
     // Keys Windows does not hold for the program are watched for while the game is in front, and the game sees them too.
     watched = new Set(Object.keys(wanted).filter((k) => !isGlobal(k) || (inGame && failed.includes(k))));
     // Outside the game only two keys are tried, so what failed in the game stays known.
@@ -449,10 +464,12 @@ async function start() {
   }
   let choosing = false;
   function watchKeys() {
+    held.look();
     const triggers = inGame ? triggersNow() : [];
-    if (!inGame || (!triggers.length && !watched.size && !schedule.size && !Object.keys(actions).some((k) => k.startsWith("Alt+")))) return;
+    if (!inGame || (!triggers.length && !watched.size && !quiet.size && !schedule.size && !Object.keys(actions).some((k) => k.startsWith("Alt+")))) return;
     const down = keyboard.down(), busy = expanding || Boolean(sender.running()), now = Date.now(), writing = watcher.typing(now);
     const hotkey = watcher.step(down, expanding ? [] : Object.keys(actions), { chatKey: settings.chatKey, sending: busy, now });
+    if (watcher.typing(now) !== silent) { silent = !silent; hotkeys(); }
     if (triggers.length) {
       const done = typed.step(down, triggers, { opens: writing ? "" : settings.chatKey, clicked: keyboard.clicked(), busy });
       if (done) return void replaceWord(done);
@@ -462,7 +479,7 @@ async function start() {
   /** `folder`: the set a bind is in; without it every bind that works now holds its key. `null`: no bind counts, only the program and the timers. */
   function takenKeys(except, folder) {
     const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.explainKey]: T("відкрити «Адвоката Бігля» в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
-    for (const b of folder === undefined ? working(mine()) : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
+    for (const b of folder === undefined ? atWork() : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
     for (const t of mine().timers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`таймер «${t.title}»`;
     delete taken[""]; delete taken[except];
     return taken;
@@ -472,7 +489,7 @@ async function start() {
     if (now) lastUse = Date.now();
     if (now === inGame) return;
     if (picture && !picture.glance) now ? overAll(picture.win) : picture.win.hide();
-    inGame = now; watcher.reset(); typed.reset(); hotkeys(); showTimers(); push();
+    inGame = now; watcher.reset(); silent = false; typed.reset(); hotkeys(); showTimers(); push();
   }
 
   /** Kept while the tablet is in front, so the person can read about it there. */
@@ -510,7 +527,7 @@ async function start() {
   async function fire(id) {
     const bind = user && !frozen() && settings.on && mine().binds.find((b) => b.id === id);
     if (!bind) return;
-    if (bind.image) return !firstPress(id, Date.now()) ? undefined : picture?.id === id ? hidePicture() : showPicture(bind);
+    if (bind.image) return picture?.id === id ? hidePicture() : showPicture(bind);
     const empty = missing(bind.text, mine().profile);
     if (empty.length) { sys("bind", `«${bind.title}»: порожній профіль`); bindSound(false); }
     if (empty.length) return note(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`, "error", "profile");
@@ -543,17 +560,17 @@ async function start() {
   }
   async function readBook(name, { library, forum, state }, withPerson) {
     const news = [], called = name === "rules" ? "Правила сервера" : "Законодавча база";
-    let ids = [], missed = 0;
+    let ids = [], refused = [], missed = 0;
     const answers = user?.refresh?.[name];
     try {
       for await (const step of forum.read({ withPerson })) {
-        if (step.list) { ids = step.list; state.total = ids.length; push(); continue; }
+        if (step.list) { ids = step.list; refused = step.refused; state.total = ids.length; push(); continue; }
         state.done++;
         try { const what = Laws.put(library.data, step.topic); if (what) news.push([what, step.topic]); }
         catch (e) { missed++; console.error("law:", step.topic.title, e.message); }
         push();
       }
-      for (const title of Laws.finish(library.data, ids)) news.push(["gone", { title }]);
+      for (const title of Laws.finish(library.data, ids, Date.now(), refused)) news.push(["gone", { title }]);
       if (missed) state.problem = "part";
       library.data.asked = answers;
       sys("forum", `${called}: тем ${ids.length}, змін ${news.length}${missed ? `, не прочитано ${missed}` : ""}`);
@@ -674,7 +691,7 @@ async function start() {
       if (!user) return;
       if (now?.blocked !== undefined) return shut(now.blocked);
       if (!now) { leave(); return note(T("Сайт більше не знає цього планшета. Увійдіть на сайті ще раз."), "error"); }
-      if (JSON.stringify(now) !== JSON.stringify(user)) { user = store.data.session.user = now; store.save(); if (isFrozen(before) !== frozen()) turnBreak(); push(); booksOnTime(); }
+      if (JSON.stringify(now) !== JSON.stringify(user)) { user = store.data.session.user = now; store.save(); if (isFrozen(before) !== frozen()) turnBreak(); else hotkeys(); push(); booksOnTime(); }
       tell(before);
     } catch (e) { console.error("site:", e.message); /* Without the internet the person stays in. */ }
   }
@@ -799,7 +816,7 @@ async function start() {
       return { twice: clashes(me) };
     },
     bindEnter(id) { const b = mine().binds.find((x) => x.id === id); if (!b || b.image) return; b.enter = b.enter === false; if (!b.enter) schedule.stop(id); store.save(); push(); },
-    bindMove(id, target) { const me = mine(); me.binds = placed(me.binds, id, target); store.save(); push(); },
+    bindMove(id, target) { const me = mine(); me.binds = placed(me.binds, id, target); store.save(); hotkeys(true); push(); },
     /** Leaves a copy of the set on the site under a short code. */
     setGive(folder) {
       const binds = packed(mine().binds, [String(folder)]);
@@ -1044,9 +1061,11 @@ async function start() {
     removeGame(name) { settings.games = settings.games.filter((g) => g !== name); store.save(); push(); },
     asAdmin() {
       app.releaseSingleInstanceLock();
+      // The new one reads the file while this one is still closing: it has to find everything there, and nobody writes over it later.
+      store.data.awake = false; store.save(); sys("stop"); journal.save();
       execFile("powershell.exe", ["-NoProfile", "-Command", "Start-Process -FilePath $env:BINDER_EXE -Verb RunAs"], { env: { ...process.env, BINDER_EXE: process.execPath }, windowsHide: true }, (e) => {
-        if (!e) return app.quit();
-        app.requestSingleInstanceLock(); note(T("Windows не дала дозволу. Біндер працює, як і раніше."), "error");
+        if (!e) { handed = true; return app.quit(); }
+        store.data.awake = true; store.save(); app.requestSingleInstanceLock(); note(T("Windows не дала дозволу. Біндер працює, як і раніше."), "error");
       });
     },
     timerSave(input) {
@@ -1207,7 +1226,7 @@ async function start() {
   createWindow(hidden);
   app.on("second-instance", show);
   app.on("before-quit", () => { quitting = true; });
-  app.on("will-quit", () => { globalShortcut.unregisterAll(); sys("stop"); journal.save(); store.data.awake = false; store.save(); });
+  app.on("will-quit", () => { globalShortcut.unregisterAll(); if (handed) return; sys("stop"); journal.save(); store.data.awake = false; store.save(); });
   hotkeys(true);
   setInterval(watchGame, 250); setInterval(watchKeys, 15); setInterval(schedule.tick, 1000); setInterval(timers.tick, 250); setInterval(saveCopy, 20_000);
   setInterval(noteGame, 5000); setTimeout(tidyScreen, 4000); setInterval(tidyScreen, 20_000); setTimeout(journal.flush, 3000); setInterval(journal.flush, 20_000);
