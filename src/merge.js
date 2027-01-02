@@ -45,6 +45,9 @@ export function merge(last, here, theirs) {
   // A copy from before groups could rest says nothing about them.
   out.mute = lists(last.mute, here.mute, theirs.mute ?? last.mute, String, (_l, h) => [h]);
   for (const k of ["profile", "settings"]) out[k] = fields(last[k], here[k], theirs[k]);
+  const [was, mine, other] = [last, here, theirs].map((c) => c.shift);
+  if (mine && other) out.shift = { ...other, ...Object.fromEntries(["counters", "done"].map((k) => [k, lists(was?.[k], mine[k], other[k], byId, one)])), links: item(was?.links ?? {}, mine.links ?? {}, other.links ?? {}), text: same(mine.text, was?.text) ? other.text : mine.text };
+  else if (mine) out.shift = mine;
   out.read = readOf(Object.fromEntries(["laws", "rules"].map((b) => [b, fields(last.read?.[b], here.read?.[b], theirs.read?.[b])])));
   return out;
 }

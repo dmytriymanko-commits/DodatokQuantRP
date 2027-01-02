@@ -5,7 +5,7 @@ import { LOOKS } from "../ui/looks.js";
 
 export const ACTS = {
   signIn: "Увійшов у Dodatok", signOut: "Вийшов з облікового запису", show: "Показав планшет", hide: "Приховав планшет", quit: "Закрив програму",
-  page: "Відкрив розділ", folder: "Відкрив категорію біндів", law: "Читає", search: "Шукає", lawsOpen: "Відкрив закони в грі", lawsClose: "Закрив закони в грі", explainOpen: "Відкрив «Адвоката Бігля» в грі", explainClose: "Закрив «Адвоката Бігля» в грі",
+  page: "Відкрив розділ", folder: "Відкрив категорію біндів", law: "Читає", search: "Шукає", lawsOpen: "Відкрив закони в грі", lawsClose: "Закрив закони в грі", explainOpen: "Відкрив «Адвоката Бігля» в грі", explainClose: "Закрив «Адвоката Бігля» в грі", finesOpen: "Відкрив калькулятор у грі", finesClose: "Закрив калькулятор у грі", finesSend: "Надіслав підсумок калькулятора", shift: "Почав або закінчив зміну", bin: "Кошик",
   power: "Увімкнув або вимкнув біндер", pin: "Змінив розташування поверх вікон", language: "Змінив мову", stream: "Змінив видимість на демонстрації", setting: "Змінив налаштування", plain: "Скинув інтерфейс", keep: "Зберіг інтерфейс", use: "Увімкнув свій інтерфейс", drop: "Видалив свій інтерфейс",
   fire: "Надіслав бінд", picture: "Показав зображення", stop: "Зупинив бінд", schedule: "Увімкнув або зупинив розклад", bindNew: "Створив бінд", bindEdit: "Змінив бінд", bindDrop: "Видалив бінд", fileSave: "Зберіг бінди у файл", fileLoad: "Завантажив бінди з файлу",
   shelf: "Папка завантажених", shop: "Відкрив магазин", shopLook: "Переглянув профіль у магазині", shopTake: "Встановив профіль із магазину", shopOff: "Прибрав профіль магазину зі своїх біндів", shopShare: "Виклав профіль у магазин", shopDrop: "Видалив профіль із магазину",
@@ -21,7 +21,7 @@ export const SYSTEM = {
 /** Texts that come from the site's own side. */
 export const SERVER = ["Сайт запущено", "Помилка на сайті", "Діалог: ідея", "Діалог: відповідь адміністратора", "Діалог: повідомлення", "Діалог завершено"];
 
-const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", explain: "«Адвокат Бігль»", timers: "Таймери", triggers: "Тригери", notes: "Блокнот", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю", talk: "Діалог із розробником", help: "Питання й відповіді" };
+const PAGES = { home: "Головна", binder: "Біндер", laws: "Законодавча база", rules: "Правила сервера", explain: "«Адвокат Бігль»", timers: "Таймери", triggers: "Тригери", notes: "Блокнот", shift: "Журнал зміни", fines: "Калькулятор покарань", bin: "Кошик", profile: "Профіль", settings: "Налаштування", news: "Що нового?", idea: "Поділитись ідеєю", talk: "Діалог із розробником", help: "Питання й відповіді" };
 const SETTINGS = {
   look: "вигляд", wall: "колір обоїв", paper: "картинка на обоях", paperDim: "затемнення обоїв", pen: "колір акценту", font: "шрифт", nav: "меню", binds: "список біндів", corners: "кути", size: "розмір планшета", opacity: "прозорість програми", card: "розмір карток біндів", seeWall: "прозорість тла", seeCards: "прозорість карток", text: "розмір шрифту", icons: "розмір іконок", order: "порядок розділів", tiles: "порядок плиток на головній",
   borderless: "гра у вікні без рамок", hints: "підказка поверх гри", hintsFill: "тло підказки", hintsSeen: "прозорість підказки", hintsScale: "розмір підказки", hintsWide: "ширина підказки", hintsTall: "висота підказки", hintsFrame: "рамка підказки", winter: "зимовий настрій", openDelay: "пауза після відкриття чату", lineDelay: "пауза між повідомленнями", notifyLaws: "сповіщення про закони", timerSound: "звук таймерів", bindSound: "звук після бінда", timerPlace: "місце таймерів", shotKey: "клавіша знімка екрана", recordKey: "клавіша запису", showKey: "клавіша планшета", powerKey: "клавіша біндера", lawsKey: "клавіша законів", explainKey: "клавіша «Адвоката Бігля»", setKey: "клавіша наступного профілю", wheelKey: "клавіша колеса", chatKey: "клавіша чату",
@@ -47,6 +47,9 @@ export function actOf(name, args, { binds = [], titleOf = () => "" } = {}) {
     case "deleteBind": return ["bindDrop", bind];
     case "bindsDrop": return ["bindDrop", `профіль ${quoted(a)}, біндів: ${binds.filter((x) => x.folder === a).length}`];
     case "stop": return ["stop", ""];
+    case "binBack": return ["bin", "повернув видалене"];
+    case "binDrop": return ["bin", "видалив назавжди"];
+    case "binEmpty": return ["bin", "очистив"];
     case "schedule": return ["schedule", bind];
     case "scheduleStop": return ["schedule", "зупинено всі"];
     case "bindsSave": return ["fileSave", a ? quoted(a) : "усі"];

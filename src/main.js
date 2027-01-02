@@ -10,7 +10,10 @@ import { openDoor } from "./doorway.js";
 import { LINKS_MAX, LINK_KINDS, preview, vetted } from "./stranger.js";
 import { textFile, textName } from "./textfile.js";
 import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js";
-import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank, untouched } from "./binds.js";
+import { STARTER, asks, choose, cleanBind, fieldsOf, isStepped, missing, ownFolders, putIn, steps, withoutRank, untouched } from "./binds.js";
+import { binBind, binList, binNote, binSet, emptyBin, takeBack, tidyBin } from "./bin.js";
+import * as Shift from "./shift.js";
+import { linesOf, readCodes, totalOf } from "../ui/fines.js";
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
 import { NOTES_MAX, NOTE_MAX, STARS_MAX, STAR_MAX, TIMER_PLACES, cloudByDefault, cloudStarts, copyOf, printOf, takeCopy } from "./copy.js";
 import { merge, textPrint, worded } from "./merge.js";
@@ -51,7 +54,7 @@ import { PLAIN, SIZES, interfaceValue, keepInterface, useInterface, wear } from 
 
 const ROOT = app.getAppPath(), SIZE = { width: 1040, height: 700 }, LAWS_SIZE = { width: 900, height: 640 }, ASK_SIZE = { width: 680, height: 400 }, TIMERS_SIZE = { width: 250, height: 300 }, HINTS_SIZE = { width: 240, height: 300 };
 const setFiles = (...extensions) => [{ name: T("Профіль біндів"), extensions }];
-const LORE_AGAIN = 60 * 60_000, LORE_LOOK = 10 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000, SAID = 12_000;
+const LORE_AGAIN = 60 * 60_000, LORE_LOOK = 10 * 60_000, LORE_GAP = 20_000, BOOK_AGAIN = 30 * 60_000, SITE_EVERY = 60_000, GLANCE = 5000, SAID = 12_000, WALK_ENDS = 10 * 60_000;
 // Only for the tests: an installed program takes no orders from its surroundings.
 const testing = app.isPackaged ? {} : process.env;
 if (testing.BINDER_DATA) app.setPath("userData", testing.BINDER_DATA);
@@ -135,6 +138,8 @@ async function start() {
   const bindSound = (good) => { if (settings.bindSound) win?.webContents.send("note", { sound: good ? "sent" : "failed" }); };
   /** Another program takes the picture or the film; Dodatok only presses its key, once the message is on the screen. */
   function afterBind(bind) {
+    if (bind.part) return;
+    countBind(bind);
     const keys = [["screenshotAfterBind", settings.shotKey], ["recordAfterBind", settings.recordKey]].filter(([flag, key]) => key && bind.flags?.includes(flag));
     if (keys.length) setTimeout(async () => { for (const [, key] of keys) if (keyboard.inGame()) await keyboard.chord(key); }, 700);
   }
@@ -151,7 +156,7 @@ async function start() {
     },
   });
   /** Why a bind cannot send itself, in words. */
-  const unfit = (bind) => bind.image ? T("Зображення не надсилається в чат.") : choicesOf(bind.text).length ? T("Бінд із вибором варіанта сам не надсилається.") : bind.enter === false ? T("Увімкніть у бінді «Надсилати одразу».") : "";
+  const unfit = (bind) => bind.image ? T("Зображення не надсилається в чат.") : asks(bind.text) ? T("Бінд, який перед надсиланням щось питає, сам не надсилається.") : isStepped(bind) ? T("Бінд, що йде по рядку, сам не надсилається.") : bind.enter === false ? T("Увімкніть у бінді «Надсилати одразу».") : "";
   /** The administrator has hidden "Біндер": its new parts wait together with it. */
   const shutBinder = () => !user?.admin && (user?.closed ?? ["binder"]).includes("binder");
 
@@ -167,9 +172,9 @@ async function start() {
   function snapshot() {
     const base = { version: shownAs(app.getVersion()), names: NAMES, user, signing: Boolean(signing), settings };
     if (!user) return base;
-    const me = mine(); Shelf.adopt(me, Date.now());
+    const me = mine(); Shelf.adopt(me, Date.now()); tidyBin(me, Date.now());
     return {
-      ...base, timers: me.timers ?? [], triggers: me.triggers ?? [], mute: me.mute ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
+      ...base, bin: binList(me), shift: Shift.shiftOf(me), walk: walk && { id: walk.id, at: walk.at, of: walk.of }, timers: me.timers ?? [], triggers: me.triggers ?? [], mute: me.mute ?? [], timersOn: timers.shown(), said: said?.text ?? "", hintsLoose, notes: me.notes ?? [], stars: me.stars ?? [], cloud: me.cloud ? { on: me.cloud.on, at: me.cloud.at, newer: me.cloud.newer, problem: me.cloud.problem } : null, rate: Rating.isDue(me) && !user.rated && !user.admin && !frozen(), asked: me.asked ?? [], lore: { count: lore.data.cards.length, ...(user.admin ? { done: loreNow.done, total: loreNow.total } : {}) }, inStream: inStream(), streamStays: keepsStream(), explaining: explaining?.who === user.id ? explaining.question : "", move: { until: me.keyUntil > Date.now() ? me.keyUntil : 0, back: Boolean(me.before) }, cloudOffer: Boolean(user.copy && !me.cloud && !me.cloudAsked), cloudSoon: cloudByDefault(me, user.copy), view: me.view, off: me.off ?? [], shelf: Shelf.shelfList(me), binds: me.binds, profile: me.profile, running: sender.running(), shown: picture?.id ?? null, asking, scheduled: schedule.list(), wheel: wheel && { n: wheel.n, pick: wheel.pick, items: wheel.items.map(({ title, image }) => ({ title, image })) }, failedKeys,
       game: { active: inGame, found: keyboard.found(), needsAdmin: keyboard.needsAdmin(), ownsScreen },
       ...noticeOf(user.notice, me), news: visibleNews(user.hidden), newsFresh: hasFresh(visibleNews(user.hidden), me.newsRead), update: updates.state,
       ...Object.fromEntries(Object.entries(books).map(([name, { state, library }]) => [name, { ...state, checkedAt: library.data.checkedAt, list: Laws.list(library.data) }])),
@@ -222,28 +227,28 @@ async function start() {
   const fade = () => { for (const w of windows()) w.setOpacity(settings.opacity); };
 
   // ---- The laws and the lawyer, in one window above the game. Each has a key; an article under an answer opens beside it.
-  let lawyer = false;
-  function openLaws(asks) {
-    const me = mine(), was = me.view?.laws ?? {}, book = [was.page, was.book].find((b) => Object.hasOwn(books, b ?? "")) ?? "laws", page = asks ? "explain" : book;
-    lawyer = asks;
-    const appear = () => { lawsWin.show(); lawsWin.setAlwaysOnTop(true, "screen-saver"); lawsWin.moveTop(); lawsWin.focus(); act(lawyer ? "explainOpen" : "lawsOpen"); };
+  let shownThere = "laws";
+  function openLaws(what) {
+    const me = mine(), was = me.view?.laws ?? {}, book = [was.page, was.book].find((b) => Object.hasOwn(books, b ?? "")) ?? "laws", page = what === "laws" ? book : what;
+    shownThere = what;
+    const appear = () => { lawsWin.show(); lawsWin.setAlwaysOnTop(true, "screen-saver"); lawsWin.moveTop(); lawsWin.focus(); act(`${shownThere}Open`); };
     if (lawsWin && !lawsWin.isDestroyed()) { lawsWin.webContents.send("note", { open: true, go: page }); return appear(); }
     me.view = { ...me.view, laws: { ...was, page, book } };
     lawsWin = makeWindow(LAWS_SIZE, "lawsPlace", T("Законодавча база"), "laws");
     lawsWin.once("ready-to-show", appear);
     lawsWin.on("close", (event) => { if (!quitting && user) { event.preventDefault(); hideLaws(); } });
   }
-  function hideLaws() { if (!lawsWin || lawsWin.isDestroyed()) return; const back = lawsWin.isFocused(); lawsWin.hide(); act(lawyer ? "explainClose" : "lawsClose"); if (back) keyboard.focusGame(); }
+  function hideLaws() { if (!lawsWin || lawsWin.isDestroyed()) return; const back = lawsWin.isFocused(); lawsWin.hide(); act(`${shownThere}Close`); if (back) keyboard.focusGame(); }
   /** The key of what is shown closes the window, the other key turns to its own page. */
-  const toggleLaws = (asks) => lawsWin && !lawsWin.isDestroyed() && lawsWin.isVisible() && lawyer === asks ? hideLaws() : openLaws(asks);
+  const toggleLaws = (what) => lawsWin && !lawsWin.isDestroyed() && lawsWin.isVisible() && shownThere === what ? hideLaws() : openLaws(what);
 
-  // ---- A bind with "{?A|B}" asks first, in a small window above the game
+  // ---- A bind with "{?A|B}" or "{!name}" asks first, in a small window above the game
   let askings = 0;
   function askFor(bind) {
     asking = { n: ++askings, id: bind.id, title: bind.title, text: bind.text }; push();
     const appear = () => { if (!asking) return; askWin.show(); askWin.setAlwaysOnTop(true, "screen-saver"); askWin.moveTop(); askWin.focus(); };
     if (askWin && !askWin.isDestroyed()) return appear();
-    askWin = makeWindow(ASK_SIZE, "askPlace", T("Оберіть варіант"), "ask");
+    askWin = makeWindow(ASK_SIZE, "askPlace", T("Перед надсиланням"), "ask");
     askWin.once("ready-to-show", appear);
     askWin.on("close", (event) => { if (!quitting && user) { event.preventDefault(); closed.askClose(); } });
   }
@@ -270,7 +275,7 @@ async function start() {
     said = { text, timer: setTimeout(() => { said = null; showTimers(); push(); }, SAID) };
     showTimers(); push();
   }
-  const overGame = () => Boolean(user && !frozen() && inGame && (said || timers.shown().length));
+  const overGame = () => Boolean(user && !frozen() && inGame && (said || timers.shown().length || (settings.shiftShow && !barred("shift") && mine().shift?.from)));
   function showTimers() {
     if (!overGame()) { if (timersWin && !timersWin.isDestroyed()) timersWin.hide(); return; }
     const appear = () => { if (!overGame()) return; placeTimers(); overAll(timersWin); };
@@ -278,6 +283,41 @@ async function start() {
     timersWin = makeWindow(TIMERS_SIZE, "", T("Таймери"), "timers");
     timersWin.setFocusable(false); timersWin.setIgnoreMouseEvents(true); timersWin.setSkipTaskbar(true);
     timersWin.once("ready-to-show", appear);
+  }
+
+  // ---- The journal of a shift
+  const barred = (section) => !user?.admin && (user?.closed ?? []).includes(section);
+  /** A bind that has gone whole adds to its counter. */
+  function countBind(bind) {
+    if (!user || barred("shift")) return;
+    const me = mine(), to = me.shift?.links[bind.id];
+    if (to && Shift.count(me, to, { by: bind.id, sum: bind.sum })) { store.save(); push(); }
+  }
+  function countOne(id) {
+    const r = Shift.count(mine(), id);
+    if (!r) return tellInGame(T("Спершу почніть зміну."));
+    tellInGame(`${r.title}: ${r.n}`); store.save(); push();
+  }
+  function turnShift() {
+    const me = mine(), now = Shift.shiftOf(me).from ? Shift.finish(me) : Shift.begin(me) && null;
+    act("shift", now ? "закінчив" : "почав"); store.save(); showTimers(); hotkeys(true); push();
+    return now;
+  }
+  function shiftByKey() { tellInGame(turnShift() ? T("Зміну закінчено. Звіт чекає в Dodatok.") : T("Зміну почато.")); }
+
+  // ---- A bind that goes one line at a press. What was typed for it stays until its last line.
+  let walk = null;
+  const walking = (bind) => walk?.id === bind.id && walk.text === bind.text && Date.now() - walk.at_ < WALK_ENDS;
+  async function stepOn(bind) {
+    if (sender.running() || walk?.busy) return;
+    const mineNow = walk, lines = steps(mineNow.ready, mine().profile).filter((x) => x.say), last = mineNow.at >= lines.length - 1;
+    mineNow.busy = true;
+    const problem = await sender.send({ ...bind, sum: mineNow.sum, steps: [lines[mineNow.at]], part: !last }, mine().profile, settings);
+    mineNow.busy = false;
+    if (problem || walk !== mineNow) return;
+    tellInGame(T`${bind.title}: ${mineNow.at + 1} з ${lines.length}`);
+    if (last) walk = null; else { walk.at++; walk.at_ = Date.now(); }
+    push();
   }
 
   // ---- The keys of the binds, almost transparent, above the game. The mouse goes through it, except while a window of
@@ -459,8 +499,9 @@ async function start() {
     if (settings.showKey) wanted[settings.showKey] = toggle;
     const works = user && !frozen();
     if (works && (inGame || windows().some((w) => w.isFocused()))) {
-      if (settings.lawsKey) wanted[settings.lawsKey] = () => toggleLaws(false);
-      if (settings.explainKey && (user.admin || !(user.closed ?? []).includes("explain"))) wanted[settings.explainKey] = () => toggleLaws(true);
+      if (settings.lawsKey) wanted[settings.lawsKey] = () => toggleLaws("laws");
+      if (settings.explainKey && (user.admin || !(user.closed ?? []).includes("explain"))) wanted[settings.explainKey] = () => toggleLaws("explain");
+      if (settings.finesKey && !barred("fines")) wanted[settings.finesKey] = () => toggleLaws("fines");
     }
     if (works && settings.powerKey && (inGame || win?.isFocused())) wanted[settings.powerKey] = () => power();
     if (works && settings.on && settings.wheelKey && inGame && !shutBinder()) { wanted[settings.wheelKey] = openWheel; quiet.add(settings.wheelKey); makeWheel(); }
@@ -468,6 +509,10 @@ async function start() {
     if (works && settings.on && inGame) for (const b of atWork().sort((x, y) => Boolean(x.folder) - Boolean(y.folder))) if (b.hotkey && !wanted[b.hotkey]) { wanted[b.hotkey] = () => fire(b.id); quiet.add(b.hotkey); }
     if (works && settings.on && inGame) for (const t of mine().timers ?? []) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => timers.toggle(t.id); quiet.add(t.hotkey); }
     if (works && settings.on && inGame && !shutTriggers()) for (const t of triggersAtWork(mine())) if (t.hotkey && !wanted[t.hotkey]) { wanted[t.hotkey] = () => fireTrigger(t.id); quiet.add(t.hotkey); }
+    if (works && inGame && !barred("shift")) {
+      if (settings.shiftKey && !wanted[settings.shiftKey]) { wanted[settings.shiftKey] = shiftByKey; quiet.add(settings.shiftKey); }
+      if (settings.on) for (const c of mine().shift?.counters ?? []) if (c.hotkey && !wanted[c.hotkey]) { wanted[c.hotkey] = () => countOne(c.id); quiet.add(c.hotkey); }
+    }
     // While a new key is being chosen, the old ones must reach the form.
     if (choosing) for (const k of Object.keys(wanted)) delete wanted[k];
     actions = wanted;
@@ -536,10 +581,11 @@ async function start() {
   }
   /** `folder`: the set a bind is in; without it every bind that works now holds its key. `null`: no bind counts, only the program and the timers. */
   function takenKeys(except, folder) {
-    const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.explainKey]: T("відкрити «Адвоката Бігля» в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
+    const taken = { [settings.showKey]: T("показати або приховати планшет"), [settings.powerKey]: T("увімкнути або вимкнути біндер"), [settings.lawsKey]: T("відкрити закони в грі"), [settings.explainKey]: T("відкрити «Адвоката Бігля» в грі"), [settings.wheelKey]: T("відкрити колесо біндів"), [settings.setKey]: T("наступний профіль біндів"), [settings.finesKey]: T("відкрити калькулятор покарань у грі"), [settings.shiftKey]: T("почати або закінчити зміну"), [settings.shotKey]: T("знімок екрана після бінда"), [settings.recordKey]: T("запис після бінда") };
     for (const b of folder === undefined ? atWork() : folder === null ? [] : neighbours(mine(), folder)) if (b.hotkey && b.id !== except) taken[b.hotkey] = `«${b.title}»`;
     for (const t of mine().timers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`таймер «${t.title}»`;
     for (const t of mine().triggers ?? []) if (t.hotkey && t.id !== except) taken[t.hotkey] = T`тригер ${t.word}`;
+    for (const c of mine().shift?.counters ?? []) if (c.hotkey && c.id !== except) taken[c.hotkey] = T`лічильник «${c.title}»`;
     delete taken[""]; delete taken[except];
     return taken;
   }
@@ -591,11 +637,14 @@ async function start() {
     if (empty.length) { sys("bind", `«${bind.title}»: порожній профіль`); bindSound(false); }
     if (empty.length) return note(T`Заповніть у профілі: ${empty.map((name) => T(name === "жетон" ? "ідентифікаційний номер" : name)).join(", ")}.`, "error", "profile");
     if (keyboard.needsAdmin()) { bindSound(false); return note(T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само."), "error", "settings"); }
-    if (sender.running() !== id && choicesOf(bind.text).length) return askFor(bind);
+    if (isStepped(bind) && walking(bind)) return stepOn(bind);
+    if (sender.running() !== id && asks(bind.text)) return askFor(bind);
     await sendNow(bind);
   }
-  async function sendNow(bind) {
+  /** `whole`: the text as it stands in the bind, before the answers were put in. */
+  async function sendNow(bind, whole = bind.text) {
     const { id } = bind;
+    if (isStepped(bind)) { walk = { id, text: whole, ready: bind.text, sum: bind.sum, at: 0, at_: Date.now(), of: steps(bind.text, mine().profile).filter((x) => x.say).length }; act("fire", `«${bind.title}», по рядку`); return stepOn(bind); }
     act(sender.running() === id ? "stop" : "fire", `«${bind.title}»${bind.hotkey ? `, клавіша ${bind.hotkey}` : ""}`);
     await sender.send(bind, mine().profile, settings);
   }
@@ -649,6 +698,14 @@ async function start() {
     const n = new Notification({ title, body: text, icon: join(ROOT, "build/icon.png") });
     n.on("click", () => { show(); win.webContents.send("note", { go, open: true }); });
     n.show();
+  }
+
+  /** Read again only when the texts have changed: after the forum was read or the site sent newer ones. */
+  let fines = null;
+  function finesNow() {
+    const topics = Object.values(books.laws.library.data.topics).filter((t) => t.now?.length), key = textPrint(topics.flatMap((t) => [t.title, ...t.now]));
+    if (fines?.key !== key) fines = { key, ...readCodes(topics) };
+    return { ...fines, checkedAt: books.laws.library.data.checkedAt };
   }
 
   // ---- The ready knowledge about laws and rules
@@ -711,7 +768,7 @@ async function start() {
   const seal = (secret) => safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(secret).toString("base64") : "";
   /** The key opens only for the Windows account that locked it, so a copied file connects nobody. */
   function secretNow() { try { return safeStorage.decryptString(Buffer.from(store.data.session.secret, "base64")); } catch { return ""; } }
-  function leave() { sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; hintsWin?.destroy(); hintsWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
+  function leave() { walk = null; sender.stop(); schedule.stop(); hidePicture(); if (wheel) { clearInterval(wheel.timer); wheel = null; } wheelWin?.destroy(); wheelWin = null; timersWin?.destroy(); timersWin = null; hintsWin?.destroy(); hintsWin = null; timers.forget(); user = null; shots = new Map(); lawsWin?.destroy(); lawsWin = null; askWin?.destroy(); askWin = asking = null; store.data.session = null; offered = looked = null; store.save(); hotkeys(); push(); }
   /** Says it where the person will really see it: in the window, above the game, or through Windows. */
   function sayWhereSeen(text, go, clicked) {
     const way = wayToTell({ focused: win.isFocused(), inGame });
@@ -810,27 +867,30 @@ async function start() {
     },
     stop: () => sender.stop(),
     askClose() { if (!asking) return; asking = null; askWin?.hide(); push(); keyboard.focusGame(); },
-    async askDone(picks) {
+    async askDone(picks, typed) {
       const bind = asking && mine().binds.find((b) => b.id === asking.id);
       asking = null; askWin?.hide(); push();
       if (!bind || !Array.isArray(picks)) return;
       if (!await keyboard.focusGame()) return note(T("Гру не знайдено. Відкрийте Quant RP, а потім поверніться до планшета."), "error");
-      await sendNow({ ...bind, text: choose(bind.text, picks.map(Number)) });
+      const words = Object.fromEntries(fieldsOf(bind.text).map((name, i) => [name, typed?.[i]]));
+      await sendNow({ ...bind, text: putIn(choose(bind.text, picks.map(Number)), words), sum: Shift.sumIn(words) }, bind.text);
     },
     saveBind(input) {
       const me = mine(), { bind, error } = cleanBind(input, takenKeys(input.id, String(input.folder ?? "").trim()), settings.chatKey);
       if (error) return { error };
       if (bind.image && !pictures.has(bind.image)) return { error: T("Оберіть зображення.") };
-      const flags = (on, name) => on ? [name] : [], marks = [...flags(input.wheel, "showInWheel"), ...flags(input.scheduled && !bind.image, "schedulable"), ...flags(input.shot && !bind.image, "screenshotAfterBind"), ...flags(input.record && !bind.image, "recordAfterBind")];
+      const flags = (on, name) => on ? [name] : [], marks = [...flags(input.wheel, "showInWheel"), ...flags(input.scheduled && !bind.image, "schedulable"), ...flags(input.shot && !bind.image, "screenshotAfterBind"), ...flags(input.record && !bind.image, "recordAfterBind"), ...flags(input.step && !bind.image, "stepByStep")];
       if (input.wheel && isOn(me, bind.folder) && working(me).filter((b) => b.id !== bind.id && b.flags?.includes("showInWheel")).length >= WHEEL_MOST) return { error: T`У колесі вже ${WHEEL_MOST} біндів. Приберіть звідти зайвий.` };
-      if (marks.includes("schedulable") && unfit(bind)) return { error: unfit(bind) };
+      if (marks.includes("schedulable") && unfit({ ...bind, flags: marks })) return { error: unfit({ ...bind, flags: marks }) };
       if (marks.includes("schedulable")) bind.every = minutes(input.every);
       schedule.stop(bind.id); hidePicture(bind.id);
       const at = me.binds.findIndex((b) => b.id === bind.id), fresh = Boolean(bind.folder) && !me.binds.some((b) => b.folder === bind.folder);
       if (at < 0) me.binds.push({ ...bind, id: randomUUID(), ...marks.length && { flags: marks } }); else {
-        const { from, flags: old = [], link, image } = me.binds[at], flags = [...old.filter((f) => !["showInWheel", "schedulable", "screenshotAfterBind", "recordAfterBind"].includes(f)), ...marks];
+        const { from, flags: old = [], link, image } = me.binds[at], flags = [...old.filter((f) => !["showInWheel", "schedulable", "screenshotAfterBind", "recordAfterBind", "stepByStep"].includes(f)), ...marks];
         me.binds[at] = { ...bind, from, ...flags.length && { flags }, ...image === bind.image && { link } };
       }
+      if (input.count !== undefined) Shift.link(me, at < 0 ? me.binds.at(-1).id : bind.id, String(input.count));
+      if (walk?.id === bind.id) walk = null;
       if (fresh && !isOn(me, "")) settle(me, [bind.folder]);
       wake(me); store.save(); hotkeys(true); push();
       return { fresh: fresh ? [bind.folder] : [], silent: !isOn(me, bind.folder) };
@@ -896,9 +956,9 @@ async function start() {
       looked = { ...set, id: `code:${code}` };
       return { ...looked, code: true };
     },
-    deleteBind(id) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); const me = mine(); me.binds = me.binds.filter((b) => b.id !== id); wake(me); store.save(); hotkeys(true); push(); },
+    deleteBind(id) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); const me = mine(); if (walk?.id === id) walk = null; binBind(me, id); me.binds = me.binds.filter((b) => b.id !== id); wake(me); store.save(); hotkeys(true); push(); },
     bindsDrop(folder) {
-      const gone = dropSet(mine(), String(folder ?? ""));
+      const gone = dropSet(mine(), String(folder ?? "")); binSet(mine(), String(folder ?? ""), gone);
       for (const { id } of gone) { hidePicture(id); schedule.stop(id); if (sender.running() === id) sender.stop(); }
       if (gone.length) { store.save(); hotkeys(true); push(); }
       return { gone: gone.length };
@@ -1109,11 +1169,11 @@ async function start() {
         if (key === "look") wear(settings, kept); else settings[key] = kept;
       }
       else if (key === "order" || key === "tiles") { if (!Array.isArray(value) || value.length > 20 || !value.every((v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v))) return; settings[key] = value; }
-      else if (["notifyLaws", "timerSound", "bindSound", "hints", "hintsFrame", "winter", "borderless"].includes(key)) { settings[key] = Boolean(value); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
+      else if (["notifyLaws", "timerSound", "bindSound", "hints", "hintsFrame", "winter", "borderless", "shiftShow"].includes(key)) { settings[key] = Boolean(value); if (key === "shiftShow") showTimers(); if (key === "borderless") { screenDue = settings.borderless; tidyScreen(); } }
       else if (key === "paper") { if (value !== "" && !pictures.has(value)) return; settings.paper = value; }
       else if (key === "timerPlace") { if (!TIMER_PLACES.includes(value)) return; settings.timerPlace = value; placeTimers(); }
       else if (key === "chatKey") { if (!isChatKey(value)) return { error: T("Для чату підійде одна літера, цифра чи символ.") }; const by = Object.entries(takenKeys()).find(([k]) => opensChat(k, value))?.[1]; if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` }; const b = mine().binds.find((x) => opensChat(x.hotkey, value)); if (b) return { error: T`Цю клавішу вже має бінд «${b.title}».` }; settings.chatKey = value; }
-      else if (["showKey", "powerKey", "lawsKey", "explainKey", "wheelKey", "setKey", "shotKey", "recordKey"].includes(key)) {
+      else if (["showKey", "powerKey", "lawsKey", "explainKey", "wheelKey", "setKey", "shotKey", "recordKey", "finesKey", "shiftKey"].includes(key)) {
         if (!value && key === "showKey") return;
         const by = value && takenKeys(settings[key])[value];
         if (by) return { error: T`Ця клавіша вже зайнята: ${by}.` };
@@ -1202,13 +1262,54 @@ async function start() {
       const n = old ?? { id: randomUUID() }; Object.assign(n, now); if (!old) all.push(n);
       store.save(); push(); return { id: n.id };
     },
-    noteDrop(id) { const me = mine(); me.notes = (me.notes ?? []).filter((n) => n.id !== id); store.save(); push(); },
+    noteDrop(id) { const me = mine(); binNote(me, id); me.notes = (me.notes ?? []).filter((n) => n.id !== id); store.save(); push(); },
     star(book, id, text) {
       if (!Object.hasOwn(books, book)) return;
       const me = mine(), all = me.stars ??= [], one = { book, id: String(id), text: String(text).slice(0, STAR_MAX) }, at = all.findIndex((s) => s.book === one.book && s.id === one.id && s.text === one.text);
       if (at < 0 && all.length >= STARS_MAX) return { error: T`В обраному вже ${STARS_MAX} пунктів. Приберіть зайві.` };
       if (at < 0) all.push(one); else all.splice(at, 1);
       store.save(); push(); return { stars: all };
+    },
+    /** Begins a bind that goes line by line from its first line again. */
+    stepReset() { if (!walk?.busy) { walk = null; push(); } },
+    binBack(id) {
+      const me = mine(), done = takeBack(me, String(id), { notesMax: NOTES_MAX, busy: (key, folder) => opensChat(key, settings.chatKey) || Boolean(takenKeys(undefined, !folder || me.binds.some((b) => b.folder === folder) ? folder : null)[key]) });
+      if (!done) return { error: T("Цього в кошику вже немає.") };
+      if (done.full) return { error: T`Нотаток уже ${NOTES_MAX}. Видаліть зайві.` };
+      if (done.fresh) done.waiting = settle(me, [done.fresh]).length > 0;
+      store.save(); hotkeys(true); push(); return done;
+    },
+    binDrop(id) { emptyBin(mine(), String(id)); store.save(); push(); },
+    binEmpty() { emptyBin(mine()); store.save(); push(); },
+    shiftTurn() { turnShift(); },
+    shiftAdd(id, by) { const me = mine(); if (by > 0 ? Shift.count(me, String(id)) : Shift.undo(me, String(id))) { store.save(); push(); } },
+    shiftUndo() { if (Shift.undo(mine())) { store.save(); push(); } },
+    counterSave(input) {
+      const s = Shift.shiftOf(mine()), old = s.counters.find((c) => c.id === input?.id), { counter, error } = Shift.cleanCounter(input, takenKeys(old?.id));
+      if (error) return { error };
+      if (opensChat(counter.hotkey, settings.chatKey)) return { error: T`Клавіша ${settings.chatKey} відкриває чат гри. Оберіть іншу.` };
+      if (!old && s.counters.filter((c) => !c.gone).length >= Shift.COUNTERS_MAX) return { error: T`Лічильників уже ${Shift.COUNTERS_MAX}. Видаліть зайвий.` };
+      if (old) Object.assign(old, counter); else s.counters.push({ id: randomUUID(), ...counter });
+      store.save(); hotkeys(true); push();
+    },
+    counterDrop(id) { Shift.dropCounter(mine(), String(id)); store.save(); hotkeys(true); push(); },
+    shiftText(text) { Shift.shiftOf(mine()).text = String(text ?? "").slice(0, Shift.TEMPLATE_MAX); store.save(); push(); },
+    shiftDrop(id) { const s = Shift.shiftOf(mine()); s.done = s.done.filter((d) => d.id !== id); store.save(); push(); },
+    copyText: (text) => clipboard.writeText(String(text).slice(0, 20_000)),
+    /** The articles with penalties, read from the laws as they stand now. */
+    fines: () => finesNow(),
+    async finesSend(ids, how) {
+      const total = totalOf(finesNow(), Array.isArray(ids) ? ids.map(String) : [], how ?? {}), id = "fines";
+      if (sender.running() === id) return sender.stop();
+      if (!total.chosen.length) return { error: T("Спершу оберіть статтю.") };
+      if (!settings.on) return { error: T("Біндер вимкнено. Увімкніть його кнопкою вгорі.") };
+      if (!await keyboard.focusGame()) return { error: T("Гру не знайдено. Відкрийте Quant RP, а потім поверніться до планшета.") };
+      if (keyboard.needsAdmin()) return { error: T("Гру запущено від імені адміністратора, тому Windows не пропускає текст. Перезапустіть біндер так само.") };
+      // A long list of articles is cut into messages like an article itself; only the first line is a command, and it is ours.
+      const [first, ...rest] = linesOf(total), said = messagesOf(rest.join(" "));
+      if (!said) return { error: T("Забагато статей для чату. Приберіть зайві.") };
+      if (lawsWin && !lawsWin.isDestroyed() && lawsWin.isVisible()) lawsWin.hide();
+      act("finesSend"); await sender.send({ id, title: "", text: [first, ...said].join("\n"), hotkey: "", enter: true }, {}, settings);
     },
     async lawSend(_book, _id, text) {
       const say = messagesOf(text), id = `law:${say?.[0] ?? ""}`;
@@ -1304,7 +1405,7 @@ async function start() {
     update: () => updates.install(),
     checkUpdate: () => updates.check(),
     /** Where the person is: the section, the category, the open law, a half-written bind. The next start begins there. */
-    view(which, what) { if (!["main", "laws"].includes(which) || JSON.stringify(what ?? null).length > 20_000) return; const me = mine(); for (const [code, detail] of movesOf(me.view?.[which], what, titleOf)) act(code, detail); if (which === "laws") lawyer = what?.page === "explain"; me.view = { ...me.view, [which]: what }; store.save(); },
+    view(which, what) { if (!["main", "laws"].includes(which) || JSON.stringify(what ?? null).length > 20_000) return; const me = mine(); for (const [code, detail] of movesOf(me.view?.[which], what, titleOf)) act(code, detail); if (which === "laws") shownThere = ["explain", "fines"].includes(what?.page) ? what.page : "laws"; me.view = { ...me.view, [which]: what }; store.save(); },
     log: (kind, q, before, type) => site.api(secretNow(), `admin/log?${new URLSearchParams({ kind: String(kind), q: String(q), before: String(before ?? ""), type: String(type ?? "") })}`),
   };
   ipcMain.handle("call", async (event, name, ...args) => {

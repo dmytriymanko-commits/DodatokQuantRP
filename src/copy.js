@@ -9,19 +9,20 @@ import { isChatKey, knownHotkey, opensChat, orderedHotkey } from "./hotkeys.js";
 import { readOf } from "./merge.js";
 import { FLAGS } from "./protocol.js";
 import { minutes } from "./schedule.js";
+import { shiftCopy, shiftFrom, unusedShift } from "./shift.js";
 import { TIMERS_MAX, cleanTimer } from "./timers.js";
 import { TRIGGERS_MAX, cleanTrigger, tidyMute } from "./triggers.js";
 
 export const NOTES_MAX = 200, NOTE_MAX = 20_000, STARS_MAX = 200, STAR_MAX = 8000;
 /** Those that belong to this computer stay here: the language, the programs of the game, the picture on the wallpaper, and whether it is on. */
-const HERE = new Set(["lang", "games", "on", "paper"]), KEYS = ["showKey", "powerKey", "lawsKey", "explainKey", "wheelKey", "setKey", "shotKey", "recordKey"];
+const HERE = new Set(["lang", "games", "on", "paper"]), KEYS = ["showKey", "powerKey", "lawsKey", "explainKey", "wheelKey", "setKey", "shotKey", "recordKey", "finesKey", "shiftKey"];
 const MINE = Object.keys(DEFAULTS).filter((k) => !HERE.has(k));
 
 /** Shares nothing with what it was made of: it is compared later with what has changed since. */
 export function copyOf(me, settings) {
   return structuredClone({
     v: 1, binds: me.binds.filter((b) => b.image === undefined), profile: me.profile, off: me.off ?? [], notes: me.notes ?? [], stars: me.stars ?? [],
-    read: readOf(me.read), triggers: me.triggers ?? [], mute: me.mute ?? [], timers: (me.timers ?? []).map(({ end, ...t }) => t), settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
+    read: readOf(me.read), triggers: me.triggers ?? [], mute: me.mute ?? [], timers: (me.timers ?? []).map(({ end, ...t }) => t), ...!unusedShift(me.shift) && { shift: shiftCopy(me.shift) }, settings: { ...Object.fromEntries(MINE.map((k) => [k, settings[k]])), own: settings.own ?? {}, saved: settings.saved ?? [] },
   });
 }
 export const printOf = (copy) => createHash("sha256").update(JSON.stringify(copy)).digest("base64url");
@@ -89,6 +90,8 @@ export function takeCopy(me, settings, data) {
   // A countdown is not in the copy; one that runs here goes on.
   const running = new Map((me.timers ?? []).filter((t) => t.end).map((t) => [t.id, t.end]));
   me.timers = list(data.timers, TIMERS_MAX).flatMap((t) => { const { timer } = cleanTimer({ ...t, hotkey: "" }); if (!timer) return []; const id = own(t.id); return [{ ...timer, id, hotkey: free(t.hotkey), ...running.has(id) && { end: running.get(id) } }]; });
+  // A copy from before there was a journal says nothing about it.
+  if (data.shift) me.shift = shiftFrom(data.shift, me.shift, (k) => free(k));
   return true;
 }
 
