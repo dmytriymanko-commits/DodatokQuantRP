@@ -18,8 +18,6 @@ export const EN = {
   "Профілі для магазину": "Profiles for the shop",
   "Приховати чи відкрити": "Hide or open",
   "Написати всім": "Write to everybody",
-  "Усі закони й правила одним файлом": "All laws and rules in one file",
-  "Розробник може зберегти всі тексти законодавчої бази та правил сервера в один файл: кнопка «Завантажити всі тексти» стоїть у його профілі, на комп'ютері й у телефоні.": "The developer can save all the texts of the law library and the server rules to one file: the “Download all texts” button is in their profile, on the computer and on the phone.",
   "Збережено файл «{}».": "File “{}” is saved.",
   "Завантажити всі тексти": "Download all texts",
   "Закони й правила одним файлом": "Laws and rules in one file",

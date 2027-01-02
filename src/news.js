@@ -1,7 +1,8 @@
-// What changed in the program, the newest first. `fix` marks what only mends something; the rest are updates. Every version gets at least one entry; the first one always
+// What changed in the program, the newest first. `fix` marks what only mends something; the rest are updates. `quiet` only names a version that nobody is told about.
+// Every version gets at least one entry; the first one always
 // belongs to the version in package.json and has the same name as `releaseName` there, and each has its English in ui/en.js (test/around.test.js checks this).
 export const NEWS = [
-  { version: "1.66.0", name: "v2.11.0", at: "2027-01-02", title: "Усі закони й правила одним файлом", text: "Розробник може зберегти всі тексти законодавчої бази та правил сервера в один файл: кнопка «Завантажити всі тексти» стоїть у його профілі, на комп'ютері й у телефоні." },
+  { quiet: true, version: "1.66.0", name: "v2.11.0", at: "2027-01-02" },
   { fix: true, version: "1.65.0", name: "v2.10.0", at: "2027-01-01", title: "Бінди вставляються цілим текстом", text: "Кожен бінд тепер з'являється в чаті одразу весь, без друкування по літерах, навіть якщо ви перед цим скопіювали файл. Скопійоване залишається у вас, як і було." },
   { version: "1.65.0", name: "v2.10.0", at: "2027-01-01", title: "Виправлення й оновлення видно одразу", text: "Біля кожного запису в «Що нового?» тепер стоїть позначка: «Виправлення» або «Оновлення»." },
   { version: "1.64.0", name: "v2.9.0", at: "2027-01-01", title: "Вкладки біндів і тригерів вмикаються лампочкою", text: "Лампочка на вкладці вмикає або вимикає профіль біндів чи групу тригерів, а решта лишається як була. Обрана вкладка зберігається після виходу, на комп'ютері й у телефоні. Номер версії тепер складається з трьох чисел." },
@@ -47,7 +48,7 @@ export const NAMES = Object.fromEntries(NEWS.map((n) => [n.version, n.name]));
 export const shownAs = (version) => NAMES[version] ?? version;
 
 /** What this person sees: without the entries the administrator took away. */
-export const visibleNews = (hidden = [], all = NEWS) => all.filter((n) => !hidden.includes(n.version));
+export const visibleNews = (hidden = [], all = NEWS) => all.filter((n) => !n.quiet && !hidden.includes(n.version));
 /** Whether the newest visible entry came after the one last read. */
 export function hasFresh(news, read, all = NEWS) {
   const place = (version) => all.findIndex((n) => n.version === version), last = place(read);

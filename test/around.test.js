@@ -41,7 +41,7 @@ import { DEFAULTS } from "../src/config.js";
 test("this version is described in «Що нового?»", () => {
   const { version, build } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
   assert.deepEqual([NEWS[0].version, NEWS[0].name, shownAs(version), shownAs("1.2.3")], [version, build.releaseInfo.releaseName, NEWS[0].name, "1.2.3"]); assert.match(NEWS[0].name, /^v\d+\.\d+\.\d+$/);
-  for (const n of NEWS) assert.ok(n.title && n.text && /^\d{4}-\d\d-\d\d$/.test(n.at));
+  for (const n of NEWS) assert.ok((n.quiet ? !n.title && !n.text : n.title && n.text) && /^\d{4}-\d\d-\d\d$/.test(n.at));
 });
 
 const json = (status, body) => new Response(JSON.stringify(body), { status });
@@ -90,7 +90,7 @@ test("the interface keeps only values that make sense, and text stays readable o
 });
 
 test("every text has its English, with the same places for values", () => {
-  const dirs = ["../src/", "../ui/"], keys = NEWS.flatMap((n) => [n.title, n.text]);
+  const dirs = ["../src/", "../ui/"], keys = NEWS.filter((n) => !n.quiet).flatMap((n) => [n.title, n.text]);
   for (const list of [LOOKS.map((l) => l.name), Object.values(NAVS), Object.values(LISTS), Object.values(CORNERS), Object.values(ACTS), Object.values(SYSTEM), SERVER, ["Інше"]]) keys.push(...list);
   for (const dir of dirs) for (const f of readdirSync(new URL(dir, import.meta.url))) {
     if (!f.endsWith(".js") || f === "en.js" || f === "lang.js") continue;
