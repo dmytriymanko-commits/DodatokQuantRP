@@ -46,6 +46,19 @@ export function choose(text, picks = []) {
   return text.replace(CHOICE, (_, all) => { const options = all.split("|").map((o) => o.trim()); return options[picks[i++]] ?? options[0]; });
 }
 
+/** "{!ім'я порушника}" asks for words before the text goes. The same name is asked once and stands everywhere. */
+const FIELD = /\{!\s*([^{}]*?)\s*\}/g;
+export const fieldsOf = (text) => [...text.matchAll(FIELD)].map((m) => m[1]).filter((n, i, all) => all.findIndex((x) => plainName(x) === plainName(n)) === i);
+/** What was typed stays plain words: it makes no new line, pause or mark of its own. */
+export function putIn(text, values = {}) {
+  const typed = Object.fromEntries(Object.entries(values).map(([k, v]) => [plainName(k), String(v ?? "").replace(/[{}]/g, "").replace(/[\p{Cc}\s]+/gu, " ").trim().slice(0, 120)]));
+  return text.replace(FIELD, (_, name) => Object.hasOwn(typed, plainName(name)) ? typed[plainName(name)] : "");
+}
+/** Whether the text wants something from the person before it goes. */
+export const asks = (text) => choicesOf(text).length > 0 || fieldsOf(text).length > 0;
+/** A bind that sends one line at a press. */
+export const isStepped = (bind) => !bind.image && Boolean(bind.flags?.includes("stepByStep"));
+
 /** "{|}" is where the cursor stands when the text waits in the chat: `back` is how far that is from the end. Each line is one message; "[пауза 3]" on its own line waits that many seconds. */
 export function steps(text, profile, now) {
   const out = [];

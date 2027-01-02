@@ -13,7 +13,7 @@ const PLACES = ["top-left", "top", "top-right", "left", "center", "right", "bott
 const placeOf = (name) => { const at = PLACES.indexOf(String(name).replace(/^(top|bottom)-center$/, "$1").replace(/^center-(left|right)$/, "$1")); return at < 0 ? 4 : at; };
 const THEIRS = { Insert: "Ins", PageUp: "PgUp", PageDown: "PgDn" };
 /** Marks of their binds. Those ours cannot do are remembered too, so that saving the set again does not lose them. */
-export const FLAGS = ["blockGameKey", "recordAfterBind", "schedulable", "screenshotAfterBind", "showInWheel"];
+export const FLAGS = ["blockGameKey", "recordAfterBind", "schedulable", "screenshotAfterBind", "showInWheel", "stepByStep"];
 /** Every set there has a name; ours without a category go under this one and come back without it. */
 const LOOSE = "Dodatok";
 const str = (v) => typeof v === "string" ? v : "";

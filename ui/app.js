@@ -12,6 +12,8 @@ import { codeOf, inLaw, isArticle, marksFor } from "./codes.js";
 import { hits, snippet, wordsOf } from "./find.js";
 import { helpFor, helpFound } from "./help.js";
 import { linksIn } from "./links.js";
+import { findArticles, money, totalOf } from "./fines.js";
+import { countsOf, periodOf, report, shiftsIn, spent } from "./shift.js";
 const { call, onState, onNote } = window.binder;
 /** The window above the game shows only the laws, the rules and the lawyer. */
 const TIMERS = location.hash === "#timers", HINTS = location.hash === "#hints", WHEEL = location.hash === "#wheel" || TIMERS || HINTS, ASK = location.hash === "#ask", ALONE = ASK || WHEEL || location.hash === "#laws";
@@ -49,6 +51,7 @@ const ICONS = {
   help: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9.800 10a2.200 2.200 0 1 1 3.200 2c-.700.400-1 .800-1 1.500M12 16.200v.100",
   star: "M12 4.500l2.300 4.900 5.200.7-3.800 3.700.9 5.300L12 16.500l-4.600 2.600.9-5.300L4.500 10.100l5.200-.7z", chat: "M4.500 5.500h15v10.500h-9l-4 3.500V16h-2z",
   cross: "M7 7l10 10M17 7L7 17", triggers: "M4 6.500h9M4 11h6M13 13l7 3-3 1.200L15.500 20.500zM4 15.500h5", caret: "M9 4.500c2 0 3 .800 3 2.500v10c0 1.700-1 2.500-3 2.500M15 4.500c-2 0-3 .800-3 2.500v10c0 1.700 1 2.500 3 2.500M10 12h4",
+  shift: "M5 5h14v15H5zM9 3v4M15 3v4M5 10h14M9 15l2 2 4-4", fines: "M6 3.500h12v17H6zM9 7h6M9 11.500h.100M12 11.500h.100M15 11.500h.100M9 15h.100M12 15h.100M15 15h.100",
   clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.500V12l3 2",
   trash: "M5 7.5h14M9.5 7.5V5h5v2.5M7 7.5l.8 11.5h8.4L17 7.5M10.5 11v4.5M13.5 11v4.5",
   folder: "M3.5 7.5v10a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z",
@@ -69,7 +72,7 @@ const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", y
 const when = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const penned = new DOMParser().parseFromString(await (await fetch("art/whats-new.svg")).text(), "text/html").querySelector("svg");
 
-const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["triggers", T("Тригери"), "triggers"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
+const NAV = [["binder", T("Біндер"), "binder"], ["laws", T("Законодавча база"), "laws"], ["rules", T("Правила сервера"), "rules"], ["explain", T("«Адвокат Бігль»"), "explain"], ["fines", T("Калькулятор покарань"), "fines"], ["shift", T("Журнал зміни"), "shift"], ["triggers", T("Тригери"), "triggers"], ["timers", T("Таймери"), "timers"], ["notes", T("Блокнот"), "notes"]];
 /** The administrator closes and opens sections for everybody. A closed one opens only for them; whatever people keep there stays. */
 const hidden = (page) => (state.user?.closed ?? ["binder"]).includes(page), closed = (page) => hidden(page) && !state.user?.admin;
 const at = { page: "home", folder: "", edit: null, law: null, query: "", hit: -1, tab: "interface", shop: null, desk: "me", block: null, idea: "", before: "home", note: "", find: "", goto: "", event: "", bindFind: "", folded: [], fresh: [], parts: [], code: null, talk: 0, ask: "", asked: [], group: "", trigger: null, dropGroup: "" };
@@ -79,7 +82,7 @@ const BOOKS = {
   rules: { count: T("Правил зі змінами"), often: T("Правила взято з форуму сервера. Зміни буде виділено кольором, доки ви не натиснете «Ознайомився»."), search: T("Пошук у правилах сервера"), choose: T("Оберіть правила зліва"), loading: T("Завантажую правила сервера"), none: T("Правил ще немає"), fresh: T("Це нові правила."), gone: T("Ці правила прибрали з форуму. Після ознайомлення вони зникнуть зі списку.") },
 };
 /** What the window above the game may show. */
-const IN_GAME = (page) => page === "explain" || Object.hasOwn(BOOKS, page ?? "");
+const IN_GAME = (page) => page === "explain" || page === "fines" || Object.hasOwn(BOOKS, page ?? "");
 const EMPTY = { law: null, query: "", hit: -1, lawText: null, found: { found: [], counts: {}, total: 0 } }, shelf = {};
 let book = "laws", { lawText, found } = EMPTY;
 function turn(to) {
@@ -313,7 +316,7 @@ function bar() {
   }
   if (ALONE) {
     $("status").replaceChildren(...state.user ? NAV.filter(([b]) => IN_GAME(b) && !closed(b)).map(([b, name]) => h("button.book", { "aria-pressed": String(at.page === b), onclick: () => open(b) }, name)) : []); $("idea").hidden = true;
-    const key = state.settings[at.page === "explain" ? "explainKey" : "lawsKey"];
+    const key = state.settings[{ explain: "explainKey", fines: "finesKey" }[at.page] ?? "lawsKey"];
     $("tools").replaceChildren(h("button.tool", { onclick: () => call("hideLaws"), title: T`Закрити (${["Esc", key && keysOf(key).join(" + ")].filter(Boolean).join(T(" або "))})`, "aria-label": T("Закрити вікно") }, icon("cross")));
     return;
   }
@@ -397,15 +400,15 @@ function binderPage() {
   const profile = (f) => h(`span.closable${off(f) ? ".resting" : ""}`, lamp(f), tab(f, f), h("button.shut", { title: T`Видалити профіль «${f}»`, "aria-label": T`Видалити профіль «${f}»`, "aria-expanded": String(at.dropSet === f), onclick: () => { at.dropSet = at.dropSet === f ? "" : f; render(true); document.querySelector(".dropping .danger")?.focus(); } }, icon("close")));
   const dropping = (f) => {
     const n = state.binds.filter((b) => b.folder === f).length, leave = () => { at.dropSet = ""; render(true); };
-    return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити профіль «${f}» повністю? ${plural(n, T("бінд"), T("бінди"), T("біндів"))} ${state.shelf.some((s) => s.folders.includes(f)) ? T("зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».") : T("зникне назавжди.")}`),
-      h("button.btn.danger", { onclick: async () => { at.dropSet = ""; if (await ask("bindsDrop", f)) say(T`Профіль «${f}» видалено.`); render(true); } }, T("Видалити")), h("button.btn.second", { onclick: leave }, T("Скасувати")));
+    return h("div.alert.dropping", { onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); leave(); } } }, h("p", T`Видалити профіль «${f}» повністю? ${plural(n, T("бінд"), T("бінди"), T("біндів"))} ${state.shelf.some((s) => s.folders.includes(f)) ? T("зникне з біндера, а завантажений профіль лишиться в папці «Завантажені».") : T("30 днів чекатимуть у кошику.")}`),
+      h("button.btn.danger", { onclick: async () => { at.dropSet = ""; if (await ask("bindsDrop", f)) say(T`Профіль «${f}» у кошику. Натисніть, щоб повернути.`, "info", "bin"); render(true); } }, T("Видалити")), h("button.btn.second", { onclick: leave }, T("Скасувати")));
   };
   // The first press asks, the second deletes. Only this person's own copy goes.
   const drop = (b) => {
     const name = T`Видалити: ${b.title}`, calm = () => { delete go.dataset.sure; go.setAttribute("aria-label", name); go.replaceChildren(icon("trash")); };
     const go = h("button.tool.drop", { title: T("Видалити"), "aria-label": name, onclick: async () => {
       if (!go.dataset.sure) { go.dataset.sure = "1"; go.setAttribute("aria-label", T("Точно видалити?")); go.replaceChildren(T("Видалити?")); setTimeout(calm, 4000); return; }
-      if (await ask("deleteBind", b.id)) say(T`Бінд «${b.title}» видалено.`);
+      if (await ask("deleteBind", b.id)) say(T`Бінд «${b.title}» у кошику. Натисніть, щоб повернути.`, "info", "bin");
     } }, icon("trash"));
     return go;
   };
@@ -413,9 +416,9 @@ function binderPage() {
     const next = state.scheduled[b.id], timed = b.flags?.includes("schedulable") && !b.image;
     const live = state.running === b.id || state.shown === b.id, go = live ? (b.image ? T("Сховати") : T("Зупинити")) : b.image ? T("Показати поверх гри") : T("Надіслати в гру"), bad = state.failedKeys.includes(b.hotkey);
     const li = h("li.bind", { "data-id": b.id, "data-words": `${b.title}\n${b.text}\n${b.folder}\n${b.group ?? ""}\n${keysOf(b.hotkey ?? "").join(" + ")}`.toLocaleLowerCase("uk") }, h("h2", at.folder && grip(b), b.title), b.image ? h("div.thumb", h("img", { src: pictureUrl(b.image), alt: "" })) : h("p", b.text.split("\n").map((l) => l.trim()).filter(Boolean).join("  ")),
-      h("div.foot", h("div.keys", bad ? { title: T("Цю клавішу зайняла інша програма. Оберіть іншу.") } : {}, keyOnCard(b, bad), next && h("span.hint", T`далі о ${clockOf(next)}`)),
-        h("div.acts", timed && h("button.tool.timed", { onclick: () => ask("schedule", b.id), "aria-pressed": String(Boolean(next)), title: next ? T("Зупинити розклад") : T`Надсилати кожні ${b.every ?? 10} хв`, "aria-label": `${next ? T("Зупинити розклад") : T("Надсилати за розкладом")}: ${b.title}` }, icon("clock")), !b.image && h("button.tool.sends", { "aria-pressed": String(b.enter !== false), onclick: () => ask("bindEnter", b.id), title: b.enter !== false ? T("Надсилає одразу. Натисніть, щоб текст лишався в чаті") : T("Лишає текст у чаті. Натисніть, щоб надсилало одразу"), "aria-label": T`Надсилати одразу: ${b.title}` }, icon("enter")), h("button.tool.go", { onclick: () => ask("fire", b.id), title: go, "aria-label": `${go}: ${b.title}` }, icon(live ? "stop" : "play")),
-          h("button.tool", { onclick: () => { at.edit = { ...b, wheel: b.flags?.includes("showInWheel"), scheduled: b.flags?.includes("schedulable"), shot: b.flags?.includes("screenshotAfterBind"), record: b.flags?.includes("recordAfterBind") }; render(true); }, title: T("Змінити"), "aria-label": T`Змінити: ${b.title}` }, icon("edit")), drop(b))));
+      h("div.foot", h("div.keys", bad ? { title: T("Цю клавішу зайняла інша програма. Оберіть іншу.") } : {}, keyOnCard(b, bad), next && h("span.hint", T`далі о ${clockOf(next)}`), state.walk?.id === b.id && state.walk.at > 0 && h("span.hint", T`далі рядок ${state.walk.at + 1} з ${state.walk.of}`)),
+        h("div.acts", state.walk?.id === b.id && state.walk.at > 0 && h("button.tool", { onclick: () => call("stepReset"), title: T("Почати з першого рядка"), "aria-label": `${T("Почати з першого рядка")}: ${b.title}` }, icon("refresh")), timed && h("button.tool.timed", { onclick: () => ask("schedule", b.id), "aria-pressed": String(Boolean(next)), title: next ? T("Зупинити розклад") : T`Надсилати кожні ${b.every ?? 10} хв`, "aria-label": `${next ? T("Зупинити розклад") : T("Надсилати за розкладом")}: ${b.title}` }, icon("clock")), !b.image && h("button.tool.sends", { "aria-pressed": String(b.enter !== false), onclick: () => ask("bindEnter", b.id), title: b.enter !== false ? T("Надсилає одразу. Натисніть, щоб текст лишався в чаті") : T("Лишає текст у чаті. Натисніть, щоб надсилало одразу"), "aria-label": T`Надсилати одразу: ${b.title}` }, icon("enter")), h("button.tool.go", { onclick: () => ask("fire", b.id), title: go, "aria-label": `${go}: ${b.title}` }, icon(live ? "stop" : "play")),
+          h("button.tool", { onclick: () => { at.edit = { ...b, wheel: b.flags?.includes("showInWheel"), scheduled: b.flags?.includes("schedulable"), shot: b.flags?.includes("screenshotAfterBind"), record: b.flags?.includes("recordAfterBind"), step: b.flags?.includes("stepByStep"), count: state.shift.links[b.id] ?? "" }; render(true); }, title: T("Змінити"), "aria-label": T`Змінити: ${b.title}` }, icon("edit")), drop(b))));
     if (folded(b)) li.dataset.folded = "";
     li.classList.toggle("live", live); li.classList.toggle("idle", off(b.folder));
     return li;
@@ -437,6 +440,7 @@ function binderPage() {
       h("button.shop", { onclick: () => { at.take = !at.take; render(true); document.querySelector(".take input")?.focus(); }, "aria-expanded": String(Boolean(at.take)), title: T("Додати набір за кодом від друга") }, icon("code"), T("За кодом")),
       h("button.shop", { onclick: loadFile, title: T("Додати бінди з файлу .protocol, .bb або .json") }, icon("down"), T("З файлу")),
       h("button.shop", { onclick: saveFile, disabled: !state.binds.length, title: at.folder ? T`Зберегти категорію «${at.folder}» у файл .protocol` : T("Зберегти всі бінди у файл .protocol") }, icon("up"), T("У файл")),
+      binButton(),
       h("button.btn", { onclick: () => { at.edit = { folder: at.folder, enter: true }; render(true); } }, icon("plus"), T("Новий бінд")))),
     at.take && takeForm(),
     !state.settings.on && h("div.alert", h("p", T("Біндер вимкнено, клавіші в грі не діють.")), h("button.btn", { onclick: () => call("power") }, T("Увімкнути"))),
@@ -749,16 +753,22 @@ function keyOnCard(b, bad) {
 const ONE_OF = lang === "en" ? "{?yes|no}" : "{?так|ні}";
 const PAUSE = lang === "en" ? "[pause 2]" : "[пауза 2]";
 // ---- The small window above the game where a bind asks which words to write
-const PIECES = /(\{\?[^{}]*\})/;
+const PIECES = /(\{[?!][^{}]*\})/, FIELD = lang === "en" ? "{!suspect}" : "{!ім'я порушника}";
 function askPage({ title, text }) {
-  const picks = [], send = h("button.btn", T("Надіслати"));
+  const picks = [], fields = new Map(), send = h("button.btn", T("Надіслати")), same = (s) => s.toLocaleLowerCase("uk").replace(/[’ʼ`′]/g, "'");
   const lines = text.split("\n").filter((l) => l.trim()).map((line) => h("p", line.split(PIECES).filter(Boolean).map((piece) => {
     if (!PIECES.test(piece)) return piece.replaceAll("{|}", "…");
+    if (piece[1] === "!") {
+      // The same name stands in several places and is typed once.
+      const name = piece.slice(2, -1).trim(), known = fields.get(same(name));
+      if (known) { const again = h("output", name); known.addEventListener("input", () => { again.textContent = known.value || name; }); return again; }
+      const box = h("input.ask-field", { maxlength: "120", required: true, placeholder: name, "aria-label": name, spellcheck: "false", autocomplete: "off" }); fields.set(same(name), box); return box;
+    }
     const list = h("select", { "aria-label": T`Варіант ${picks.length + 1}` }, piece.slice(2, -1).split("|").map((o, i) => h("option", { value: String(i) }, o.trim())));
     picks.push(list); return list;
   })));
-  return h("form.asking", { onsubmit: (e) => { e.preventDefault(); call("askDone", picks.map((s) => Number(s.value))); }, onkeydown: (e) => { if (e.key === "Enter" && e.target.tagName === "SELECT") { e.preventDefault(); e.currentTarget.requestSubmit(); } } },
-    h("h1", title), h("div.scroll.lines", lines), h("div.rowed", send, h("button.btn.second", { type: "button", onclick: () => call("askClose") }, T("Скасувати")), h("p.hint", T("Стрілки змінюють варіант, Tab переходить далі, Enter надсилає."))));
+  return h("form.asking", { onsubmit: (e) => { e.preventDefault(); call("askDone", picks.map((s) => Number(s.value)), [...fields.values()].map((f) => f.value)); }, onkeydown: (e) => { if (e.key === "Enter" && e.target.tagName === "SELECT") { e.preventDefault(); e.currentTarget.requestSubmit(); } } },
+    h("h1", title), h("div.scroll.lines", lines), h("div.rowed", send, h("button.btn.second", { type: "button", onclick: () => call("askClose") }, T("Скасувати")), h("p.hint", fields.size ? T("Tab переходить далі, Enter надсилає, Esc закриває.") : T("Стрілки змінюють варіант, Tab переходить далі, Enter надсилає."))));
 }
 
 // ---- The wheel of binds above the game
@@ -820,8 +830,8 @@ function editPage() {
   const text = h("textarea", { maxlength: "4000", spellcheck: "false", placeholder: T("/me дістає кайданки\n[пауза 2]\n/do Кайданки застібнуті.") }); text.value = b.text ?? "";
   const enter = h("input", { type: "checkbox" }); enter.checked = b.enter !== false;
   const alone = h("p.hint.only-first", T("Без «Надсилати одразу» в чат потрапить лише перший рядок. Щоб пішли всі, поставте цю позначку.")), several = () => { alone.hidden = enter.checked || text.value.split("\n").filter((l) => l.trim() && !/^\[\s*(?:пауза|pause)\s/i.test(l.trim())).length < 2; }; several();
-  const wheel = h("input", { type: "checkbox" }), timed = h("input", { type: "checkbox" }), shot = h("input", { type: "checkbox" }), record = h("input", { type: "checkbox" }), every = h("input.short", { type: "number", min: "1", max: "180", value: String(b.every ?? 10), "aria-label": T("Скільки хвилин між надсиланнями") }); wheel.checked = Boolean(b.wheel); timed.checked = Boolean(b.scheduled); shot.checked = Boolean(b.shot); record.checked = Boolean(b.record);
-  const marks = () => ({ wheel: wheel.checked, scheduled: timed.checked, shot: shot.checked, record: record.checked, every: Number(every.value) || 10 });
+  const wheel = h("input", { type: "checkbox" }), timed = h("input", { type: "checkbox" }), shot = h("input", { type: "checkbox" }), record = h("input", { type: "checkbox" }), step = h("input", { type: "checkbox" }), counter = h("select", { "aria-label": T("Лічильник зміни") }, h("option", { value: "" }, T("не рахувати")), state.shift.counters.filter((c) => !c.gone).map((c) => h("option", { value: c.id, selected: c.id === b.count }, c.title))), every = h("input.short", { type: "number", min: "1", max: "180", value: String(b.every ?? 10), "aria-label": T("Скільки хвилин між надсиланнями") }); wheel.checked = Boolean(b.wheel); timed.checked = Boolean(b.scheduled); shot.checked = Boolean(b.shot); record.checked = Boolean(b.record); step.checked = Boolean(b.step);
+  const marks = () => ({ wheel: wheel.checked, scheduled: timed.checked, shot: shot.checked, record: record.checked, step: step.checked, count: counter.value, every: Number(every.value) || 10 });
   const add = (s) => () => { text.setRangeText(s, text.selectionStart, text.selectionEnd, "end"); text.focus(); text.dispatchEvent(new Event("input", { bubbles: true })); };
   const remove = h("button.btn.danger.push", { type: "button", onclick: async () => { if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = T("Точно видалити?"); setTimeout(() => { delete remove.dataset.sure; remove.textContent = T("Видалити"); }, 4000); return; } await call("deleteBind", b.id); close(); } }, T("Видалити"));
   // A picture is added to a bind like any other: while it is there, it stands in place of the text, and the text comes back without it.
@@ -834,9 +844,11 @@ function editPage() {
     }
   } },
     h("div.two", h("label", T("Назва"), title), h("label", T("Категорія"), folder, h("datalist", { id: "folders" }, [...new Set(state.binds.map((x) => x.folder))].filter(Boolean).map((f) => h("option", { value: f })))), h("label", T("Заголовок у категорії"), group, h("datalist", { id: "groups" }, [...new Set(state.binds.map((x) => x.group))].filter(Boolean).map((g) => h("option", { value: g }))))),
-    shows ? pictureField(b) : [h("label", T("Що надіслати в чат"), text), h("div.rowed", h("span.hint", T("Кожен рядок окреме повідомлення. Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: add(v) }, v)), h("button", { type: "button", onclick: add(`\n${PAUSE}\n`) }, PAUSE), h("button", { type: "button", onclick: add(ONE_OF), title: T("Запитає варіант перед надсиланням") }, ONE_OF), h("button", { type: "button", onclick: add("{|}"), title: T("Тут стане курсор, якщо не надсилати одразу") }, "{|}"))), pictureField(b)],
+    shows ? pictureField(b) : [h("label", T("Що надіслати в чат"), text), h("div.rowed", h("span.hint", T("Кожен рядок окреме повідомлення. Вставити:")), h("div.chips", (lang === "en" ? ["{name}", "{badge}", "{time}", "{date}"] : ["{ім'я}", "{жетон}", "{час}", "{дата}"]).map((v) => h("button", { type: "button", onclick: add(v) }, v)), h("button", { type: "button", onclick: add(`\n${PAUSE}\n`) }, PAUSE), h("button", { type: "button", onclick: add(ONE_OF), title: T("Запитає варіант перед надсиланням") }, ONE_OF), h("button", { type: "button", onclick: add(FIELD), title: T("Запитає слова перед надсиланням. Назву поля змініть на свою") }, FIELD), h("button", { type: "button", onclick: add("{|}"), title: T("Тут стане курсор, якщо не надсилати одразу") }, "{|}"))), pictureField(b)],
     h("div.field", T("Клавіша"), capture(hotkey, b.id ?? "", (k) => { hotkey = b.hotkey = k; keep(); }, { folder: () => folder.value }), h("p.hint", shows ? T("Перше натискання в грі показує зображення, друге ховає. Бачите його лише ви, а мишка й клавіші працюють у грі, як завжди.") : T("Будь-яка кнопка клавіатури чи миші або дві разом. Поки ви пишете в чаті гри, такі бінди мовчать. Кнопку, якою ви керуєте в грі, краще не брати: гра її теж побачить."))),
     !shows && h("label.check", enter, T("Надсилати одразу. Без позначки текст лишиться в чаті, і Enter натиснете ви")), !shows && alone,
+    !shows && h("label.check", step, h("span", T("Надсилати по одному рядку"), " ", h("span.hint", T("Кожне натискання клавіші надсилає наступний рядок. Паузи між рядками тоді не потрібні.")))),
+    !shows && !closed("shift") && h("div.check", T("Додавати до лічильника зміни"), counter),
     h("label.check", wheel, h("span", T("Показувати в колесі"), " ", h("span.hint", state.settings.wheelKey ? T`Затисніть у грі ${keysOf(state.settings.wheelKey).join(" + ")}, наведіть на бінд і відпустіть.` : T("Клавішу колеса оберіть у налаштуваннях, «Клавіші та гра».")))),
     !shows && h("div.check", h("label.check", timed, T("Можна надсилати за розкладом, кожні")), every, T("хв"), h("span.hint", T("Запускаєте ви самі, годинником на картці бінда."))),
     !shows && [[shot, state.settings.shotKey, T("Знімок екрана після бінда")], [record, state.settings.recordKey, T("Запис відео після бінда")]].map(([box, key, name]) => h("label.check", box, h("span", name, " ", h("span.hint", key ? T`Dodatok натисне ${keysOf(key).join(" + ")}, клавішу вашої програми.` : T("Спершу вкажіть клавішу вашої програми в налаштуваннях, «Клавіші та гра».")))),),
@@ -1039,7 +1051,6 @@ async function openDesk() {
 /** Asks the site to change something and shows the desk anew. */
 const change = async (done, ...what) => { if (await ask(...what)) { say(done); at.block = null; await openDesk(); render(true); } };
 const personOf = (p, mark) => p.name ? h("div.who", h("div.named", h("button.link", { type: "button", onclick: () => call("discord", p.id), title: T("Відкрити в Discord, щоб написати") }, p.name), mark), h("span.hint", `@${p.username}`)) : h("div.who", h("strong", p.id), h("span.hint", T("ще не було на сайті")));
-const spent = (ms) => { const m = Math.floor(ms / 60_000), hours = Math.floor(m / 60); return hours ? T`${hours} год ${m % 60} хв` : T`${m} хв`; };
 function statsTab() {
   const { totals: t, people } = desk.data, box = (n, label) => h("div.stat", h("strong", String(n)), h("span", label));
   const about = (p) => [p.online ? T("Зараз онлайн") : T`Офлайн, востаннє ${when.format(p.seen)}`, p.version ? T`версія ${versionName(p.version)}` : p.phone ? T("лише з телефона") : T("стара версія")].join(", ");
@@ -1173,7 +1184,7 @@ function breakPage() {
 // ---- The logs: what people do in Dodatok, and how the program itself works
 const logs = { journal: { q: "", type: "" }, user: { q: "", type: "" }, app: { q: "", type: "" } };
 /** The sorts of acts. The site tells which one an entry is. */
-const SORTS = { add: T("Створення"), edit: T("Зміна"), drop: T("Видалення"), send: T("Надсилання"), view: T("Перегляд"), access: T("Доступ"), fault: T("Помилка"), system: T("Програма") };
+const SORTS = { add: T("Створення"), edit: T("Журнал зміни"), drop: T("Видалення"), send: T("Надсилання"), view: T("Перегляд"), access: T("Доступ"), fault: T("Помилка"), system: T("Програма") };
 const SORTS_OF = { journal: ["", "add", "edit", "drop", "send", "access"], user: ["", "add", "edit", "drop", "send", "view", "access"], app: ["", "fault", "system"] };
 const moment = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 let refreshLog = () => {};
@@ -1410,6 +1421,8 @@ function settingsPage() {
     row(T("Показати або приховати планшет"), null, capture(s.showKey, s.showKey, (k) => ask("set", "showKey", k), { clear: false, everywhere: true })), row(T("Увімкнути або вимкнути біндер"), T("Діє в грі та коли планшет відкрито."), capture(s.powerKey, s.powerKey, (k) => ask("set", "powerKey", k), { everywhere: true })),
     row(T("Відкрити закони в грі"), T("Окреме вікно поверх гри, лише для читання законів і правил."), capture(s.lawsKey, s.lawsKey, (k) => ask("set", "lawsKey", k), { everywhere: true })),
     !closed("explain") && row(T("Відкрити «Адвоката Бігля» в грі"), T("Те саме вікно поверх гри: запитайте адвоката й одразу відкрийте статтю під відповіддю."), capture(s.explainKey, s.explainKey, (k) => ask("set", "explainKey", k), { everywhere: true })),
+    !closed("fines") && row(T("Відкрити калькулятор покарань у грі"), T("Те саме вікно поверх гри. Друге натискання або Esc закриває його."), capture(s.finesKey, s.finesKey, (k) => ask("set", "finesKey", k), { everywhere: true })),
+    !closed("shift") && row(T("Почати або закінчити зміну"), T("Діє в грі. Під час зміни Dodatok рахує бінди, які ви прив'язали до лічильників."), capture(s.shiftKey, s.shiftKey, (k) => ask("set", "shiftKey", k))),
     !closed("binder") && row(T("Колесо біндів"), T`Затисніть клавішу в грі, наведіть мишку на бінд і відпустіть. У колесі до ${WHEEL_MOST} біндів, які ви позначили.`, capture(s.wheelKey, s.wheelKey, (k) => ask("set", "wheelKey", k))),
     !closed("binder") && row(T("Наступний профіль біндів"), T("У грі вмикає наступний профіль, а решту вимикає. Назва з'явиться поверх гри."), capture(s.setKey, s.setKey, (k) => ask("set", "setKey", k))),
     !closed("binder") && row(T("Звук після бінда"), T("Короткий високий звук: бінд надіслано. Низький: надіслати не вдалося."), beep),
@@ -1446,6 +1459,10 @@ function newsPage() {
 const left = (end) => { const s = Math.max(0, Math.ceil((end - Date.now()) / 1000)), two = (n) => String(n).padStart(2, "0"); return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
 const lasts = (s) => left(Date.now() + s * 1000);
 const countdown = (end) => h("strong.count-down", { "data-end": String(end) }, left(end));
+/** How long something has gone on. */
+const goneBy = (from) => { const m = Math.max(0, Math.floor((Date.now() - from) / 60_000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+const countUp = (from) => h("strong.count-down", { "data-from": String(from) }, goneBy(from));
+setInterval(() => { for (const e of document.querySelectorAll("[data-from]")) e.textContent = goneBy(Number(e.dataset.from)); }, 1000);
 setInterval(() => { for (const e of document.querySelectorAll("[data-end]")) e.textContent = left(Number(e.dataset.end)); }, 250);
 /** Three soft notes, louder than the game's birds and quieter than its shots. */
 /** A tone and a loudness for one short sound: the bind has gone, or it could not. */
@@ -1468,7 +1485,7 @@ function chime() {
   });
   setTimeout(() => audio.close(), 1500);
 }
-const timersOver = () => h(`ul.over${state.settings.timerPlace.startsWith("bottom") ? ".low" : ""}`, state.said && h("li.said", state.said), state.timersOn.map((t) => h(`li${t.end ? "" : ".done"}`, h("span", t.title), t.end ? countdown(t.end) : h("strong", T("Час вийшов")))));
+const timersOver = () => h(`ul.over${state.settings.timerPlace.startsWith("bottom") ? ".low" : ""}`, state.said && h("li.said", state.said), state.settings.shiftShow && !closed("shift") && state.shift.from > 0 && h("li.on-shift", h("span", T("Зміна триває")), countUp(state.shift.from), h("small", state.shift.counters.filter((c) => !c.gone).map((c) => `${c.title}: ${state.shift.now.filter((x) => x.id === c.id).length}`).join("  "))), state.timersOn.map((t) => h(`li${t.end ? "" : ".done"}`, h("span", t.title), t.end ? countdown(t.end) : h("strong", T("Час вийшов")))));
 function timersPage() {
   if (at.timer) return timerForm(at.timer);
   const s = state.settings, make = (t) => { at.timer = { ...t }; render(true); };
@@ -1587,7 +1604,86 @@ function notesPage() {
   area.addEventListener("blur", () => { if (timer) save(); });
   search.addEventListener("input", () => { at.find = search.value; fill(); });
   if (!current()) at.note = ""; area.value = shown = current()?.text ?? ""; fill();
-  return h("section.laws.notes-page", h("div.index", search, h("button.btn.second", { onclick: () => pick("") }, icon("plus"), T("Нова нотатка")), items), h("div.reader", area, h("div.sync", status, drop)));
+  return h("section.laws.notes-page", h("div.index", search, h("button.btn.second", { onclick: () => pick("") }, icon("plus"), T("Нова нотатка")), binButton(), items), h("div.reader", area, h("div.sync", status, drop)));
+}
+
+// ---- The calculator of penalties
+let fines = null;
+const tally = { pick: [], half: false, service: false, query: "" };
+/** Changes when the texts of the laws do: the numbers are then read from them again. */
+const finesKey = () => JSON.stringify([state.laws.checkedAt, state.laws.list.map((l) => [l.id, l.kind, l.changedAt]), state.laws.busy]);
+async function loadFines() { const key = finesKey(); if (fines?.key === key || fines?.coming === key) return; fines = { ...fines, coming: key }; const got = await call("fines"); fines = { ...got, key, coming: key }; tally.pick = tally.pick.filter((id) => fines.articles.some((a) => a.id === id)); if (at.page === "fines") render(true); }
+const aboutArticle = (a) => a.says ?? [a.stars && T`розшук ${a.stars}`, a.months && T`до ${a.months} міс.`, a.fine && (a.upTo ? T`до ${money(a.fine)}` : money(a.fine)), a.criminal && T`або кримінальний штраф ${money(a.criminal)} (лише прокурор чи суддя)`].filter(Boolean).join(", ");
+function finesPage() {
+  loadFines();
+  const key = !ALONE && h("div.ingame.in-head", h("span", T("Відкривати в грі")), capture(state.settings.finesKey, state.settings.finesKey, (k) => ask("set", "finesKey", k), { everywhere: true }));
+  const head = h("div.head", h("h1", T("Калькулятор покарань")), key);
+  if (!fines?.articles) return h("section.page", head, h("p.hint", T("Читаю кодекси…")));
+  if (!fines.articles.length) return h("section.page", head, h("div.empty", h("p", T("Текстів кодексів ще немає. Вони надійдуть разом із законодавчою базою."))));
+  const search = h("input", { type: "search", value: tally.query, placeholder: T("Номер або слово: 10.10 КК, втеча, зброя"), "aria-label": T("Пошук статті") }), list = h("ul.scroll.articles"), picked = h("div.chips.picked"), sum = h("div.tally", { "aria-live": "polite" }), why = h("ul.why");
+  const turn_ = (id, on) => { tally.pick = on ? [...tally.pick, id] : tally.pick.filter((x) => x !== id); count(); };
+  const fill = () => {
+    const found = findArticles(fines.articles, tally.query);
+    list.replaceChildren(...found.length ? found.map((a) => { const box = h("input", { type: "checkbox", onchange: () => turn_(a.id, box.checked) }); box.checked = tally.pick.includes(a.id); box.dataset.article = a.id; return h("li", h("label.check", box, h("span", h("strong", a.id), " ", a.title, h("small", aboutArticle(a))))); }) : [h("li.hint", T("Нічого не знайдено"))]);
+  };
+  const figure = (name, value) => h("div", h("small", name), h("strong", value));
+  const send = h("button.btn", { type: "button", onclick: async () => { await ask("finesSend", tally.pick, { half: tally.half, service: tally.service }); } }, T("Надіслати в чат"));
+  const wipe = h("button.btn.second", { type: "button", onclick: () => { Object.assign(tally, { pick: [], half: false, service: false, query: "" }); render(true); document.querySelector(".fines input[type=search]")?.focus(); } }, T("Очистити"));
+  const option = (k, text) => { const box = h("input", { type: "checkbox", onchange: () => { tally[k] = box.checked; count(); } }); box.checked = tally[k]; return h("label.check", box, text); };
+  const half = option("half", T("Визнання провини: строк за КК до половини")), service = option("service", T("Службовий транспорт: штраф за ДК подвійний"));
+  function count() {
+    const t = totalOf(fines, tally.pick, tally), { bail } = t;
+    for (const box of list.querySelectorAll("[data-article]")) box.checked = tally.pick.includes(box.dataset.article);
+    picked.hidden = !t.chosen.length; picked.replaceChildren(...t.chosen.map((a) => h("button", { type: "button", title: a.title, "aria-label": T`Прибрати ${a.id}`, onclick: () => turn_(a.id, false) }, `${a.id} ×`)));
+    sum.replaceChildren(...t.chosen.length ? [figure(T("Строк"), t.months ? T`до ${t.months} міс.` : T("немає")), figure(T("Штраф"), t.fine ? (t.upTo ? T`до ${money(t.fine)}` : money(t.fine)) : T("немає")), ...t.stars ? [figure(T("Розшук"), String(t.stars))] : [],
+      ...bail ? [figure(T("Застава"), bail.held ? T("не дозволена") : `${money(bail.from)} – ${money(bail.to)}`)] : []] : [h("p", T("Позначте статті, і тут з'явиться підсумок."))]);
+    const more = [...t.why, ...bail?.held ? [T`Без застави: ${bail.held.join(", ")} (КК ${bail.n})`] : [], ...t.unsaid.length ? [T`Суми в тексті немає: ${t.unsaid.join(", ")}. Прочитайте статтю.`] : []];
+    why.hidden = !more.length; why.replaceChildren(...more.map((x) => h("li", x))); send.disabled = wipe.disabled = !t.chosen.length;
+  }
+  search.addEventListener("input", () => { tally.query = search.value; fill(); });
+  fill(); count();
+  return h("section.page.fines", head, search, picked, list, h("div.result", sum, why, h("div.rowed", fines.rules.half && half, fines.rules.service && service), h("div.rowed", send, wipe, h("p.hint", T`Із законодавчої бази, ${fines.checkedAt ? when.format(fines.checkedAt) : T("дата невідома")}. ${fines.absent.length ? T`Не знайдено кодексів: ${fines.absent.join(", ")}.` : T("Межі встановлює закон, остаточне рішення за вами.")}`))));
+}
+
+// ---- The journal of a shift
+const nowCounts = () => state.shift.counters.filter((c) => !c.gone).map((c) => `${c.title}: ${state.shift.now.filter((x) => x.id === c.id).length}`).join(", ");
+const PERIODS = { today: T("Сьогодні"), week: T("Цей тиждень"), before: T("Минулий тиждень"), month: T("Цей місяць"), all: T("Увесь час") };
+function shiftPage() {
+  const s = state.shift, counters = s.counters.filter((c) => !c.gone), list = (at.period ??= "week", shiftsIn(s.done, periodOf(at.period)));
+  const live = s.now.length ? s.now.at(-1) : null, lastName = live && s.counters.find((c) => c.id === live.id)?.title;
+  const linked = (id) => state.binds.filter((b) => s.links[b.id] === id).map((b) => b.title);
+  const row_ = (c) => {
+    const mine = s.now.filter((x) => x.id === c.id), sum = mine.reduce((n, x) => n + (x.sum ?? 0), 0), from = linked(c.id);
+    const title = h("input", { value: c.title, maxlength: "40", "aria-label": T("Назва лічильника"), onchange: () => ask("counterSave", { ...c, title: title.value }) });
+    return h("li", h("div.counted", title, h("small", from.length ? T`Рахує бінди: ${from.join(", ")}` : T("Бінд не прив'язано. Оберіть лічильник у редакторі бінда або дайте клавішу."))),
+      s.from > 0 && h("div.stepper", h("button.tool", { onclick: () => call("shiftAdd", c.id, -1), disabled: !mine.length, title: T("Відняти один"), "aria-label": T`${c.title}: відняти один` }, "−"), h("strong", String(mine.length)), h("button.tool", { onclick: () => call("shiftAdd", c.id, 1), title: T("Додати один"), "aria-label": T`${c.title}: додати один` }, "+"), sum > 0 && h("small", money(sum))),
+      capture(c.hotkey, c.id, (k) => ask("counterSave", { ...c, hotkey: k })), sure(T("Видалити"), T("Точно видалити?"), () => call("counterDrop", c.id), "link"));
+  };
+  const show = h("input", { type: "checkbox", onchange: () => call("set", "shiftShow", show.checked) }); show.checked = state.settings.shiftShow;
+  const period = h("select", { "aria-label": T("За який час"), onchange: () => { at.period = period.value; render(true); } }, Object.entries(PERIODS).map(([id, name]) => h("option", { value: id, selected: id === at.period }, name)));
+  const text = s.text || T("Звіт за {від} – {до}\nЗмін: {змін}, на службі: {час}\n{лічильники}"), made = report(text, s.counters, s.done, periodOf(at.period));
+  const form = h("textarea", { rows: "4", maxlength: "4000", spellcheck: "false", "aria-label": T("Шаблон звіту"), onchange: () => call("shiftText", form.value) }); form.value = text;
+  return h("section.page", h("div.head", h("h1", T("Журнал зміни")), h("div.ingame.in-head", h("span", T("Клавіша в грі")), capture(state.settings.shiftKey, state.settings.shiftKey, (k) => ask("set", "shiftKey", k)))),
+    h("div.form.scroll.shift",
+      h("div.rowed.on-duty", h("button.btn", { onclick: async () => { const was = s.from; await call("shiftTurn"); if (was) at.period = "today"; } }, s.from ? T("Закінчити зміну") : T("Почати зміну")), s.from > 0 && [h("span", T("Зміна триває")), countUp(s.from)], live && h("button.btn.second", { onclick: () => call("shiftUndo") }, T`Скасувати останнє: ${lastName}`), h("label.check.push", show, T("Показувати поверх гри"))),
+      h("h2", T("Лічильники")), h("ul.counters", counters.map(row_)), h("div.rowed", h("button.btn.second", { onclick: () => ask("counterSave", { title: T("Новий лічильник") }) }, icon("plus"), T("Новий лічильник")), h("p.hint", T("Dodatok не бачить гри: він рахує надіслані бінди й натиснуті клавіші. Той самий бінд за 20 секунд удруге не рахується."))),
+      h("h2", T("Звіт")), h("div.rowed", period, h("button.btn", { onclick: async () => { await call("copyText", made); say(T("Звіт скопійовано.")); } }, T("Скопіювати звіт")), s.from > 0 && h("p.hint", T("Поточна зміна потрапить у звіт, коли ви її закінчите."))), h("p.lines.made", made),
+      h("details", { open: Boolean(at.template), ontoggle: (e) => { at.template = e.currentTarget.open; } }, h("summary", T("Змінити шаблон звіту")), form, h("p.hint", T("Підставляються {від}, {до}, {змін}, {час}, {лічильники}, а також назва будь-якого лічильника в дужках, наприклад {Затримання}."))),
+      list.length > 0 && [h("h2", T("Зміни за цей час")), h("ul.lines-list.past", [...list].reverse().map((d) => h("li", h("div.times", h("strong", `${when.format(d.from)} – ${clockOf(d.to)}`), h("span", [spent(d.to - d.from), ...countsOf(s.counters, [d]).filter((c) => c.n).map((c) => `${c.title}: ${c.n}`)].join(", "))), sure(T("Видалити"), T("Точно видалити?"), () => call("shiftDrop", d.id), "link"))))]));
+}
+
+// ---- The bin
+const binButton = () => h("button.shop", { onclick: () => open("bin"), title: T("Видалені бінди, профілі й нотатки чекають тут 30 днів") }, icon("trash"), T("Кошик"), state.bin.length > 0 && h("span.n", String(state.bin.length)));
+function binPage() {
+  const KINDS = { bind: T("Бінд"), set: T("Профіль біндів"), note: T("Нотатка") }, days = (x) => Math.max(1, Math.ceil((x.until - Date.now()) / 86_400_000));
+  const back = async (x) => {
+    const r = await ask("binBack", x.id); if (!r) return;
+    say([T`Повернуто: ${x.title}.`, r.bare?.length > 0 && T`Без клавіші, бо її вже зайнято: ${r.bare.join(", ")}.`, r.waiting && T("Профіль поки вимкнено: його клавіші діють в інших біндах.")].filter(Boolean).join(" "), "info", x.kind === "note" ? "notes" : "binder");
+  };
+  return h("section.page", h("div.head", h("h1", T("Кошик")), state.bin.length > 0 && sure(T("Очистити кошик"), T("Видалити все назавжди?"), () => call("binEmpty"), "btn.second")),
+    h("p.hint", T("Видалене чекає тут 30 днів, лише на цьому комп'ютері.")),
+    state.bin.length ? h("ul.lines-list.scroll", state.bin.map((x) => h("li", h("div.times", h("strong", x.title || T("Без назви")), h("span.hint", [KINDS[x.kind], x.kind === "set" && plural(x.count, T("бінд"), T("бінди"), T("біндів")), x.folder && T`профіль «${x.folder}»`, T`ще ${plural(days(x), T("день"), T("дні"), T("днів"))}`].filter(Boolean).join(", "))),
+      h("div.acts", h("button.btn", { onclick: () => back(x) }, T("Повернути")), sure(T("Видалити назавжди"), T("Точно видалити?"), () => call("binDrop", x.id), "btn.second"))))) : h("div.empty", h("p", T("Кошик порожній."))));
 }
 
 // ---- The copy in the cloud
@@ -1686,6 +1782,8 @@ function homePage() {
     explain: () => state.asked.length ? h("ul", state.asked.slice(0, 3).map((a) => line(a.question.slice(0, 80), () => open("explain"), h("small", a.short.slice(0, 120))))) : none(T("Опишіть подію своїми словами, і «Адвокат Бігль» пояснить її за законами й правилами.")),
     laws: () => shelfOf("laws"), rules: () => shelfOf("rules"),
     binder: () => none(state.binds.length ? T`У вас ${plural(state.binds.length, T("бінд"), T("бінди"), T("біндів"))}` : T("Біндів ще немає")),
+    fines: () => none(T("Оберіть статті, і калькулятор складе строк, штраф і заставу за текстом кодексів.")),
+    shift: () => state.shift.from ? h("ul", h("li.clocked", h("span", T("Зміна триває")), countUp(state.shift.from)), line(nowCounts(), () => open("shift"))) : none(T("Почніть зміну, і Dodatok рахуватиме затримання, штрафи й виклики для звіту.")),
     timers: () => state.timers.length ? h("ul", [...state.timers].sort((a, b) => Boolean(b.end) - Boolean(a.end)).slice(0, 4).map((t) => h("li.clocked", h("span", t.title), t.end ? countdown(t.end) : h("strong.count-down", lasts(t.seconds)),
       h("button.tool", { onclick: () => call("timer", t.id), title: t.end ? T("Зупинити") : T("Запустити"), "aria-label": `${t.end ? T("Зупинити") : T("Запустити")}: ${t.title}` }, icon(t.end ? "stop" : "play"))))) : none(T("Таймерів ще немає")),
     triggers: () => state.triggers.length ? h("ul", state.triggers.slice(0, 3).map((t) => line(t.word, () => open("triggers"), h("small", t.text.replaceAll("{|}", "").slice(0, 120))))) : none(T("Напишіть у грі .бейдж і пробіл, а з'явиться цілий текст.")),
@@ -1729,7 +1827,7 @@ function helpPage() {
 
 const soonPage = () => h("section.page", h("div.soon", icon(NAV.find(([id]) => id === at.page)[2]), h("h1", T("В розробці..."))));
 const binder = () => at.offer ? offerPage() : at.shop ? shopPage() : at.edit ? editPage() : at.shelf ? shelfPage() : binderPage();
-const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, timers: timersPage, triggers: triggersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage, talk: talkPage, help: helpPage };
+const PAGES = { home: homePage, binder, laws: lawsPage, rules: lawsPage, explain: explainPage, fines: finesPage, shift: shiftPage, bin: binPage, timers: timersPage, triggers: triggersPage, notes: notesPage, profile: profilePage, settings: settingsPage, news: newsPage, idea: ideaPage, talk: talkPage, help: helpPage };
 /** The page itself, "В розробці..." where the administrator closed it, or for the administrator the page with a word about that. */
 function pageNow() {
   if (closed(at.page)) return soonPage();
@@ -1744,7 +1842,7 @@ async function openSection(id, close) {
   if (await ask("closeSection", id, close)) say(close ? T`Розділ «${name}» приховано від користувачів.` : T`Розділ «${name}» відкрито для всіх.`);
 }
 // What each page shows: it is drawn again only when that changes, so nobody loses a half-written text.
-const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.hints, state.scheduled, state.game], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.rates, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
+const NEEDS = { help: () => [state.settings.showKey, state.user.closed, state.user.admin], home: () => [new Date().getHours(), state.user, state.told, state.laws, state.rules, state.timers, state.triggers, state.notes, state.stars, state.shift, state.binds.length, state.asked, state.settings.tiles, state.user.closed], binder: () => at.shop ? (at.shop.draft ? "draft" : [shop.version, state.binds]) : at.edit ? 0 : [state.binds, state.shelf, state.off, state.running, state.shown, state.failedKeys, state.settings.on, state.settings.hints, state.scheduled, state.game, state.walk, state.bin.length], laws: () => state.laws, rules: () => state.rules, explain: () => [state.asked, state.explaining, state.settings.explainKey], triggers: () => [state.triggers, state.settings.on], fines: () => [finesKey(), state.settings.finesKey], shift: () => [state.shift, state.settings.shiftKey, state.settings.shiftShow], bin: () => state.bin, timers: () => at.timer ? 0 : [state.timers, state.settings.timerSound, state.settings.timerPlace], notes: () => 0, profile: () => [state.user.id, state.user.name, state.user.admin, state.user.tester, state.user.pause, at.desk === "sections" && state.user.closed, at.desk !== "me" && !(at.desk in logs) && (at.desk === "ideas" && at.talk ? at.talk : [desk.version, state.user.ideas, state.user.rates, state.user.sets])], idea: () => 0, talk: () => 0, settings: () => [state.settings, state.update, at.tab === "forum" && [state.laws, state.rules], at.tab === "cloud" && state.cloud], news: () => state.news };
 /** What the administrator wants everybody to know stands above any page until it is read. */
 function showNotice() {
   const box = $("notice");
@@ -1770,7 +1868,7 @@ let drawn;
 function render(force) {
   dress(state.settings);
   if (!WHEEL) bar(); keep();
-  if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
+  if (TIMERS) { const key = JSON.stringify([state.said, state.timersOn, state.settings.timerPlace, state.settings.shiftShow, state.shift?.from, state.shift?.now, state.shift?.counters]); if (state.user && key !== drawn) { drawn = key; $("view").replaceChildren(timersOver()); } return; }
   if (HINTS) {
     if (!state.user) return;
     const list = hintsOf(), key = JSON.stringify([list.map((b) => [b.title, b.hotkey]), state.hintsLoose, state.settings.hintsFill, state.settings.hintsSeen, state.settings.hintsScale, state.settings.hintsWide, state.settings.hintsTall, state.settings.text, state.settings.hintsFrame, lang]);
@@ -1782,7 +1880,7 @@ function render(force) {
     if (state.wheel.n !== drawn) { drawn = state.wheel.n; $("view").replaceChildren(wheelPage(state.wheel)); }
     return turnWheel(state.wheel);
   }
-  if (ASK) { if (state.asking && state.asking.n !== drawn) { drawn = state.asking.n; $("view").replaceChildren(askPage(state.asking)); $("view").querySelector("select")?.focus(); } return; }
+  if (ASK) { if (state.asking && state.asking.n !== drawn) { drawn = state.asking.n; $("view").replaceChildren(askPage(state.asking)); $("view").querySelector("select, .ask-field")?.focus(); } return; }
   if (!state.user) { $("notice").hidden = true; $("notice").dataset.id = ""; const key = JSON.stringify([state.signing]); sideKey = null; if (key !== drawn) $("view").replaceChildren(gate()); drawn = key; return; }
   if (isFrozen(state.user)) {
     $("notice").hidden = true; $("notice").dataset.id = ""; sideKey = null;
@@ -1821,11 +1919,11 @@ onState(async (next) => {
 });
 onNote(({ text, kind, go, open: now, sound }) => sound === true ? chime() : sound ? blip(sound) : now ? (follow(go), begin()) : say(text, kind, go));
 /** The lawyer above the game waits for the question at once. */
-function begin() { if (ALONE && at.page === "explain") { const box = document.querySelector(".explain textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); } }
+function begin() { if (ALONE && at.page === "fines") document.querySelector(".fines input[type=search]")?.focus(); if (ALONE && at.page === "explain") { const box = document.querySelector(".explain textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); } }
 if (!WHEEL) setInterval(bar, 10_000);
 if (ALONE) {
   document.title = T("Законодавча база"); document.documentElement.dataset.alone = "";
-  if (ASK) document.title = T("Оберіть варіант");
+  if (ASK) document.title = T("Перед надсиланням");
   if (WHEEL) { document.title = T("Колесо біндів"); document.documentElement.dataset.wheel = ""; }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !WHEEL && (ASK || !e.target.value || e.target.matches("textarea"))) call(ASK ? "askClose" : "hideLaws"); });
 }
