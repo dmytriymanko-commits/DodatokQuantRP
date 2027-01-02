@@ -213,6 +213,7 @@ test("sections keep the person's order, and a new one comes last", () => {
 });
 test("an entry taken away lights no lamp", () => {
   const all = ["3", "2", "1"].map((version) => ({ version })), seen = (hidden, read) => hasFresh(visibleNews(hidden, all), read, all);
+  const calm = [{ version: "4", quiet: true }, ...all]; assert.deepEqual(visibleNews([], calm), all); for (const read of ["4", "3"]) assert.equal(hasFresh(visibleNews([], calm), read, calm), false, "a quiet version tells nobody"); assert.equal(hasFresh(visibleNews([], calm), "2", calm), true);
   assert.deepEqual([seen([], "3"), seen([], "2"), seen([], ""), seen(["3"], "3"), seen(["3"], "2"), seen(["3"], "1"), seen(["1", "2", "3"], "")], [false, true, true, false, false, true, false]);
 });
 

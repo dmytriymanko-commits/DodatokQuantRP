@@ -987,23 +987,24 @@ function reader(L) {
 const DESK = [
   [T("Люди"), [["stats", T("Статистика"), T("Хто онлайн і скільки часу"), "profile"], ["blocked", T("Чорний список"), T("Кому закрито доступ"), "cross"], ["testers", T("Бета-тестери"), T("Кому відкрито пробне"), "star"]]],
   [T("Відгуки"), [["ideas", T("Скринька ідей"), T("Пропозиції та діалоги"), "idea"], ["rates", T("Оцінки"), T("Від 1 до 10 і коментарі"), "chat"], ["sets", T("На схвалення"), T("Профілі для магазину"), "cart"]]],
-  [T("Керування"), [["sections", T("Розділи"), T("Приховати чи відкрити"), "hide"], ["notices", T("Оголошення"), T("Написати всім"), "explain"], ["pause", T("Технічна перерва"), T("Зупинити для всіх"), "tools"]]],
+  [T("Керування"), [["sections", T("Розділи"), T("Приховати чи відкрити"), "hide"], ["notices", T("Оголошення"), T("Написати всім"), "explain"], ["pause", T("Технічна перерва"), T("Зупинити для всіх"), "tools"], ["texts", T("Завантажити всі тексти"), T("Закони й правила одним файлом"), "down"]]],
   [T("Записи"), [["journal", T("Журнал дій"), T("Хто що зробив"), "list"], ["user", T("Логи користувачів"), T("Усе, навіть перегляди"), "folder"], ["app", T("Логи Dodatok"), T("Робота програми та помилки"), "gear"]]],
 ];
 const deskOf = () => state.user.admin ? DESK : state.user.tester ? DESK.slice(-1) : [];
 function toDesk(id) { at.desk = id; at.block = null; at.talk = 0; render(true); if (id !== "me" && !(id in logs)) openDesk(); }
+async function saveTexts() { const r = await ask("textsSave"); if (r?.name) say(T`Збережено файл «${r.name}».`); }
 function profilePage() {
   const rooms = deskOf(), here = rooms.find(([, list]) => list.some(([id]) => id === at.desk));
   if (!here) {
     at.desk = "me";
     return h("section.page", h("div.head", h("h1", T("Профіль")), badge(state.user)), h("div.scroll.my-place", myProfile(), rooms.map(([title, list]) => h("section.rooms", h("h2", title), h("div", list.map(([id, name, about, pic]) => {
       const n = state.user[id] ?? 0;
-      return h("button.room", { type: "button", onclick: () => toDesk(id) }, icon(pic), h("span", h("strong", name), h("small", id === "pause" && state.user.pause ? T("Зараз триває") : about)), n > 0 && h("span.count", String(n)));
+      return h("button.room", { type: "button", onclick: () => id === "texts" ? saveTexts() : toDesk(id) }, icon(pic), h("span", h("strong", name), h("small", id === "pause" && state.user.pause ? T("Зараз триває") : about)), n > 0 && h("span.count", String(n)));
     }))))));
   }
   const name = here[1].find(([id]) => id === at.desk)[1];
   return h("section.page", h("div.head", h("div.rowed", h("button.tool", { type: "button", onclick: () => toDesk("me"), title: T("До профілю"), "aria-label": T("До профілю") }, icon("back")), h("h1", name))),
-    h("div.tabs", { role: "group", "aria-label": here[0] }, here[1].map(([id, called]) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => toDesk(id) }, called, state.user[id] > 0 && h("span.n", String(state.user[id]))))),
+    h("div.tabs", { role: "group", "aria-label": here[0] }, here[1].filter(([id]) => id !== "texts").map(([id, called]) => h("button", { type: "button", "aria-pressed": String(at.desk === id), onclick: () => toDesk(id) }, called, state.user[id] > 0 && h("span.n", String(state.user[id]))))),
     at.desk in logs ? logTab(at.desk) : desk.error ? h("div.alert", h("p", desk.error), h("button.btn", { onclick: openDesk }, T("Спробувати ще раз"))) : at.desk === "ideas" && at.talk ? deskTalk() : !desk.data ? h("p.hint", T("Завантажую")) : { stats: statsTab, ideas: ideasTab, rates: ratesTab, sets: setsTab, blocked: blockedTab, sections: sectionsTab, notices: noticesTab, pause: pauseTab, testers: testersTab }[at.desk]());
 }
 /** The owner's account is signed in, but on this computer the administrator's code has not been entered yet. */
