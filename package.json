@@ -1,7 +1,7 @@
 {
   "name": "dodatok",
   "productName": "Dodatok",
-  "version": "1.67.0",
+  "version": "1.67.1",
   "description": "Біндер-планшет для Quant RP by Lil Beagle",
   "author": "Lil Beagle",
   "private": true,
@@ -31,7 +31,7 @@
     "appId": "ua.lilbeagle.dodatok",
     "productName": "Dodatok",
     "releaseInfo": {
-      "releaseName": "v2.12.0"
+      "releaseName": "v2.12.1"
     },
     "files": [
       "src/**",

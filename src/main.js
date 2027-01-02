@@ -311,6 +311,8 @@ async function start() {
   async function stepOn(bind) {
     if (sender.running() || walk?.busy) return;
     const mineNow = walk, lines = steps(mineNow.ready, mine().profile).filter((x) => x.say), last = mineNow.at >= lines.length - 1;
+    // Nothing is left to say once the answers are in: the next press asks again.
+    if (!lines.length) { walk = null; push(); return note(T("У бінді немає тексту для чату."), "error"); }
     mineNow.busy = true;
     const problem = await sender.send({ ...bind, sum: mineNow.sum, steps: [lines[mineNow.at]], part: !last }, mine().profile, settings);
     mineNow.busy = false;

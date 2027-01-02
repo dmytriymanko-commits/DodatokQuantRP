@@ -1,6 +1,9 @@
 // The English of the program. The key is the Ukrainian text as it stands in the code; {} is a place for a value.
 // A test fails when a text has no English here.
 export const EN = {
+  "У бінді немає тексту для чату.": "The bind has no text for the chat.",
+  "Бінд по рядку знову питає, якщо писати нічого": "A line-by-line bind asks again when there is nothing to write",
+  "Якщо після заповнення полів у бінді не лишалося тексту, він показував помилку й більше не питав. Тепер наступне натискання знову відкриває віконце.": "When nothing was left of a bind after its fields were filled in, it showed an error and no longer asked. Now the next press opens the window again.",
   "Журнал зміни": "Shift journal",
   "Бінд може запитати ім'я чи суму": "A bind can ask for a name or a sum",
   "Додайте в текст поле, наприклад {!ім'я порушника}. Перед надсиланням у грі з'явиться віконце, а слова стануть на свої місця. А ще бінд можна надсилати по одному рядку: кожне натискання клавіші надсилає наступний.": "Add a field to the text, for example {!suspect}. A small window opens in the game before sending, and your words go where they belong. A bind can also go one line at a time: every press of its key sends the next one.",
