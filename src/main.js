@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { openDoor } from "./doorway.js";
 import { LINKS_MAX, LINK_KINDS, preview, vetted } from "./stranger.js";
+import { textFile, textName } from "./textfile.js";
 import { FILE_LIMIT, addBinds, fileName, readBinds, toFile } from "./bindfile.js";
 import { STARTER, choicesOf, choose, cleanBind, missing, ownFolders, withoutRank, untouched } from "./binds.js";
 import { DEFAULTS, LIMITS, SITE, SUPPORT, settingsFrom } from "./config.js";
@@ -929,6 +930,16 @@ async function start() {
       const { canceled, filePath } = await dialog.showSaveDialog(win, { title: T("Зберегти профіль біндів"), defaultPath: join(app.getPath("documents"), fileName(folder)), filters: setFiles("protocol") });
       if (canceled || !filePath) return { canceled: true };
       try { await writeFile(filePath, text); } catch (e) { console.error("bind file:", e.message); return { error: T("Не вдалося зберегти файл. Оберіть інше місце.") }; }
+      return { name: basename(filePath) };
+    },
+    /** The laws and the rules in one file, for the developer alone. */
+    async textsSave() {
+      if (!user?.admin) return { error: T("Це може лише розробник.") };
+      const text = textFile(Object.fromEntries(Object.entries(books).map(([name, { library }]) => [name, library.data])));
+      if (!text) return { error: T("Текстів ще немає. Зачекайте, доки Dodatok прочитає форум.") };
+      const { canceled, filePath } = await dialog.showSaveDialog(win, { title: T("Завантажити всі тексти"), defaultPath: join(app.getPath("downloads"), textName()), filters: [{ name: "TXT", extensions: ["txt"] }] });
+      if (canceled || !filePath) return { canceled: true };
+      try { await writeFile(filePath, text); } catch (e) { console.error("texts file:", e.message); return { error: T("Не вдалося зберегти файл. Оберіть інше місце.") }; }
       return { name: basename(filePath) };
     },
     async bindsLoad() {
